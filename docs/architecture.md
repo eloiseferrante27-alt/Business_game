@@ -31,7 +31,8 @@ flowchart LR
 l'atelier, `ai/simulation.yaml`, est gelé), conception du jeu par l'IA (tâche `factory.design`, docs/decisions/0008
 et 0010) avec repli par paramètres (docs/decisions/0006), régénération d'une section (docs/decisions/0012, accepté), moteur hebdomadaire, groupes d'équipes (docs/decisions/0011), contrats de la cible ADR 0013 (paramètres, monde, finance, conception, Kafka : [annexe](decisions/0013-annexe-contrats.md), `game/spec.py`), « prêt », pause et aléa du
 formateur, lobbies, agents PNJ à mémoire, client Godot et présence multijoueur sont en place. L'ingestion RAG
-passe par `.\scripts\ingest.ps1` (pas de worker `rag`).
+des domaines passe par `.\scripts\ingest.ps1` ; les documents du formateur (T8, 28/11) passent par le worker `rag`
+(`gmix.workers.rag`, lancé par `start.ps1`). Tables : `trainer_documents`, `trainer_document_excerpts`, `game_documents` (migration `e0954cb90d63`).
 
 ## Briques
 
@@ -40,7 +41,7 @@ passe par `.\scripts\ingest.ps1` (pas de worker `rag`).
 | Client Godot | Menus (formateur, joueur, admin), monde 3D, rendu d'une spec en lobby, PNJ | `godot/` |
 | API FastAPI | Point d'entrée unique du client : authentification, rôles, CRUD, publication des commandes, relais WebSocket | `backend/gmix/api` |
 | Kafka | Commandes et événements asynchrones, traitements IA, journal des parties | `backend/gmix/messaging` |
-| Workers | Consommateurs Kafka : `generation` (conception des jeux par l'IA, groupe `worker-generation`) et `system_ping` (diagnostic) ; lancement : `.\scripts\worker.ps1 <nom>` | `backend/gmix/workers` |
+| Workers | Consommateurs Kafka : `generation` (conception des jeux par l'IA, groupe `worker-generation`), `rag` (indexation des documents du formateur, groupe `worker-rag`) et `system_ping` (diagnostic) ; lancement : `.\scripts\worker.ps1 <nom>` | `backend/gmix/workers` |
 | PostgreSQL + pgvector | Comptes, lobbies et état des parties, specs de business games, mémoire des agents, corpus RAG (vecteurs + plein texte), catalogue d'assets, cache LLM | `backend/gmix/db` |
 | RustFS (S3) | Fichiers : assets 3D, documents sources du RAG, exports | `backend/gmix/storage.py` |
 | Ollama (ou passerelle compatible OpenAI, `LLM_PROVIDER=openai`, docs/ai-runtime.md) | Modèles locaux, appelés uniquement via le catalogue de tâches | `backend/gmix/llm` |
@@ -91,7 +92,7 @@ pack, contrôlés par les règles de placement (`check_placement`).
 |---|---|---|
 | Usine (`ai/packs/usine.yaml`) | hall de 48 x 30 m en U, 11 départements dont 2 externes (fournisseur, client) reliés par des routes, 1 à 3 lignes de 4 machines, semaine simulée minute par minute (`gmix.game.factory`) puis rejouée en 3D | principal |
 | Campus (ADR 0013, T5) | 1 à 3 bâtiments (`params.buildings`) : `hall_production`, `entrepot`, `atelier_maintenance`, une pièce par département, zonage ; `layout.place_campus` (20 tirages à graine, puis disposition de référence, sinon `LayoutError`), `travel_min` ; le hall en U reste le programme de référence et le repli (1 bâtiment : jeu inchangé) | livré le 27/11 (qa-reviewer) |
-| Second domaine (finance d'entreprise : trésorerie et BFR d'une PME, ADR 0013 §6 ; pack D2) | monde et pack à écrire, moteur `factory` réutilisé (ADR 0013 §4.2) | non livré (D1-D3) |
+| Second domaine (finance d'entreprise : trésorerie et BFR d'une PME, ADR 0013 §6 ; pack D2) | pack `ai/packs/finance_entreprise.yaml` écrit (hérite de l'usine), moteur `finance` à faire (ADR 0013 §4.2) | D2 en cours (28/11) : pas jouable, `generate` échoue |
 | Atelier (`ai/simulation.yaml`) | hall de 32 x 24 m repris du jeu de référence ; postes et trajets des agents dans les allées libres (vérifiés par les tests) | gelé, gardé en repli |
 
 Godot construit le monde puis l'anime avec l'état public (indicateurs, alertes des agents, chronologie de la

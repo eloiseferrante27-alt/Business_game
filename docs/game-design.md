@@ -75,7 +75,7 @@ Ce tableau est le plan à 3 joueurs. Depuis T7 (27/11), le pack déclare `roles`
 | Produits et réseau | 1 à 3 produits, 3 à 8 fournisseurs, 1 à 4 clients (T4b) | choix dans les listes | nombres, classes de distance | délais, prix, OTIF |
 | Bâtiments et pièces | archétypes, zonage sourcé | tailles, positions, pièces, portes | programme de bâtiments | temps de trajet |
 | Visuel | variantes d'assets importés | variante par objet, décor | ambiance | rien |
-| Sources du formateur (T8) | aucune | aucun | passages validés cités | aucun chiffre de document |
+| Sources du formateur (T8, 28/11) | aucune | aucun | passages validés cités ; débrief « Sources du formateur » : texte cité tel quel, mention « source du formateur, non vérifiée par G-mix » ; absents de la recherche des PNJ ; la citation par l'IA vient en T9 (U1, 28/11) ; passages de 600 caractères au plus, 400 par document | aucun chiffre de document dans le moteur |
 
 Aujourd'hui (27/11, T4, T5 et T4b livrés) : 1 à 3 produits, 3 à 8 fournisseurs (`params.suppliers`), 1 à 4 clients, types de machine m1 à m4 par rang, 1 à 3 bâtiments (`params.buildings`) ou hall en U, taille et décor tirés de la graine, 3 rôles, aucun texte conçu. Règle : le moteur seul calcule, une disposition vient de la graine, l'IA choisit dans un schéma fermé.
 
@@ -93,7 +93,7 @@ Aujourd'hui (27/11, T4, T5 et T4b livrés) : 1 à 3 produits, 3 à 8 fournisseur
 
 Mesures du 27/11 : 3 produits, 3 ou 4 clients, 3 difficultés, 2 secteurs, graines 1 à 3, 1 et 3 bâtiments : jouable 6/6 partout, OTIF minimal 98,6, au plus 2 semaines de rupture en expert. 3 produits, 4 clients, 3 bâtiments : `advance` 0,109 s, vue publique 22 188 caractères, génération environ 1,0 s ; quai à 4 clients environ 35 min de chargement par jour, aucun camion après 16 h. Le chariot garde sa vitesse (sourcée) même s'il ne limite pas 4 semaines.
 
-**Second domaine** : la finance d'entreprise (trésorerie et BFR d'une PME), décidé le 21/11 (ADR 0013 §6.2) (`finance-entreprise`, moteur `factory`, D0 fait) ; pack, corpus et audit en D1 à D3, non livrés.
+**Second domaine** : la finance d'entreprise (trésorerie et BFR d'une PME), décidé le 21/11 (ADR 0013 §6.2) (`finance-entreprise`, moteur `factory`, D0 fait) ; D2 en cours (28/11) : `ai/packs/finance_entreprise.yaml` (hérite du pack usine, `base: usine`, `replace` et `append`), domaine à `audit: a_signer`, la banque est un site extérieur (U3, 28/11). Pas encore jouable : le module moteur `finance` reste à faire et `generate` échoue sur ce pack. Corpus et audit en D3.
 
 ## Atelier (pack gelé)
 

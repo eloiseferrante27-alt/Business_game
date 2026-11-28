@@ -19,6 +19,7 @@ droit d'usage. Chaque fiche est une synthèse rédigée en interne à partir d'u
 | emprunt-bdf-fiche-412.md | Emprunt bancaire : taux, commissions, remboursement (fiche 412) | Banque de France (référentiel des financements) | Fiche 05/2021 ; taux d'avril et juillet 2026 ; consulté le 2026-11-24 | Publication de la Banque de France ; synthèse interne, citations courtes ; droits de diffusion à confirmer | 2026-11-24 |
 | van-oqlf-valeur-actualisee-nette.md | Valeur actualisée nette (VAN), aussi nommée valeur actuelle nette | Office québécois de la langue française (Grand dictionnaire terminologique) | Fiche de 1998 ; consulté le 2026-11-26 | Publication de l'OQLF ; synthèse interne, citations courtes ; droits de réutilisation à confirmer | |
 | taux-credits-entreprises-bdf-stat-info-2026-09.md | Taux des crédits aux entreprises, séries datées (Stat Info de septembre 2026) | Banque de France (Stat Info, Webstat) | Mis en ligne le 2026-11-12 ; taux d'avril, juillet, août et septembre 2026 ; méthodologie du 2017-07-05 | Statistiques de la Banque de France ; synthèse interne, chiffres datés ; droits de diffusion à confirmer | 2026-11-24 |
+| rome-metiers-roles-finance.md | Intitulés de métiers ROME des rôles et PNJ du pack (M1203, M1204, M1205, M1207, M1220, C1217) | France Travail, ROME 4.0 (open data) | Version 62, publiée le 2026-10-19 ; consulté le 2026-11-28 | Open data France Travail ; licence non confirmée ; synthèse interne, appellations citées telles quelles | 2026-11-28 |
 
 ## Notions de la tranche D1 et fiches
 

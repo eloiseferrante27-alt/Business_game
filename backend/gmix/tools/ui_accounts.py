@@ -11,6 +11,7 @@ python -m gmix.tools.ui_accounts cleanup <id> [<id> ...]
 import argparse
 import asyncio
 import json
+import logging
 import secrets
 import sys
 import uuid
@@ -18,10 +19,14 @@ from typing import Any
 
 from sqlalchemy import delete, or_, select
 
+from gmix import storage
 from gmix.api.auth import create_access_token
 from gmix.db import get_sessionmaker
-from gmix.db.models import BusinessGame, Lobby, LobbyGroup, User, UserRole
+from gmix.db.models import BusinessGame, Lobby, LobbyGroup, TrainerDocument, User, UserRole
+from gmix.settings import get_settings
 from gmix.tools.create_user import create_user
+
+log = logging.getLogger(__name__)
 
 # scénario -> préfixe des noms ; comptes : (variable lue par Godot, suffixe, rôle, nom affiché)
 SCENARIOS: dict[str, tuple[str, list[tuple[str, str, UserRole, str]]]] = {
@@ -69,18 +74,32 @@ async def cleanup(ids: list[uuid.UUID]) -> str:
 
     L'ordre suit les clés étrangères : lobbies.trainer_id et lobby_groups.trainer_id n'ont pas de ON DELETE, donc
     lobbies et groupes partent avant les comptes. Les équipes d'un groupe partent avec lui (CASCADE).
+    Les objets des documents formateur sont lus avant la suppression des lignes, puis effacés du stockage après le
+    commit : une erreur de stockage est journalisée et n'empêche pas la suppression du compte.
     """
     named = or_(*(User.username.startswith(prefix, autoescape=True) for prefix in PREFIXES))
     doomed = select(User.id).where(User.id.in_(ids), named)
     async with get_sessionmaker()() as session:
+        object_keys = list(
+            await session.scalars(select(TrainerDocument.object_key).where(TrainerDocument.owner_id.in_(doomed)))
+        )
         groups = await session.execute(delete(LobbyGroup).where(LobbyGroup.trainer_id.in_(doomed)))
         lobbies = await session.execute(delete(Lobby).where(Lobby.trainer_id.in_(doomed)))
         games = await session.execute(delete(BusinessGame).where(BusinessGame.created_by.in_(doomed)))
-        users = await session.execute(delete(User).where(User.id.in_(doomed)))
+        users = await session.execute(delete(User).where(User.id.in_(doomed)))  # documents partent en CASCADE
         await session.commit()
+    bucket = get_settings().s3_bucket_knowledge
+    failed = 0
+    for key in object_keys:
+        try:
+            await storage.delete_object(bucket, key)
+        except Exception:
+            failed += 1
+            log.exception("Objet %s/%s non supprimé du stockage : à retirer à la main", bucket, key)
     return (
         f"{users.rowcount} compte(s), {groups.rowcount} groupe(s), "
-        f"{lobbies.rowcount} lobby(ies), {games.rowcount} partie(s)"
+        f"{lobbies.rowcount} lobby(ies), {games.rowcount} partie(s), "
+        f"{len(object_keys)} document(s) ({failed} objet(s) S3 en échec)"
     )
 
 

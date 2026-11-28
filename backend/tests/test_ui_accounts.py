@@ -7,8 +7,10 @@ from collections.abc import Sequence
 import pytest
 from sqlalchemy import delete, func, select
 
+from gmix import storage
 from gmix.db import get_engine, get_sessionmaker
-from gmix.db.models import BusinessGame, Lobby, LobbyGroup, LobbyMember, User, UserRole
+from gmix.db.models import BusinessGame, Lobby, LobbyGroup, LobbyMember, TrainerDocument, User, UserRole
+from gmix.settings import get_settings
 from gmix.tools import ui_accounts
 from gmix.tools.create_user import create_user
 
@@ -174,6 +176,63 @@ async def test_create_rolls_back_when_a_later_account_fails(monkeypatch: pytest.
     with pytest.raises(ValueError):
         await ui_accounts.create("tour")
     assert await _count(User, User.id, first) == 0  # le premier compte, déjà créé, est retiré
+
+
+async def _add_document(owner: uuid.UUID) -> str:
+    key = f"formateur/{owner}/{secrets.token_hex(4)}.txt"
+    async with get_sessionmaker()() as session:
+        session.add(
+            TrainerDocument(
+                owner_id=owner,
+                title="Test",
+                media_type="text/plain",
+                size=4,
+                sha256=secrets.token_hex(32),
+                object_key=key,
+            )
+        )
+        await session.commit()
+    return key
+
+
+async def test_cleanup_deletes_storage_object_of_throwaway_document(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stockage simulé : l'objet d'un document de compte jetable est effacé, celui d'un compte réel est gardé."""
+    created = await ui_accounts.create("tour")
+    ids = [uuid.UUID(i) for i in created["ids"]]
+    real = await create_user(f"temoin_{secrets.token_hex(3)}", secrets.token_urlsafe(18), UserRole.TRAINER)
+    deleted: list[tuple[str, str]] = []
+
+    async def fake_delete(bucket: str, key: str) -> None:
+        deleted.append((bucket, key))
+
+    monkeypatch.setattr(storage, "delete_object", fake_delete)
+    try:
+        key = await _add_document(ids[0])
+        real_key = await _add_document(real.id)
+        message = await ui_accounts.cleanup(ids)
+        assert deleted == [(get_settings().s3_bucket_knowledge, key)]
+        assert "1 document(s) (0 objet(s) S3 en échec)" in message
+        assert await _count(TrainerDocument, TrainerDocument.owner_id, ids) == 0
+        assert real_key not in [k for _, k in deleted]
+    finally:
+        await _purge([*ids, real.id])
+
+
+async def test_cleanup_still_deletes_account_when_storage_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    created = await ui_accounts.create("tour")
+    ids = [uuid.UUID(i) for i in created["ids"]]
+
+    async def storage_down(bucket: str, key: str) -> None:
+        raise OSError("RustFS indisponible (test)")
+
+    monkeypatch.setattr(storage, "delete_object", storage_down)
+    try:
+        await _add_document(ids[0])
+        message = await ui_accounts.cleanup(ids)
+        assert "1 objet(s) S3 en échec" in message
+        assert await _count(User, User.id, ids) == 0
+    finally:
+        await _purge(ids)
 
 
 async def test_flow_scenario_creates_six_players_and_cleanup_removes_them() -> None:

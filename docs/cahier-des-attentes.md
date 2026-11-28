@@ -93,14 +93,14 @@ demande règle des chiffres d'une usine unique ; le plan en U et les textes ne c
 | Procédural à graine | dispositions : tailles dans des bornes, positions, variantes d'assets, décor ; mêmes paramètres, même graine, mêmes retouches = même monde | partiel : taille du hall et décor à graine livrés (T4, 26/11) ; plusieurs bâtiments à graine livrés (T5, 27/11) ; variantes d'assets : à venir |
 | Agents IA (schéma fermé) | choix du domaine, des mécaniques, du programme de bâtiments, des rôles et PNJ, textes sans chiffre | cible T9 : cinq tâches en série ; aujourd'hui un appel `factory.design` et aucun texte conçu |
 | Moteur seul | effets, durées, coûts, délais, trajets, indicateurs, verdict, faits dits par un PNJ | livré (trajets entre bâtiments : T5, 27/11) |
-| Documents du formateur | passages validés par le formateur, provenance `formateur` ; aucun chiffre dans le moteur | cible T8 |
+| Documents du formateur | passages validés par le formateur, provenance `formateur` ; aucun chiffre dans le moteur | fait (T8, 28/11) |
 
 | Élément | Règle |
 |---|---|
 | Pack | Un domaine = un fichier `ai/packs/<id>.yaml` + des assets, pas du code. Pack actif : usine (`ai/packs/usine.yaml`) ; atelier gelé (repli sans IA) ; second domaine à venir (D2) |
 | Paramètres | `GameParams` (spec.py) : modules, difficulté, durée, aléas, joueurs, graine ; mêmes paramètres = même spec |
 | Conception par l'IA | Aujourd'hui un appel ; cible T9 : domaine, mécaniques, monde, personnages, parcours + contrôle ; l'IA **choisit** dans les catalogues du pack, n'écrit ni chiffre, ni coordonnée, ni lien (ADR 0008, 0013) |
-| Documents du formateur | Cible T8 : interrogés par le RAG pour nourrir le choix et les textes, chaque passage validé par le formateur ; une notion hors pack ou hors document cité est interdite |
+| Documents du formateur | T8 fait le 28/11 : indexés par le worker `rag`, chaque passage validé par le formateur, cités au débrief (absents de la recherche des PNJ) ; cible T9 : citation par l'IA pour nourrir le choix et les textes ; une notion hors pack ou hors document cité est interdite |
 | Assets | Prédéfinis (`ai/assets.yaml`, `godot/assets/`) ; un pack n'est proposé que si tous ses assets sont importés |
 | Placement | Placeur déterministe (`backend/gmix/game/layout.py`) sur grilles carte, site, bloc ; règles d'implantation avec provenance ; à graine depuis T4 (taille du hall, décor) ; plusieurs bâtiments : `place_campus` depuis T5 (27/11) |
 | Chiffres | Ceux du pack, chacun avec `source`, `calibre` ou `exemple` ; les non sourcés sont listés |
@@ -158,7 +158,7 @@ Détail : docs/architecture.md, docs/kafka.md.
 | EX-09 | L'IA conçoit seulement l'usine ; atelier = repli sans IA | 422 hors usine ; « Générer sans IA » reste | partiel : 422 prévu (annexe §7), repli présent côté accueil ; cible ADR 0013 §6.2 : l'IA conçoit aussi le second domaine (D2, T9) | ADR 0010 §7.3 ; ADR 0013 |
 | EX-10 | Brief libre de 20 à 2000 caractères | Brief trop court refusé avec message lisible | fait | backend/gmix/api/routes/games.py ; godot/scenes/main/home_screen.gd |
 | EX-11 | Paramètres et brief ensemble | Un même formulaire envoie paramètres et brief | partiel : onglet « Concevoir avec l'IA » (Secteur, Durée, Niveau avec « Imposer » ; options avancées) envoie paramètres imposés (`fixed`) et brief ensemble ; le formulaire manuel reste séparé dans home_screen.gd | ADR 0010 §4 F1 |
-| EX-12 | Documents du formateur alimentent la génération (RAG) | Un document déposé est ingéré et cité dans le jeu conçu | à faire, avant la Première version (ADR 0013, T8) : chaque passage cité est validé par le formateur, provenance `formateur`, aucun chiffre d'un document dans le moteur ; aujourd'hui aucune route de dépôt par jeu | knowledge/ ; point P4 ; ADR 0013 §6.3 |
+| EX-12 | Documents du formateur alimentent la génération (RAG) | Un document déposé est ingéré et cité dans le jeu conçu | fait (T8, 28/11) : routes `/documents`, worker `rag`, passages validés par le formateur avant publication, section « Sources du formateur » au débrief, aucun chiffre d'un document dans le moteur ; la citation par l'IA vient en T9 ; restes dans docs/blocages.md | knowledge/ ; point P4 ; ADR 0013 §6.3 |
 | EX-13 | Parties de code simples pour les connexions | Connexions produites, validées, jamais exécutées telles quelles | à faire : forme déclarative retenue (P1 A) | ADR 0011 §3 |
 | EX-14 | Mode de saisie des décisions choisi par le formateur | Un paramètre par jeu ou module ; client le respecte | à faire, après la Première version : seuls `choice` et `int` existent | spec.py `ActionField` ; section 3.1 |
 | EX-15 | Monde posé sur grilles, déterministe | Même spec, même monde ; `check_placement` sans erreur | partiel (T4 livré le 26/11 : taille du hall et décor à graine, `world_fingerprint` 9 mondes distincts sur 12 graines ; reste T5) : moteur et tests présents, `test.ps1 -Fast` 772 passés le 2026-11-06 (reprise.md) ; `check_placement` du pack usine non rejoué à part | ADR 0009 ; backend/gmix/game/layout.py |
@@ -188,7 +188,7 @@ Détail : docs/architecture.md, docs/kafka.md.
 | EX-39 | Variété mesurée | Série V : 12 briefs supply chain -> 8 structures distinctes au moins | à faire (ADR 0013, T9) : aujourd'hui le monde reste le même hall en U | ADR 0013 §3.3 |
 | EX-40 | Bâtiments et pièces, trajets calculés | 1 à 3 bâtiments, `travel_min` calculé entre pièces, `pack_coverage` 100 %, 45 images/s | fait (T5, 27/11) : `-Flow -NoLlm -Pack usine -Buildings 3` 530 vérifications ; rendu Godot 164 images/s au pire cas (3 bâtiments, vue d'ensemble) ; `pack_coverage` non rejoué à part | ADR 0013 §2, §6.7 |
 | EX-41 | Équipe d'agents de conception | Cinq tâches IA en série et un contrôle ; 3 min en médiane, 10 au plus | à faire (ADR 0013, T9) | ADR 0013 §3.2 |
-| EX-42 | Second domaine jouable et audité | Pack du second domaine (finance d'entreprise), `-Flow -Pack <slug>` vert, liste à signer signée | à faire (ADR 0013, D1 à D3) | ADR 0013 §6.2 |
+| EX-42 | Second domaine jouable et audité | Pack du second domaine (finance d'entreprise), `-Flow -Pack <slug>` vert, liste à signer signée | en cours (D2, 28/11) : pack `finance_entreprise` écrit, `audit: a_signer`, non jouable (moteur `finance` à faire) ; D3 ensuite | ADR 0013 §6.2 |
 
 Décompte au 2026-11-06 (EX-01 à EX-38, recompté sur le tableau) : 38 attentes ; fait 15, partiel 17, à faire 4, à trancher 2. Ajoutées le 21/11 : EX-39 à EX-42, toutes « à faire » (ADR 0013) ; le décompte des états n'est pas refait.
 

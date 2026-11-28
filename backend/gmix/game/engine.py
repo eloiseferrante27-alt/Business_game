@@ -379,7 +379,14 @@ def debrief(spec: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         "log": [full_entry(e) for e in state["log"]],
         "criteria": criteria_verdicts(spec, history, finals),
         "unsourced": _unsourced(spec),
+        "trainer_sources": trainer_sources(spec),
     }
+
+
+def trainer_sources(spec: dict[str, Any]) -> list[dict[str, Any]]:
+    """Passages validés du formateur, cités tels quels ; aucune autre fonction ne les lit (ADR 0013 §5 bis)."""
+    return [{"id": e["id"], "title": e["title"], "n": int(e["id"].partition("#")[2]), "text": e["text"]}
+            for e in spec.get("trainer_excerpts", []) if e.get("validated")]  # fmt: skip
 
 
 def _unsourced(spec: dict[str, Any]) -> list[dict[str, Any]]:

@@ -351,6 +351,11 @@ static func debrief_bbcode(report: Dictionary, with_log := true) -> String:
 		out.append("\n[font_size=24][b]Notions et sources[/b][/font_size]")
 		for notion: Dictionary in notions:
 			out.append("[b]%s[/b] : %s\n    [color=%s]%s[/color]" % [esc(notion["title"]), esc(notion["text"]), GREY, esc(notion["citation"])])
+	var trainer: Array = report.get("trainer_sources", [])
+	if not trainer.is_empty():
+		out.append("\n[font_size=24][b]Sources du formateur[/b][/font_size]")
+		for source: Dictionary in trainer:
+			out.append("« %s »\n    [color=%s]%s, passage %d · source du formateur, non vérifiée par G-mix[/color]" % [esc(source["text"]), GREY, esc(source["title"]), int(source["n"])])
 	var unsourced: Array = report.get("unsourced", [])
 	if not unsourced.is_empty():
 		out.append("\n[color=%s]Valeurs non sourcées : %d[/color]" % [ORANGE, unsourced.size()])
@@ -486,4 +491,10 @@ static func game_bbcode(game: Dictionary) -> String:
 	out.append("\n[b]Notions et sources[/b]")
 	for notion: Dictionary in spec["notions"]:
 		out.append("• %s [color=%s](%s)[/color]" % [esc(notion["title"]), GREY, esc(notion["citation"])])
+	var excerpts: Array = spec.get("trainer_excerpts", [])
+	if not excerpts.is_empty():
+		out.append("\n[b]Passages du formateur cités[/b]")
+		for excerpt: Dictionary in excerpts:
+			var mark := "[color=%s]validé[/color]" % GREEN if excerpt.get("validated", false) else "[color=%s]à valider avant publication[/color]" % ORANGE
+			out.append("« %s »\n    [color=%s]%s, passage %s · source du formateur, non vérifiée par G-mix[/color] · %s" % [esc(excerpt["text"]), GREY, esc(excerpt["title"]), str(excerpt["id"]).get_slice("#", 1), mark])
 	return "\n".join(out)

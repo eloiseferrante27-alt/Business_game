@@ -76,6 +76,16 @@ else {
     Write-Ok 'worker generation lancé (fenêtre séparée)'
 }
 
+# Worker rag : indexe les documents déposés par les formateurs (ADR 0013, T8 étape 6b)
+Write-Step 'Worker rag (indexation des documents)'
+$ragRunning = { @(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'python.exe' -and [string]$_.CommandLine -match 'gmix\.workers\.rag' }).Count -gt 0 }
+if (& $ragRunning) { Write-Ok 'déjà lancé' }
+else {
+    Start-Window 'worker.ps1' @('rag')
+    Wait-Until $ragRunning 30 'Worker rag'
+    Write-Ok 'worker rag lancé (fenêtre séparée)'
+}
+
 if (-not $NoGame) {
     Write-Step 'Client Godot'
     Start-Process -FilePath (Get-GodotExe) -ArgumentList @('--path', ('"' + $GodotDir + '"'))

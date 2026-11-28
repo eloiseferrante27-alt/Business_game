@@ -743,12 +743,14 @@ pris dans `values`). `spec.finance` exige `spec.factory`. Les actions de `FINANC
 
 Provenance : `finance.<champ>`, `finance.loan_offers.<id>.<champ>`, `finance.investments.<id>.<champ>`.
 Contrôles `SimSpec` : ids d'offre et d'investissement uniques ; `machine_id` connu ; `effects` : clés dans
-`MACHINE_EFFECTS` (`cycle_min`, `mtbf_h`, `mttr_h`, `setup_min`, `defect_rate`), facteurs positifs.
+`MACHINE_EFFECTS` (`cycle_min`, `mtbf_h`, `mttr_h`, `setup_min`, `defect_rate`), facteurs positifs ;
+`Investment.all_lines` (§4 bis) : une machine du rang de `machine_id` sur chaque ligne.
 
 ### 4.2 État (`state["finance"]`, puis `public_state`)
 
 `{"receivables": [Due], "payables": [Due], "loans": [Loan], "investments": [ids faits], "agios": float,
-"penalties": float}` ; `Due = {id, counterparty, amount, due_week, late}`, `Loan = {id, offer_id, principal,
+"penalties": float, "finance_cost": float}` (§4 bis) ; `Due = {id, counterparty, amount, due_week, terms_week,
+late}`, `Loan = {id, offer_id, principal,
 rate_week, weeks_left}` (modèles de `spec.py`, pour les tests). `PUBLIC_ROOTS` gagne `finance` en D2, dans le même
 commit que `public_state` (un test garde l'égalité) ; pas avant.
 
@@ -790,6 +792,139 @@ nul. `net_cash` = `cash` - capital des crédits court terme ; `wcr_days` = (stoc
 dettes) / `CA_jour` ; `dso` = créances / `CA_jour` ; `dpo` = dettes / `achats_jour` ; `agios` = cumul. Jours
 calendaires, sans TVA (écart avec la Banque de France, base 360 et CA TTC : §9).
 
+## 4 bis. Tranche D2 : besoins du pack finance tranchés, plan (28/11, architecte, fait foi sur §4)
+
+Pack : `ai/packs/finance_entreprise.yaml` (game-designer, v0 du 28/11). Règle d'arrêt (ADR 0013 ligne D2, §6.2) tenue :
+rien ci-dessous ne change `factory.simulate` ni l'ordre de `advance` au-delà des échéanciers.
+
+`spec.py` (28/11) : `FINANCE_INDICATORS` gagne `finance_cost` ; `Investment.all_lines: bool = False` (contrôle : une
+machine du rang de `machine_id` sur chaque ligne) ; `Due.terms_week: int` (échéance du contrat, requise). `topics.py`
+inchangé (aucun événement nouveau).
+
+### Besoins de game-designer
+
+1. **Slug `finance_entreprise` : accepté.** `CODE_PATTERN` sert à tous les ids ; l'élargir pour un pack ouvrirait le
+   tiret partout. Le domaine reste `finance-entreprise`. `godot.ps1 -Pack` (`^[a-z][a-z0-9_]*$`) accepte déjà
+   `finance_entreprise` et refuse le tiret : rien à faire pour devops. Nom corrigé dans l'ADR (§3.5, ligne D2) et §8.
+2. **Bâtiments sans trajet : modifié** (décision U3 soumise à l'utilisateur, appliquée d'ici là). Un bâtiment du
+   campus sans trajet calculé reste interdit (§6.7). Comptabilité et bureau du DAF : pièce `direction_financiere`
+   ajoutée à l'archétype `hall_production` (fusion profonde, point 7), à côté du `bureau` du pilotage ;
+   `limits.buildings: [2, 3, 2]` (hall et entrepôt : le trajet des kits est calculé ; le hall en U à 1 bâtiment
+   n'a pas de zone pour ces départements). Banque : département **extérieur** (`external: true`, `block: site`,
+   `stations: []`) sur un site `banque` de `network.sites` (`kind: banque`, bâtiment `bld_bank_branch`, déjà au
+   catalogue), classe de distance ajoutée par le pack (agence locale, km en `values`, `calibre`) : une agence n'est
+   pas dans les murs de l'entreprise. Le moteur ne donne à un site autre que `fournisseur` ou `client` ni
+   `travel_h` ni `transit_days` ; aucun lien ne porte de camion vers lui (`Link.vehicle` None). `emprunter` se joue
+   au `poste_tresorerie` ; le banquier est le PNJ du site. `prop_bank_counter` n'est plus requis par D2.
+3. **Indicateur `finance_cost` : accepté.** Cumul de la partie : agios + intérêts des prêts + coût des cessions
+   (`amount x factoring_fee_rate`) + escomptes accordés + pénalités et indemnités payées - escomptes obtenus -
+   pénalités et indemnités reçues. Relances exclues (frais de gestion, payés comptant). `state["finance"]` gagne
+   `finance_cost: float` ; `kpis.finance_cost`. Libellé au joueur « Coût net du financement » tant que D3 n'a pas
+   relu le classement au PCG (commission d'affacturage, pénalités) ; « frais financiers » ensuite si l'audit le permet.
+4. **Clés de règles : acceptées.** `apply_rules` les ajoute aux `values` de `format_map` si `spec.finance` :
+   nombres (le format `:g` y vaut) `customer_terms_days`, `supplier_terms_days`, `customer_late_weeks`, `dso_max` ;
+   textes `engine.num` `net_cash_final`, `finance_cost_max`, `overdraft_limit`, `recovery_fee` (0 décimale),
+   `late_penalty_pct` (`late_penalty_rate_year x 100`, 2 décimales au plus). Une clé absente lève `KeyError` à la
+   génération (test du plan, étape 1). Critères si `spec.finance` : ceux de la section `criteria` du pack, dans son
+   ordre (aucun critère imposé) ; cibles calées sur le pilote comme `cash_final` : `net_cash` = départ +
+   `net_cash_share` x gain du pilote (partiel : `partial_share`, aucun sans gain) ; `dso` = délai client +
+   `dso_margin_days` ; `finance_cost` = coût du pilote x `finance_cost_share` (partiel x 1,5 ; sans partiel si le
+   coût du pilote est nul). Aucun champ ajouté à `Targets` : la cible vit dans `Criterion.target`.
+5. **Effet d'aléa `late_share` : accepté.** Points ajoutés à `customer_late_share` pour les créances échues la
+   semaine de l'aléa, borné à 1. `factory_game.EVENT_EFFECTS` le gagne, hors `SIM_EFFECTS` (le noyau ne le voit pas) ;
+   la génération le refuse sans `spec.finance`.
+6. **`emprunter` sur une offre `emprunt` : accepté, précisé.** Refus 409 « Prêt d'équipement : réalisez d'abord un
+   investissement » sans investissement fait ; montant au plus `min(max_principal, capex des investissements faits)`,
+   sinon 409 avec le plafond. `investir` garde son refus « découvert dépassé » : l'investissement passe par le
+   découvert, puis le prêt le rembourse, la même semaine (aucun agio si les deux tiennent avant `advance`).
+   game-designer cale `overdraft_limit` au-dessus du capex en découverte, ou dit dans le tutoriel qu'il faut
+   d'abord faire de la place.
+7. **Héritage `base` : accepté, précisé.** Dans `spec.load_pack`, avant `_check_pack` : copie profonde de
+   `load_pack(base.pack)` (citations déjà résolues dans le domaine de la base, non recalculées), puis, pour chaque clé
+   du fichier hors `base` : `replace` remplace ; `append` met les listes bout à bout (base d'abord ; un id de
+   département en double est une erreur) ; sinon fusion profonde des dictionnaires (le fichier l'emporte, une liste
+   remplace). Puis `_check_pack` sur le résultat et `_resolve_citations` sur les seules notions du fichier, avec son
+   domaine. Erreurs (`ValueError` préfixée `pack <id> : base`) : base inconnue, base qui a elle-même une `base`, moteur
+   différent, clé dans `replace` et `append`, `append` sur une non-liste. Les copies de l'usine faites pour passer
+   seul (`themes.industrie`, `block_types.bord`, `agent_tones`, `events_levels`) sont retirées du pack après l'étape 2.
+8. **Clé `audience: admin` : refusée, remplacée.** L'ADR prévoit déjà la porte au niveau du domaine (§3.5, dernière
+   phrase) ; deux mécanismes diraient deux choses. `ai/domains.yaml` : `audit: a_signer | signe`, absente pour les
+   domaines antérieurs (supply-chain, audit T0) ; `finance-entreprise: audit: a_signer` jusqu'à la signature de D3.
+   backend-api : `DomainSpec.audit: Literal["a_signer", "signe"] | None = None` (`gmix/domains.py`) ; pack dont le
+   domaine est `a_signer` : `available: false` et `audit: "a_signer"` dans `GET /games/options` ; `POST /games` et
+   `POST /games/designs` : formateur 403 « Pack réservé à l'administrateur jusqu'à son audit » ; admin : 422 sans
+   `force=true`, accepté avec, et audité par `_audit_forced` comme un pack non couvert. La clé `audience` sort du pack.
+
+### Spécification moteur de game-designer : acceptée, avec ces précisions
+
+- Agios : `economy.interest_rate_week = finance.overdraft_rate_year / 52` (champ du pack lu par le générateur, pas de
+  `Finance`) ; provenance `economy.interest_rate_week`.
+- Investissements : `per_line` du pack devient `all_lines: true` ; `machine_id` = machine de la ligne 1
+  (`l1-m3`) ; le générateur multiplie capex et flux par le nombre de lignes. `factory_game` construit le `Plant` sur
+  une copie de la spec dont les machines des investissements faits ont leurs champs multipliés (`factory.py`
+  inchangé) ; un tirage de panne déjà fait garde l'ancien MTBF.
+- Dette fournisseur : une par semaine, `amount = report["costs"]["mp"]`, contrepartie = fournisseur de l'offre
+  standard (`_standard_offer`) : le pilote est le seul acheteur (aucune action d'usine) et le pack a un produit ; un
+  découpage par fournisseur viendra avec plusieurs produits, sans changer le noyau.
+- Pilote de la finance, dans `_autopilot` (avant la simulation, sur l'état du début de semaine) : si
+  `relancer_client` n'est pas joué, relance de chaque créance en retard ; si `emprunter` n'est pas joué et que la
+  trésorerie prévue à 2 semaines (cash + créances non en retard échues d'ici là - dettes et remboursements échus
+  d'ici là - 2 x coûts payés comptant de la dernière semaine) passe sous `-overdraft_limit / 2`, crédit sur la
+  première offre `credit_court_terme` sans prêt en cours, du manque arrondi au millier supérieur, borné à
+  `max_principal`. Budget matière = `cash + overdraft_limit - engagé`.
+- Vue publique (`PUBLIC_ROOTS` gagne `finance`, dans le commit de `public_state`) : `receivables` et `payables`
+  `[{id, counterparty, amount, due_week, status: a_echoir | en_retard, days_late}]` (`days_late` = 7 x max(0,
+  semaine - `terms_week`)) ; `loans [{id, offer_id, label, kind, principal, rate_year, weeks_left}]` ; `dossiers
+  [{id, label, capex, annual_cash_flow, life_years, npv, done, week}]` (`npv` = `finance.npv` au
+  `discount_rate_year`) ; `overdraft_limit`, `agios`, `finance_cost`.
+- Faits : `finance_comptabilite`, `finance_direction`, `finance_banque` dans `engine._FACTS`, calculés du seul état
+  (commentaires « dit » du pack) ; un test par clé vérifie que chaque nombre dit est dans la vue.
+- Débrief : par investissement fait en semaine w, flux mesuré = (somme de `revenue - costs` des semaines w+1 à la
+  fin, partie pilote avec l'investissement - même partie pilote sans) / (semaines w+1 à la fin) x 52 ; deux rejeux du
+  pilote à la graine de la spec (purs), hors frais financiers. VAN mesurée = `finance.npv` avec ce flux. Le débrief dit
+  « mesuré sur N semaines, extrapolé à l'année » ; N = 0 : « investi trop tard pour être mesuré ». Plus
+  `trainer_sources` (T8, étape 4), qui le précède.
+
+### Exemples (étape 1 du plan : `backend/tests/test_d2_contract.py`)
+
+1. Spec usine + `finance` minimal (§7, point 7) + critère `{id: finance_cost, op: "<=", target: 1000, partial: 1500}`
+   -> valide ; le même critère sans `finance` -> « critère finance_cost : indicateur inconnu ».
+2. Spec à 2 lignes + investissement `{machine_id: "l1-m3", all_lines: true, ...}` -> valide ; machine `l2-m3`
+   retirée -> « ligne l2 sans machine de rang 3 » ; `all_lines` absent -> valide (défaut False, test T2 inchangé).
+3. `Due(id="r3-1", counterparty="c1", amount=16800, due_week=9, terms_week=7, late=True)` -> valide ; sans
+   `terms_week` -> `ValidationError`.
+4. `generate(GameParams(pack="finance_entreprise", ...))` à chaque borne de `limits` et de `params` (min, max et
+   défaut de chaque clé, puis toutes au max), pour les 3 difficultés -> `SimSpec` relit la spec sans clé perdue ni
+   exception, et `game_rules` sans `{` restant ; en `xfail(strict=True)` jusqu'à l'étape 5.
+
+### Plan d'exécution D2 (lignes relevées le 28/11)
+
+1. moteur-jeu, premier : `backend/tests/test_d2_contract.py` (exemples ci-dessus). Vérification : `test.ps1 -Fast`
+   (1 à 3 verts, 4 en xfail).
+2. moteur-jeu, après 1 : héritage dans `spec.load_pack` (l. 1813-1825, point 7), tests avec packs temporaires
+   (`gmix_ai_dir` patché). Vérification : `test.ps1 -Fast`.
+3. game-designer, après 2 : `ai/packs/finance_entreprise.yaml` (points 2, 6, 7, 8 ; `all_lines`, copies retirées),
+   `ai/domains.yaml` (`audit: a_signer`). Vérification : `test.ps1 -Fast` (non-régression de tous les packs, §7.1) et
+   `pack_coverage` à 100 % (relevé dans le compte rendu).
+4. moteur-jeu, après 3 et après l'étape 4 de T8 (`trainer_sources`, même `factory_game.py`, jamais en même temps) :
+   `game/finance.py` (VAN pure, cas du §4.4), `factory_generation.py` (section `finance`, `x_revenue_weeks`,
+   `capex_of`, `all_lines`, agios), `generation.apply_rules` (point 4). Vérification : `test.ps1 -Fast`.
+5. moteur-jeu, après 4 : `factory_game.py` (état, étapes du §4.3, 6 handlers, pilote, `late_share`, vue, faits,
+   débrief) ; un test par action et par refus, VAN mesurée, pack usine identique (tests existants inchangés),
+   exemple 4 sorti de xfail. Vérification : `test.ps1 -Fast`.
+6. backend-api, après l'étape 3b de T8 (même `games.py`) et après 3 : point 8 (`gmix/domains.py`, `_pack_entry`,
+   `_uncovered`, `create_design`), matrice joueur 403, formateur 403, admin 422 puis 201 avec `force`.
+   Vérification : `test.ps1 -Fast`. Parallèle de 4 et 5 (fichiers disjoints).
+7. godot-dev, après 5 et 6 : échéancier, prêts et dossiers au HUD si le panneau générique ne les montre pas ; site
+   `banque` sur la carte ; `flow_test.gd` `--pack=finance_entreprise` joué par l'admin avec `force=true`.
+   Vérification : `godot.ps1 -Check`, `godot.ps1 -Tour`, `godot.ps1 -Flow -Pack finance_entreprise`.
+8. documentaliste, avec 7 : `docs/game-design.md` (second domaine), `docs/roles.md` (pack réservé à l'admin avant
+   audit), références au nom du fichier. Vérification : Grep `finance-entreprise.yaml` sans résultat hors ADR.
+9. qa-reviewer, en dernier : `test.ps1 -Integration`, `godot.ps1 -Flow -Pack usine` (inchangé),
+   `godot.ps1 -Flow -Pack finance_entreprise`, `smoke.ps1`.
+
+Pas de `.py` modifié pendant les `-Flow` de 7 et 9. Total : 3 sessions (ligne D2), dont 4 + 5 : 1,5.
+
 ## 5. Conception et documents du formateur
 
 - `Section = "domain" | "concept" | "world" | "cast" | "journey"` (clés de `DesignOrigin.sections`).
@@ -807,7 +942,7 @@ calendaires, sans TVA (écart avec la Banque de France, base 360 et CA TTC : §9
   formateur, non vérifiée par G-mix ». **Les PNJ ne les citent pas** (ils ne disent que les faits du moteur ; un
   passage peut contenir des nombres que le garde-fou T6 remplacerait). Aucun nombre d'un passage n'entre dans le moteur.
 
-REST (T8, backend-api) :
+REST (T8, backend-api), esquisse de T2 **remplacée par le §5 bis** (28/11) pour les routes, formats et stockage :
 
 | Route | Rôles | Réponse |
 |---|---|---|
@@ -826,17 +961,226 @@ sha256, status: en_cours | pret | echec, created_at)`, `game_documents(game_id, 
 texte, `validated`, embedding) sont des segments du RAG avec `document_id` et `owner_id` (rag-knowledge). Recherche :
 filtrée par les documents liés au jeu (ou par `document_ids` pendant la conception), jamais ceux d'un autre formateur.
 
+## 5 bis. Tranche T8 : documents du formateur (28/11, architecte, fait foi sur §5 et §6)
+
+`spec.py` et `topics.py` inchangés (`TrainerExcerpt`, `excerpt_ids`, `document_ids` de T2 suffisent). Écarts avec le
+§5 : routes sous `/api/v1/documents` (un document existe avant son jeu, pour `DesignRequest.document_ids`) ; passages
+dans une table à part, pas dans `knowledge_chunks` ; statuts `pending | ingested | failed` (enum `doc_status`
+existant) ; format refusé en 415 ; publication refusée en **409**, comme les autres contrôles de `publish_game`.
+
+### Ce que voit le joueur, ce qu'un passage peut alimenter (exigence n° 1)
+
+Un passage est une source « formateur » : vraie selon le formateur, **non vérifiée par G-mix**, jamais mêlée au corpus
+vérifié (« Notions et sources »).
+
+| Usage d'un passage | Permis |
+|---|---|
+| Affiché tel quel, chiffres compris (décision U2), avec titre, numéro et mention | oui |
+| Lu par `design.domain` et `design.journey` (T9), si validé : sorties = ids et textes sans chiffre | oui |
+| Provenance d'une valeur (`ValueStatus`), paramètre, critère, cible, réglage, aléa | non |
+| Prompts `factory.design`, `design.concept`, `design.world`, `design.cast` | non |
+| PNJ : absent de `search` (autre table) et des `grounds` de `npc.unsupported_numbers` | non |
+| Corrigé d'une question de débrief (`answer.grading`) | non (T8) |
+
+Conséquence : un PNJ qui répéterait un nombre d'un passage le verrait remplacé par le garde-fou T6.
+
+Forme de la citation (Godot, `game_text.gd`, texte passé par `esc`), dans le débrief du joueur, section à part placée
+après « Notions et sources » :
+
+```text
+Sources du formateur
+« <text> »
+    <title>, passage <n> · source du formateur, non vérifiée par G-mix
+```
+
+Relecture du formateur (`game_bbcode`) : même forme sous « Passages du formateur cités », suivie de « validé » (vert)
+ou « à valider avant publication » (orange). Moteur : `debrief()` d'`engine` et de `factory_game` ajoute
+`trainer_sources = [{id, title, n, text}]`, les passages validés de la spec ; aucune autre fonction ne les lit.
+
+### Garantie « aucun chiffre du document dans la spec moteur »
+
+1. Par construction : un texte de passage n'entre dans la spec que par `trainer_excerpts[].text`, recopié de la base
+   et comparé à elle à chaque écriture (`PUT /games/{id}/spec`, `POST /games/import`, `publish`) ; il n'entre dans
+   aucun prompt qui choisit une valeur (table ci-dessus) ; les textes conçus restent sans chiffre
+   (`SimSpec._text_errors`) ; chaque nombre du moteur vient du pack, avec sa provenance.
+2. Tests : (a) moteur-jeu, une spec usine jouable avec un passage cité « 987 654 pièces, 31,7 % » : `new_game`,
+   3 `advance` et `debrief` égaux à ceux de la même spec sans passage, hors `trainer_sources` ; `npc.numbers` du JSON
+   de la spec privée de `trainer_excerpts` ne contient ni 987654 ni 31.7. (b) backend-api : texte de passage modifié
+   dans une spec -> 422. (c) rag-knowledge : `search()` ne renvoie jamais un passage. (d) T9, ia-runtime : variables
+   de `factory.design` et `design.concept` sans texte de passage.
+
+### Routes (backend-api, nouveau `api/routes/documents.py`, préfixe `/api/v1`)
+
+Toutes : `Staff` (joueur 403 « Action réservée à un autre rôle ») ; document d'un autre formateur : 404 « Document
+introuvable » (pas d'énumération) ; admin : tous les documents. `DocumentOut = {document_id, owner_id, title,
+media_type, size, status, error, excerpts_count, chars, created_at}`.
+
+- `POST /documents?title=<1 à 120 caractères>`, corps brut, `Content-Type` du fichier.
+  201 `DocumentOut` (`pending`) ; 200 le document existant si le même propriétaire a déjà ce `sha256` (s'il est
+  `failed`, il repasse en `pending` et repart au worker). Refus : 415 « Format accepté : PDF, Markdown ou texte » ;
+  413 « Document trop lourd : 5 Mo au plus » ; 422 « Document vide », « Texte UTF-8 attendu », « PDF illisible »
+  (signature `%PDF-` absente) ; 409 « 20 documents au plus : supprimez-en un » ; 503 si Kafka ne prend pas la
+  commande (ni ligne ni objet gardés, comme `create_design`).
+- `GET /documents` : 200 `[DocumentOut]` du propriétaire (admin : tous), le plus récent d'abord.
+- `GET /documents/{doc}` : 200 `DocumentOut` + `excerpts: [{id, n, page, text, validated}]` (vide hors `ingested`).
+- `PUT /documents/{doc}/excerpts/{n}`, corps `{"validated": bool}` : 200 `{id, validated}` ; 404 « Passage
+  introuvable » ; 409 « Ce passage est cité par un jeu publié » (retrait de validation seulement).
+- `DELETE /documents/{doc}` : 204 ; 409 « Document cité par un jeu publié ».
+- `GameDetail` gagne `document_ids: list[UUID]` (documents liés) : Godot lit les passages par `GET /documents/{doc}`.
+
+Contrôles dans `api/routes/games.py` :
+
+- `POST /games/designs` : pour chaque `document_ids`, 404 « Document introuvable » (autre propriétaire ; admin :
+  tous) ; 409 « Document pas encore indexé » (statut autre que `ingested`) ; lignes `game_documents` créées dans la
+  transaction du jeu (supprimées avec lui si la commande Kafka ne part pas). `regenerate` garde les liens.
+- `excerpt_errors(session, game_id, spec, published)`, appelée par `update_spec`, `import_game` et `publish_game` :
+  « passage {id} : document non lié à ce jeu » ; « passage {id} inconnu » ; « passage {id} : texte ou titre différent
+  du document » ; à la publication seulement, « passage {id} non validé par le formateur ». Écriture : 422
+  `{message: "Passages du formateur refusés", errors}` ; publication : 409 `{message: "Passages du formateur à
+  valider", errors}`, sinon `validated: true` recopié dans la spec publiée. Un import (aucun lien) qui porte des
+  passages est donc refusé.
+
+Audit `gmix.audit` (§6) : `document.uploaded` {document_id, sha256, size}, `document.deleted` {document_id},
+`excerpt.validated` {excerpt_id, validated}, avec le rôle de l'auteur.
+
+### Formats et limites
+
+- `Content-Type` (paramètres ignorés) : `application/pdf`, `text/markdown`, `text/plain` ; texte décodé en UTF-8
+  (BOM toléré). Corps brut, sans multipart ni dépendance ajoutée ; pas d'OCR (PDF scanné : `failed`).
+- 5 Mio (5 242 880 octets) : `Content-Length` contrôlé d'abord, lecture du flux arrêtée au-delà (413).
+- 20 documents par propriétaire ; 5 par jeu (`DesignRequest`) ; 200 000 caractères extraits ; 400 passages ;
+  passage de 1 à 600 caractères. Constantes dans `routes/documents.py` (octets, nombre) et `rag/excerpts.py` (texte).
+
+### Stockage (backend-api : `db/models.py`, migration `<date>_<rev>_documents_du_formateur.py` sur la tête actuelle)
+
+- `trainer_documents` : `id` uuid ; `owner_id` FK users ON DELETE CASCADE, index ; `title` varchar(120) ;
+  `media_type` varchar(32) ; `size` int ; `sha256` char(64) ; `object_key` varchar(255) ; `status` `doc_status`
+  (défaut `pending`) ; `error` varchar(300) null ; `chars` int défaut 0 ; `Timestamped`. Unique (`owner_id`,
+  `sha256`).
+- `trainer_document_excerpts` : `document_id` FK ON DELETE CASCADE ; `n` smallint ; PK (`document_id`, `n`) ; `page`
+  smallint null ; `text` varchar(600) ; `validated` bool défaut false ; `validated_by` FK users SET NULL ;
+  `validated_at` timestamptz null ; `embedding` vector(EMBED_DIM) ; `tsv` calculé (`french`). Pas d'index HNSW :
+  recherche exacte sur 5 documents au plus.
+- `game_documents` : `game_id` FK business_games ON DELETE CASCADE ; `document_id` FK ON DELETE CASCADE ; PK des deux.
+- RustFS : bucket `gmix-knowledge`, clé `formateur/<owner_id>/<document_id>.<pdf|md|txt>` ; jamais d'URL signée
+  donnée à un joueur. `storage.py` gagne `delete_object(bucket, key)`.
+- Table à part : `search()` (PNJ, corpus) ne lit que `knowledge_chunks`, l'isolement est construit et non filtré ;
+  `knowledge_documents.checksum` est unique pour tout le corpus et collisionnerait.
+
+### Découpage, indexation, recherche (rag-knowledge `rag/excerpts.py` ; worker `rag`, pipeline-kafka)
+
+- `split_excerpts(pages: list[tuple[int | None, str]]) -> list[tuple[int | None, str]]`, pure et déterministe :
+  paragraphes = blocs séparés par une ligne vide, lignes jointes par une espace ; paragraphes d'une même page
+  regroupés tant que le passage tient en 600 caractères ; paragraphe plus long coupé aux fins de phrase
+  (`. ! ? …` suivis d'une espace), phrase plus longue coupée à la dernière espace avant 600 ; aucun chevauchement,
+  aucun passage à cheval sur deux pages, blancs seuls retirés ; `n` = rang à partir de 1.
+- `index_document(session, llm, document_id) -> dict` : ignore un document qui n'est plus `pending` (rejouable) ;
+  `storage.get_bytes`, `ingest.extract_pages` (réutilisée), contrôles, embeddings par `llm.embed_documents` (tâche
+  `rag.embed`, lots de 16), passages et `status=ingested`, `chars` ; flush sans commit. `ValueError` au message
+  affiché : « Document sans texte (PDF scanné ? pas d'OCR) », « Texte trop long : 200 000 caractères au plus »,
+  « Plus de 400 passages : scindez le document ».
+- Worker `gmix.workers.rag` (`worker.ps1 rag`, lancé par `start.ps1`) : `gmix.rag.commands`, groupe `worker-rag`,
+  `document.requested` -> `index_document` -> commit -> `document.indexed` ; `ValueError` -> `failed` avec son
+  message ; autre exception -> `failed` « Indexation impossible : service indisponible, redéposez le document » ;
+  message illisible -> DLQ. Payloads : §6.
+- `search_excerpts(session, *, query_vector, query_text, document_ids, k=4) -> list[ExcerptHit]` : passages
+  **validés** des seuls `document_ids` donnés par l'appelant (déjà autorisés), fusion RRF comme `search` ; `[]` pour
+  une liste vide. `ExcerptHit = {id, document_id, title, n, page, text, score}`. Appelée en T9 (étapes 1 et 7).
+
+### Lien passage-jeu et publication
+
+- Document lié au jeu par `game_documents` (à la conception). Passage cité par `DesignObjective.excerpt_ids`, copié
+  dans `spec.trainer_excerpts` (T2). Validation passage par passage, sans « tout valider » : un clic par passage
+  engage le formateur sur ce texte.
+- Publication refusée (409) si un passage cité n'est pas validé, est inconnu ou diffère de la base.
+
+### Suppression d'un document
+
+- 409 si un jeu `ready` le cite. Sinon : liens et passages en cascade, ligne du document, puis objet RustFS après le
+  commit (un échec est journalisé ; l'objet orphelin n'est lisible par aucune route) ; audit `document.deleted`.
+- Un brouillon qui le citait garde ses `trainer_excerpts` : publication refusée (« document non lié à ce jeu »)
+  jusqu'à une nouvelle conception.
+- Les copies figées des lobbies (`lobbies.spec`) gardent le texte cité : une partie jouée ou finie ne change pas.
+- Compte supprimé : documents et passages en cascade, objets orphelins (l'application ne supprime pas de compte).
+
+### Découpage T8 / T9 (décision U1 = A, 28/11)
+
+T8 livre dépôt, découpage, validation, recherche filtrée, liens, contrôles de publication et affichage ; le worker
+`generation` ignore encore `document_ids` (`factory.design` ne produit pas d'objectifs). La citation est éprouvée par
+une spec écrite (`PUT /games/{id}/spec`). En T9 (+0,5 session) : passages validés dans `design.domain` et
+`design.journey` (variable `$excerpts`, `search_excerpts` sur le brief, 700 tokens au plus), `excerpt_ids` en
+énumération des seuls ids fournis, et critère « un passage validé est cité dans le jeu conçu » par `-Flow -Design`.
+
+### Décisions de l'utilisateur (prises le 28/11)
+
+- **U1 = A** : T8 livre tout le découpage ci-dessus, sauf la citation par l'IA ; une spec écrite à la main
+  (`PUT /games/{id}/spec`) éprouve la citation, les contrôles et l'affichage. La citation par l'IA (`design.domain`,
+  `design.journey`, `excerpt_ids`) vient en T9 (+0,5 session). Option écartée : un `design.journey` minimal en T8.
+- **U2 = A** : citation fidèle, chiffres compris, sous la mention « source du formateur, non vérifiée par G-mix » ;
+  les chiffres d'un passage n'alimentent rien (table ci-dessus). Option écartée : refuser de valider un passage où
+  `npc.numbers` trouve un nombre.
+
+### Plan d'exécution T8 (lignes relevées le 28/11)
+
+1. backend-api, premier : `db/models.py` après `KnowledgeChunk` (l. 242-263), les 3 tables ; migration ;
+   `storage.py` `delete_object` (après l. 56-65). Vérification : `infra.ps1 up` (migrations), puis `test.ps1 -Fast`.
+2. rag-knowledge, après 1 : `rag/excerpts.py` (nouveau ; réutilise `ingest.extract_pages` l. 33-40, calque
+   `retrieval.search` l. 27-77). Livrable : note 2. Vérification : `test.ps1 -Integration`.
+3. a. backend-api, après 1 : `api/routes/documents.py` (nouveau, 5 routes), `api/main.py` l. 56-62.
+   b. backend-api, après 3a : `api/routes/games.py`, `GameDetail` l. 57-62, `create_design` l. 185-234,
+   `import_game` et `update_spec` l. 264-291, `publish_game` l. 392-405. Livrable : note 3.
+   Vérification : `test.ps1 -Fast` après 3a, `test.ps1 -Integration` après 3b.
+4. moteur-jeu, après 1 : `engine.debrief` l. 347-380, `factory_game.debrief` l. 762-792 (`trainer_sources`) ;
+   test (a) dans `backend/tests/test_trainer_sources.py`. Vérification : `test.ps1 -Fast`.
+5. godot-dev, après 1 (codé sur ce contrat) : note 5. Vérification : `godot.ps1 -Check`, puis `godot.ps1 -Tour`.
+6. a. pipeline-kafka, après 2 : `workers/rag.py` (nouveau, calque `generation.py` `process` l. 72-148 et `main`
+   l. 171-183) ; `docs/kafka.md` l. 44-50 (documents : en service). Livrable : note 6. Vérification :
+   `test.ps1 -Integration`.
+   b. devops, avec 6a : `scripts/start.ps1` l. 69-76, lance le worker `rag` comme `generation`. Vérification :
+   `start.ps1 -NoGame` montre le worker `rag`, puis `stop.ps1` l'arrête.
+7. godot-dev, après 3b, 5 et 6 : `scenes/tools/flow_test/flow_test.gd`, parcours D (`_design_journey` l. 795), et
+   une fixture `.md` dans `scenes/tools/fixtures/`. Livrable : note 7. Vérification : `godot.ps1 -Flow -Design`.
+8. documentaliste, avec 7 : `docs/roles.md` l. 36 (routes `/documents`), `docs/cahier-des-attentes.md` EX-12,
+   `docs/architecture.md` (worker `rag`). Vérification : aucune référence à `/games/{id}/documents` (Grep).
+9. qa-reviewer, en dernier : `test.ps1 -Integration`, `godot.ps1 -Flow -Design`, `smoke.ps1`.
+
+Parallèle après 1 : 2, 3a, 4 et 5 (fichiers disjoints). Pas de `.py` modifié pendant le `-Flow` de 7 et de 9. Le
+`factory_game.py` de 4 est aussi celui de D2 (moteur-jeu) : 4 se fait **avant** les étapes 4 et 5 de D2 (§4 bis) ;
+le `games.py` de 3b précède l'étape 6 de D2. Chaque étape tient en une demi-session au plus, sauf 3a + 3b et 5
+(une session chacune). Total : 2 sessions.
+
+Notes :
+
+- Note 2 : `split_excerpts`, `index_document`, `search_excerpts` ; tests `backend/tests/test_trainer_excerpts.py` :
+  passages de 600 caractères au plus, coupe paragraphe puis phrase, pages, déterminisme, 401 passages ->
+  `ValueError` ; indexation avec un faux `llm` ; recherche limitée aux documents donnés et aux passages validés ;
+  `search()` ne renvoie aucun passage (test (c)).
+- Note 3 : tests `backend/tests/test_documents_api.py` (Kafka simulé comme les tests existants ; `designed_spec`,
+  `usine_pack`) : matrice joueur 403, formateur propriétaire 2xx, autre formateur 404, admin 2xx sur les 5 routes ;
+  chaque code et message ci-dessus ; publication 409 puis 200 après validation ; test (b) ; suppression 409 puis 204.
+  Commande : `test.ps1 -Fast`, puis `-Integration` après 3b.
+- Note 5 : `autoload/api_client.gd` (`post_bytes` par `request_raw`, `delete_json` ; l. 16-26, 50-81) ;
+  `scenes/draft/documents_panel.gd` (nouveau : liste, dépôt par `FileDialog`, statut relu toutes les 2 s, une case
+  par passage, marque « cité ») ; `main/home_screen.gd` `_design_start` l. 446-471 (5 documents `ingested` au plus
+  dans `document_ids`) ; `draft/draft_screen.gd` `_show_game` l. 63-105 (panneau des `document_ids`) ;
+  `common/game_text.gd` débrief l. 349-353 et `game_bbcode` l. 486-488 (forme ci-dessus).
+- Note 6 : tests `backend/tests/test_worker_rag.py` : `document.indexed`, `failed` sur `ValueError` et sur panne,
+  message illisible -> DLQ, commande rejouée ignorée.
+- Note 7 : dépôt d'un `.md` de fixture, attente de `ingested`, conception avec `document_ids`, spec écrite citant le
+  passage 1 non validé -> publication 409, validation -> 200 ; joueur 403 sur `POST /documents`. L'autre formateur
+  (404) reste testé en pytest (note 3).
+
 ## 6. Kafka
 
 Aucun topic nouveau. `generation.progress.stage` prend une valeur de `spec.DesignStage` : `domaine`, `concept`,
 `simulation`, `monde`, `placement`, `personnages`, `parcours`, `controle` (le worker v0 émet `concept`, `simulation`,
 `checks` ; `checks` devient `controle` en T9). Documents (T8), sur les topics déjà déclarés, groupe `worker-rag`,
-clé `correlation_id = document_id`, traitement idempotent (une réindexation remplace les segments) :
+clé `correlation_id = document_id`, traitement idempotent (§5 bis : un document qui n'est plus `pending` est ignoré) :
 
 | Type | Topic | Émetteur -> destinataire | Payload |
 |---|---|---|---|
 | `document.requested` | gmix.rag.commands | API -> worker `rag` (nouveau, `worker.ps1 rag`) | document_id, owner_id, object_key, media_type, sha256 |
-| `document.indexed` | gmix.rag.events | worker ; journal (statut lu par `GET /games/{id}/documents`) | document_id, excerpts, chars |
+| `document.indexed` | gmix.rag.events | worker ; journal (statut lu par `GET /documents/{doc}`) | document_id, excerpts, chars |
 | `document.failed` | gmix.rag.events | idem | document_id, error |
 | `document.uploaded`, `document.deleted`, `excerpt.validated` | gmix.audit | API | ids, rôle de l'auteur |
 
@@ -886,8 +1230,8 @@ clé `correlation_id = document_id`, traitement idempotent (une réindexation re
 | 5 | D1 : corpus finance | rag-knowledge, game-designer | knowledge/finance-entreprise/ | §4.1 sourcé et daté | avec 3, 4 |
 | 6 | T5 : archétypes, zonage, `place_campus`, `travel_min`, Godot campus | game-designer, assets-3d, moteur-jeu, godot-dev | §2 bis (plan détaillé) | ADR 0013 T5 | après 4 |
 | 6 bis | T7 : rôles répartis | 5 agents (§3 ter) | §3 ter | matrice testée, `-Flow` à 6 | après T4b |
-| 7 | T8 : routes, worker `rag`, passages, publication | backend-api, pipeline-kafka, rag-knowledge, godot-dev | §5, §6 | droits des 3 rôles testés | après 6 |
-| 8 | D2 : pack et module finance (§4) | game-designer puis moteur-jeu | ai/packs/finance-entreprise.yaml, game/factory_game.py, game/finance.py | un test par action, VAN du §4.4 | avec 7 |
+| 7 | T8 : routes, worker `rag`, passages, publication | backend-api, pipeline-kafka, rag-knowledge, godot-dev | §5 bis (plan détaillé) | droits des 3 rôles testés | après 6 |
+| 8 | D2 : pack et module finance (§4, plan au §4 bis) | game-designer puis moteur-jeu | ai/packs/finance_entreprise.yaml, game/factory_game.py, game/finance.py | un test par action, VAN du §4.4 | avec 7 |
 | 9 | T9 : section `monde`, étapes du §6 | ia-runtime, pipeline-kafka, moteur-jeu | §5, §6 | ADR 0013 T9 | après 7, 8 |
 | 10 | Relecture | qa-reviewer | - | `test.ps1 -Integration`, `-Flow` | toujours en dernier |
 

@@ -13,8 +13,23 @@ from sqlalchemy import delete, func, select
 
 from gmix.api.auth import Session, Staff
 from gmix.api.deps import publish
+from gmix.api.routes.documents import owned_document
 from gmix.assets_catalog import load_assets_catalog
-from gmix.db.models import BusinessGame, GameStatus, GenerationJob, JobStatus, Lobby, LobbyStatus, User, UserRole
+from gmix.db.models import (
+    BusinessGame,
+    DocStatus,
+    GameDocument,
+    GameStatus,
+    GenerationJob,
+    JobStatus,
+    Lobby,
+    LobbyStatus,
+    TrainerDocument,
+    TrainerDocumentExcerpt,
+    User,
+    UserRole,
+)
+from gmix.domains import load_domains
 from gmix.game import generation
 from gmix.game.engine import GameRuleError
 from gmix.game.generation import autopilot_check, generate
@@ -60,6 +75,31 @@ class GameDetail(GameSummary):
     review: dict[str, Any]
     spec_version: int
     spec: dict[str, Any] | None
+    document_ids: list[uuid.UUID] = Field(default_factory=list)  # documents du formateur liés (ADR 0013 §5 bis)
+
+
+async def excerpt_errors(
+    session: Session, game_id: uuid.UUID | None, spec: dict[str, Any], published: bool = False
+) -> list[str]:
+    """Compare chaque passage cité (`spec.trainer_excerpts`) à la base ; à la publication, il doit aussi être validé."""
+    linked: set[uuid.UUID] = set()
+    if game_id is not None:
+        linked = set(await session.scalars(select(GameDocument.document_id).where(GameDocument.game_id == game_id)))
+    errors: list[str] = []
+    for cited in spec.get("trainer_excerpts") or []:
+        doc_id, n = uuid.UUID(cited["document_id"]), int(cited["id"].partition("#")[2])
+        if doc_id not in linked:
+            errors.append(f"passage {cited['id']} : document non lié à ce jeu")
+            continue
+        row = await session.get(TrainerDocumentExcerpt, (doc_id, n))
+        doc = await session.get(TrainerDocument, doc_id)
+        if row is None or doc is None:
+            errors.append(f"passage {cited['id']} inconnu")
+        elif row.text != cited["text"] or doc.title != cited["title"]:
+            errors.append(f"passage {cited['id']} : texte ou titre différent du document")
+        elif published and not row.validated:
+            errors.append(f"passage {cited['id']} non validé par le formateur")
+    return errors
 
 
 async def owned_game(session: Session, game_id: uuid.UUID, user: User) -> BusinessGame:
@@ -112,21 +152,32 @@ def _world(pack: dict[str, Any]) -> dict[str, Any]:
     return {"blocks": blocks, "sites": sites, "archetypes": archetypes, "distance_classes": classes}
 
 
+def _pack_audit(pack_id: str) -> str | None:
+    """`audit` du domaine du pack (ai/domains.yaml) : `a_signer`, `signe` ou None (domaine antérieur)."""
+    slug = load_pack(pack_id).get("domain", ATELIER_INFO["domain"])
+    return next((d.audit for d in load_domains() if d.slug == slug), None)
+
+
 def _pack_entry(pack_id: str) -> dict[str, Any]:
     pack = load_pack(pack_id)
     entry = ATELIER_INFO | {k: pack[k] for k in ATELIER_INFO if k in pack}
     cover = pack_coverage(pack_id, load_assets_catalog())
+    audit = _pack_audit(pack_id)
     return {"id": pack_id, **entry, "params": pack.get("params", []), **_choices(pack),
-            "limits": pack.get("limits", ATELIER_RANGES), "world": _world(pack),
-            "coverage": cover, "available": cover["ratio"] >= 1.0}  # fmt: skip
+            "limits": pack.get("limits", ATELIER_RANGES), "world": _world(pack), "audit": audit,
+            "coverage": cover, "available": cover["ratio"] >= 1.0 and audit != "a_signer"}  # fmt: skip
 
 
 @router.get("/options")
 async def generation_options(actor: Staff) -> dict[str, Any]:
     """Choix proposés au formateur pour générer un business game : clés de premier niveau = pack « atelier »
-    (ai/simulation.yaml, inchangé) ; `packs` liste tous les packs (ai/packs/*.yaml), `limits` au format `ranges`."""
+    (ai/simulation.yaml, inchangé) ; `packs` liste tous les packs (ai/packs/*.yaml), `limits` au format `ranges`.
+    Pack dont le domaine est `a_signer` : `available: false` ; absent de la liste du formateur, listé pour l'admin."""
     packs = ["atelier", *sorted(p.stem for p in (get_settings().gmix_ai_dir / "packs").glob("*.yaml"))]
-    return _choices(load_pack("atelier")) | {"ranges": ATELIER_RANGES, "packs": [_pack_entry(p) for p in packs]}
+    entries = [_pack_entry(p) for p in packs]
+    if actor.role != UserRole.ADMIN:
+        entries = [e for e in entries if e["audit"] != "a_signer"]
+    return _choices(load_pack("atelier")) | {"ranges": ATELIER_RANGES, "packs": entries}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -152,15 +203,21 @@ def _generate(params: GameParams) -> dict[str, Any]:
 
 
 def _uncovered(pack_id: str, actor: User, force: bool) -> list[str]:
-    """Assets manquants du pack ; lève 422 si le pack n'est pas couvert, sauf admin avec `force`."""
+    """Assets manquants du pack ; lève 422 si le pack n'est pas couvert, sauf admin avec `force`. Domaine `a_signer` :
+    403 au formateur, 422 à l'admin sans `force` ; avec `force` la raison s'ajoute à `missing` (audit `game.forced`)."""
     try:
         missing = pack_coverage(pack_id, load_assets_catalog())["missing"]
+        unsigned = _pack_audit(pack_id) == "a_signer"
     except ValueError as exc:  # pack inconnu
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    if unsigned and actor.role != UserRole.ADMIN:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Pack réservé à l'administrateur jusqu'à son audit")
+    if unsigned:
+        missing = [*missing, "audit a_signer"]
     if missing and not (force and actor.role == UserRole.ADMIN):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            {"message": f"Le pack « {pack_id} » n'est pas couvert par les assets", "missing": missing},
+            {"message": f"Le pack « {pack_id} » n'est pas couvert par les assets ou pas audité", "missing": missing},
         )
     return missing
 
@@ -202,6 +259,9 @@ async def create_design(
     )
     if active:
         raise HTTPException(status.HTTP_409_CONFLICT, "Une conception est déjà en cours")
+    for doc_id in body.document_ids:
+        if (await owned_document(session, doc_id, actor)).status != DocStatus.INGESTED:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Document pas encore indexé")
     seed = body.seed if body.seed is not None else secrets.randbelow(2**31)
     game = BusinessGame(
         domain_slug=load_pack(body.pack).get("domain", ATELIER_INFO["domain"]), created_by=actor.id,
@@ -210,6 +270,7 @@ async def create_design(
     )  # fmt: skip
     session.add(game)
     await session.flush()
+    session.add_all(GameDocument(game_id=game.id, document_id=d) for d in body.document_ids)
     plan = {"sections": list(FACTORY_SECTIONS), "seed": seed, "note": None}
     job = GenerationJob(business_game_id=game.id, kind="design", requested_by=actor.id, request=plan)
     session.add(job)
@@ -258,13 +319,23 @@ async def get_job(game_id: uuid.UUID, actor: Staff, session: Session) -> dict[st
 
 @router.get("/{game_id}")
 async def get_game(game_id: uuid.UUID, actor: Staff, session: Session) -> GameDetail:
-    return GameDetail.model_validate(await owned_game(session, game_id, actor))
+    detail = GameDetail.model_validate(await owned_game(session, game_id, actor))
+    detail.document_ids = list(
+        await session.scalars(select(GameDocument.document_id).where(GameDocument.game_id == game_id))
+    )
+    return detail
+
+
+async def _check_excerpts(session: Session, game_id: uuid.UUID | None, spec: dict[str, Any]) -> None:
+    if errors := await excerpt_errors(session, game_id, spec):
+        raise _plan_error(errors, "Passages du formateur refusés", status.HTTP_422_UNPROCESSABLE_CONTENT)
 
 
 @router.post("/import", status_code=status.HTTP_201_CREATED)
 async def import_game(actor: Staff, session: Session, request: Request, spec: SpecBody) -> GameDetail:
     """Crée un business game depuis une spec JSON (export d'un collègue, spec retouchée hors ligne)."""
     valid = _validated(spec)
+    await _check_excerpts(session, None, valid)  # aucun lien : un import qui cite un passage est refusé
     game = BusinessGame(domain_slug=valid["meta"]["domain"], created_by=actor.id)
     session.add(game)
     await _store(session, request, game, valid, actor, "game.imported", GameStatus.DRAFT)
@@ -277,7 +348,9 @@ async def update_spec(
 ) -> GameDetail:
     """Spec retouchée par le formateur (les lobbies déjà créés gardent leur copie)."""
     game = await owned_game(session, game_id, actor)
-    await _store(session, request, game, _validated(spec), actor, "game.spec_saved", GameStatus.DRAFT)
+    valid = _validated(spec)
+    await _check_excerpts(session, game.id, valid)
+    await _store(session, request, game, valid, actor, "game.spec_saved", GameStatus.DRAFT)
     return await get_game(game_id, actor, session)
 
 
@@ -401,6 +474,10 @@ async def publish_game(game_id: uuid.UUID, actor: Staff, session: Session, reque
         raise _plan_error(exc.detail["errors"], "Spec invalide", status.HTTP_409_CONFLICT) from None
     if spec.get("departments") and (errors := check_placement(spec, load_pack(spec["meta"]["pack"]))):
         raise _plan_error(errors, "Plan non conforme aux règles du pack", status.HTTP_409_CONFLICT)
+    if errors := await excerpt_errors(session, game.id, spec, published=True):
+        raise _plan_error(errors, "Passages du formateur à valider", status.HTTP_409_CONFLICT)
+    for cited in spec.get("trainer_excerpts") or []:
+        cited["validated"] = True  # contrôlé ci-dessus contre la base
     await _store(session, request, game, spec, actor, "game.published")
     return await get_game(game_id, actor, session)
 

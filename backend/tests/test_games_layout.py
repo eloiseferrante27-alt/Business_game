@@ -89,6 +89,35 @@ async def test_uncovered_pack_trainer_422_admin_forces(monkeypatch: pytest.Monke
         assert forced.status_code == 201 and "game.forced" in sent
 
 
+async def test_unsigned_domain_trainer_403_admin_forces(monkeypatch: pytest.MonkeyPatch) -> None:
+    real = games.load_domains()
+    sent: list[str] = []
+
+    async def fake_publish(request: Any, topic: str, envelope: Any) -> None:
+        sent.append(envelope.type)
+
+    monkeypatch.setattr(games, "publish", fake_publish)
+    async with _users() as (client, heads, _):
+        # domaine signé : inchangé (le formateur crée sans force)
+        monkeypatch.setattr(games, "load_domains", lambda: [d.model_copy(update={"audit": "signe"}) for d in real])
+        assert (await client.post("/api/v1/games", json=PARAMS, headers=heads["trainer"])).status_code == 201
+        # atelier (supply-chain) passe à a_signer
+        monkeypatch.setattr(games, "load_domains", lambda: [d.model_copy(update={"audit": "a_signer"}) for d in real])
+        trainer = (await client.get("/api/v1/games/options", headers=heads["trainer"])).json()["packs"]
+        assert not any(p["id"] == "atelier" for p in trainer)
+        admin = {
+            p["id"]: p for p in (await client.get("/api/v1/games/options", headers=heads["admin"])).json()["packs"]
+        }
+        assert admin["atelier"]["available"] is False and admin["atelier"]["audit"] == "a_signer"
+        for query in ("", "?force=true"):
+            assert (
+                await client.post(f"/api/v1/games{query}", json=PARAMS, headers=heads["trainer"])
+            ).status_code == 403
+        assert (await client.post("/api/v1/games", json=PARAMS, headers=heads["admin"])).status_code == 422
+        forced = await client.post("/api/v1/games?force=true", json=PARAMS, headers=heads["admin"])
+        assert forced.status_code == 201 and "game.forced" in sent
+
+
 async def test_layout_params_publish_guards(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = (("put", "/layout", EDIT), ("put", "/params", PARAMS), ("post", "/publish", None))
     async with _users() as (client, heads, ids):

@@ -20,6 +20,7 @@ const LOBBY_STATUS :={"ready": "ouvert", "running": "en cours", "closed": "termi
 
 var _status: Label
 var _tabs: TabContainer
+var _documents: GmixDocumentsPanel
 var _code_field: LineEdit
 var _games: VBoxContainer
 var _games_load := 0  # génération du chargement de « Mes jeux » (abandon des chargements périmés)
@@ -369,6 +370,8 @@ func _build_design_panel() -> void:
 	_design_fixed = Ui.vbox(_design, 8)
 	_schema = GmixWorldSchema.new()
 	_design.add_child(_schema)
+	_documents = GmixDocumentsPanel.new()
+	_design.add_child(_documents)
 	var row := Ui.flow(_design)
 	_design_button = Ui.button("Concevoir avec l'IA", _design_start, true, "play")
 	row.add_child(_design_button)
@@ -459,6 +462,9 @@ func _design_start() -> void:
 			return
 		body["players_min"] = int(_design_players_min.value)
 		body["players_max"] = int(_design_players_max.value)
+	var doc_ids := _documents.ingested_ids()
+	if not doc_ids.is_empty():
+		body["document_ids"] = doc_ids  # 5 au plus ; lus par l'IA en T9, jamais source d'une valeur
 	_design_button.disabled = true
 	_design_started_ms = Time.get_ticks_msec()
 	var res: Dictionary = await Api.post_json("/api/v1/games/designs", body)

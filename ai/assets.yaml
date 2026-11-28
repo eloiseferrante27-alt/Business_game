@@ -387,3 +387,8 @@ assets:
       tags: [sol, dalle, beton, resine, batiment, campus, cellule],
       description: "Dalle de sol de 4 m sur 4, une par cellule d'un bâtiment du campus : béton pour l'atelier, la logistique et la maintenance, résine claire pour les bureaux.",
       source: { pack: gmix } }
+  # --- Finance d'entreprise (pack finance_entreprise) : accueil de l'agence bancaire --------------------------------
+  - { id: prop_bank_counter, name: Comptoir d'agence bancaire, category: industrial, fit: w, footprint: { w: 3, d: 1, h: 1.65 },
+      tags: [banque, agence, comptoir, accueil, guichet, client, finance],
+      description: "Comptoir d'accueil d'une agence bancaire : meuble de bois à plan clair, vitre de séparation avec deux guichets, écran et tampon côté employé ; le client se tient devant.",
+      source: { pack: gmix } }

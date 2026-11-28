@@ -6,6 +6,7 @@ ADR 0008 : la spec porte aussi la conception par l'IA (design, tools, tutorial, 
 contient que des choix dans les listes du pack ; ici sont refusés tout chiffre ou lien dans un texte conçu, toute
 référence inconnue et toute interface au-delà des limites de lisibilité `UI_LIMITS`."""
 
+import copy
 import re
 import uuid
 from functools import lru_cache
@@ -76,7 +77,7 @@ FIXABLE = frozenset(
 # Monde à plusieurs bâtiments (ADR 0013 §3.5, annexe 0013 §2) : types de règle de zonage du pack
 ZONING_KINDS = ("together", "apart", "same_building", "max_walk_m")
 # Module finance du moteur factory (ADR 0013 §3.5, annexe 0013 §4) : actif si spec.finance est présent
-FINANCE_INDICATORS = ("net_cash", "wcr_days", "dso", "dpo", "agios")
+FINANCE_INDICATORS = ("net_cash", "wcr_days", "dso", "dpo", "agios", "finance_cost")  # finance_cost : annexe §4 bis
 FINANCE_ACTIONS = frozenset(
     {"proposer_escompte", "relancer_client", "affacturer", "payer_fournisseur", "emprunter", "investir"}
 )  # fmt: skip
@@ -864,6 +865,8 @@ class Investment(BaseModel):
     annual_cash_flow: float  # flux net annuel attendu (estimation du dossier d'investissement)
     residual_value: float = Field(default=0, ge=0)
     effects: dict[str, float] = Field(default_factory=dict, description="champ de Machine -> facteur (>0)")
+    # True : effets sur la machine de même rang de chaque ligne ; capex et flux sont alors ceux de toutes les lignes
+    all_lines: bool = False
 
 
 class Finance(BaseModel):
@@ -891,6 +894,7 @@ class Due(BaseModel):
     counterparty: str  # Client.id (« c1 » si Factory.clients est vide) ou Supplier.id
     amount: float = Field(gt=0)
     due_week: int = Field(ge=1)
+    terms_week: int = Field(ge=1)  # échéance du contrat ; jours de retard = 7 x max(0, semaine payée - terms_week)
     late: bool = False  # échéance dépassée : due_week reportée (retard client tiré à l'échéance, ou dette impayée)
 
 
@@ -1501,10 +1505,14 @@ class SimSpec(BaseModel):
         for what, items in (("offre de prêt", finance.loan_offers), ("investissement", finance.investments)):
             if len({x.id for x in items}) != len(items):
                 errors.append(f"{what} : identifiants en double")
-        machines = {m.id for m in self.factory.machines}
+        machines = {m.id: m for m in self.factory.machines}
         for inv in finance.investments:
             if inv.machine_id not in machines:
                 errors.append(f"investissement {inv.id} : machine inconnue {inv.machine_id}")
+            elif inv.all_lines:  # annexe 0013 §4 bis : une machine de ce rang sur chaque ligne
+                rank = machines[inv.machine_id].rank
+                bare = {m.line_id for m in machines.values()} - {m.line_id for m in machines.values() if m.rank == rank}
+                errors += [f"investissement {inv.id} : ligne {li} sans machine de rang {rank}" for li in sorted(bare)]
             errors += [f"investissement {inv.id} : effet {k} inconnu ou facteur non positif"
                        for k, v in inv.effects.items() if k not in MACHINE_EFFECTS or v <= 0]  # fmt: skip
         return errors
@@ -1819,10 +1827,60 @@ def load_pack(pack_id: str) -> dict[str, Any]:
     path = get_settings().gmix_ai_dir / "packs" / f"{pack_id}.yaml"
     if not re.fullmatch(CODE_PATTERN, pack_id) or not path.is_file():
         raise ValueError(f"pack inconnu : {pack_id}")
-    pack = yaml.safe_load(path.read_text(encoding="utf-8"))
+    own = yaml.safe_load(path.read_text(encoding="utf-8"))
+    pack = _inherit(pack_id, own) if "base" in own else own
     _check_pack(pack_id, pack)
-    _resolve_citations(pack.get("notions", {}), pack.get("domain", "supply-chain"))
+    # la base est déjà citée dans son domaine : seules les notions du fichier le sont, avec le domaine du fichier
+    mine = {k: pack["notions"][k] for k in own.get("notions", {})}
+    _resolve_citations(mine, own.get("domain", "supply-chain"))
     return pack
+
+
+def _deep_merge(base: dict[str, Any], own: dict[str, Any]) -> dict[str, Any]:
+    """Fusion profonde : le fichier l'emporte, une liste ou un scalaire remplace."""
+    for key, value in own.items():
+        if isinstance(value, dict) and isinstance(base.get(key), dict):
+            _deep_merge(base[key], value)
+        else:
+            base[key] = value
+    return base
+
+
+def _inherit(pack_id: str, own: dict[str, Any]) -> dict[str, Any]:
+    """Héritage `base: {pack, replace, append}` (annexe 0013 §4 bis, point 7) : copie profonde de la base, puis
+    `replace` remplace, `append` met les listes bout à bout (ids de département uniques), le reste est fusionné."""
+    spec = own["base"]
+    fail = lambda why: ValueError(f"pack {pack_id} : base {why}")  # noqa: E731
+    replace, append = spec.get("replace", []), spec.get("append", [])
+    try:
+        parent = load_pack(spec["pack"])
+    except ValueError as exc:
+        if str(exc).startswith("pack inconnu"):
+            raise fail(f"inconnue : {spec['pack']}") from exc
+        raise
+    if "base" in parent:
+        raise fail(f"{spec['pack']} a elle-même une base")
+    if parent.get("engine") != own.get("engine"):
+        raise fail(f"{spec['pack']} : moteur différent ({parent.get('engine')} et {own.get('engine')})")
+    if both := set(replace) & set(append):
+        raise fail(f": clé à la fois dans replace et append : {', '.join(sorted(both))}")
+    merged = copy.deepcopy(parent)
+    merged["base"] = spec  # gardée : une petite-fille est refusée
+    for key, value in own.items():
+        if key == "base":
+            continue
+        if key in append:
+            if not isinstance(value, list) or not isinstance(merged.get(key), list):
+                raise fail(f": append sur une non-liste : {key}")
+            merged[key] = merged[key] + value
+        elif key in replace or not isinstance(value, dict):
+            merged[key] = value
+        else:
+            merged[key] = _deep_merge(merged.get(key) or {}, value)
+    ids = [d["id"] for d in merged.get("departments", [])]
+    if dup := sorted({i for i in ids if ids.count(i) > 1}):
+        raise fail(f": département en double : {', '.join(dup)}")
+    return merged
 
 
 def _check_pack(pack_id: str, pack: dict[str, Any]) -> None:

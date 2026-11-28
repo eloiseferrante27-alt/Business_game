@@ -43,8 +43,8 @@ indisponible : l'action est enregistrée quand même et les clients se resynchro
 passe par Kafka : le worker `generation` (`.\scripts\worker.ps1 generation`) consomme `gmix.generation.commands`, appelle
 aujourd'hui la tâche `factory.design` et publie sur `gmix.generation.events`.
 La progression se lit en base par `GET /games/{id}/job` (étapes : `concept`, `simulation`, `checks` ; cible T9 :
-`spec.DesignStage`). Cible ADR 0013, sans topic nouveau ([annexe 0013 §6](decisions/0013-annexe-contrats.md)) : T8
-ajoute `document.requested` (gmix.rag.commands, API -> nouveau worker `rag`), `document.indexed` et `document.failed`
+`spec.DesignStage`). T8 (fait le 28/11, sans topic nouveau, [annexe 0013 §5 bis](decisions/0013-annexe-contrats.md)) :
+`document.requested` (gmix.rag.commands, API -> worker `rag`, groupe `worker-rag`, `.\scripts\worker.ps1 rag`), `document.indexed` et `document.failed`
 (gmix.rag.events), et à l'audit `document.uploaded`, `document.deleted`, `excerpt.validated`. Si la commande ne part pas, l'API répond une erreur
 et ne garde ni jeu ni job. Au démarrage, le worker passe en `failed` les jobs restés `running`. Seule la génération
 par paramètres (`POST /games`, atelier, ADR 0006) reste synchrone et sans Kafka.

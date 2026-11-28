@@ -1,0 +1,1001 @@
+# Pack de domaine « finance-entreprise » (ADR 0013, tranche D2, étape 3 du plan de l'annexe § 4 bis), 2026-11-28.
+# Trésorerie et BFR d'une PME industrielle. L'usine du pack `usine` tourne seule en pilote automatique
+# (factory_game._autopilot : aucune action d'usine dans ce pack) ; elle produit les ventes et les achats. Le module
+# finance (annexe 0013 § 4) les change en créances et en dettes à échéance ; les joueurs tiennent la finance.
+# Propriétaire : game-designer. Noms de personnes, d'entreprises et de banques : fictifs.
+#
+# Hérite du pack usine (`base`, spec.load_pack) : thèmes, blocs, monde, machines, tons des agents et niveaux d'aléas
+# viennent de l'usine. Accès : le domaine finance-entreprise est `audit: a_signer` (ai/domains.yaml) jusqu'à la
+# signature de l'audit D3 : formateur refusé, admin avec `force` (annexe § 4 bis, point 8).
+# Moteur : section `finance` et clés de règles lues à partir de l'étape 4 (moteur-jeu) ; d'ici là, generate échoue.
+#
+# Conventions de calcul : docs/audits/finance-entreprise-conventions.md (D1) : jours calendaires (365), tout hors
+# taxe, taux nominal proportionnel rate_year / 52 (Code de la consommation R314-2 : jamais « TEG » au joueur),
+# pénalités de retard sur 365 jours par convention.
+#
+# Provenance (section `values`) : `source` = fiche du corpus knowledge/finance-entreprise (ligne « > Source : »),
+# citée dans la note avec sa date ; `calibre` = choisi pour la jouabilité, la note dit pourquoi et ce qui reste à
+# vérifier. Flux de référence de l'usine (mesure du 2026-11-28, pack usine, secteur industrie, pilote automatique,
+# graines 5 à 8, 8 semaines, sans aléa), par semaine, en équilibré : 1 ligne, CA 16 800 €, matière 4 800 €, autres
+# coûts payés comptant 4 800 € ; 2 lignes : 33 800, 9 400, 9 500 ; 3 lignes : 50 700, 13 900, 14 400.
+#
+# Objectifs pédagogiques (Bloom -> indicateur ou action -> leçon du débrief) :
+#  1. Expliquer pourquoi une usine rentable manque de trésorerie (comprendre) -> net_cash, wcr_days, cash par
+#     semaine -> notions bfr, tresorerie_nette : la marge arrive au rythme des encaissements, pas des ventes.
+#  2. Calculer DSO et DPO et les comparer aux délais accordés et à la moyenne nationale (appliquer) -> dso, dpo
+#     -> notions delais_de_paiement, dso_dpo (ODP 2025 : 42 jours clients, 50 jours fournisseurs en 2024).
+#  3. Choisir le financement le moins cher d'un besoin donné (évaluer) -> emprunter, affacturer,
+#     proposer_escompte -> finance_cost, agios -> notions decouvert, credit_court_terme, affacturage, escompte.
+#  4. Relancer les factures en retard et chiffrer les pénalités dues (appliquer) -> relancer_client -> dso ->
+#     notion penalites_de_retard (L441-10, D441-5).
+#  5. Décider de payer un fournisseur avant l'échéance contre escompte (évaluer) -> payer_fournisseur ->
+#     finance_cost -> notion escompte : 1 % pour six semaines gagnées vaut environ 8,8 % l'an.
+#  6. Juger un investissement à la VAN, puis comparer le flux du dossier au flux mesuré (évaluer) -> investir ->
+#     VAN de dossier et VAN mesurée au débrief -> notions van et, du pack usine, goulot.
+#  7. Lire un taux nominal proportionnel et un taux actuariel (comprendre) -> offres du banquier -> notion
+#     taux_nominal.
+
+version: 1
+# Id de pack : spec.CODE_PATTERN (^[a-z_]{2,30}$) refuse le tiret, d'où finance_entreprise ; le domaine garde son
+# slug finance-entreprise (ai/domains.yaml, knowledge/finance-entreprise/).
+id: finance_entreprise
+domain: finance-entreprise
+engine: factory
+label: Trésorerie et BFR d'une PME industrielle
+description: >-
+  Une PME fabrique des équipements en acier ; son usine tourne seule. Les joueurs tiennent la direction
+  financière : délais clients et fournisseurs, relances, escompte, affacturage, découvert, crédits et un
+  investissement machine jugé à la VAN. Chaque semaine, les ventes deviennent des créances et les achats des dettes.
+inspiration: Pack usine (usine rejouée en pilote automatique) ; corpus knowledge/finance-entreprise (D1, 24-27/11/2026).
+
+# --- Héritage du pack usine (spec.load_pack, annexe 0013 § 4 bis, point 7) -----------------------------------
+# Copie profonde de load_pack(usine), puis, clé par clé de ce fichier : `replace` remplace ; `append` met les
+# listes bout à bout (usine d'abord) ; sinon fusion profonde des dictionnaires (ce fichier l'emporte, une liste
+# remplace). Le pack fusionné passe _check_pack. Clés de `replace`, et pourquoi :
+#  - modules, roles, role_plans : les actions de l'usine restent au pilote ; sans remplacement, les rôles et le plan
+#    à 5 joueurs de l'usine s'ajouteraient aux rôles finance ;
+#  - tunables : l'IA ne règle que les leviers finance ; régler l'usine changerait les flux sur lesquels découvert,
+#    plafonds et dossiers sont calés ;
+#  - criteria, game_rules : critères et règles de la finance seuls (OTIF, TRS et trésorerie brute de l'usine ne
+#    sont plus jugés) ;
+#  - events : les aléas de l'usine visent ses modules (pilotage, production, maintenance), absents ici ;
+#  - extra_agents : la direction générale remplace celle du site, sans clé restée de l'usine ;
+#  - alerts : celles de l'usine proposent commander_mp, priorite_reparation et pieces_rechange, absentes ici ;
+#  - panels : avec l'usine, 3 panneaux de bandeau et 11 de tableau de bord (spec.UI_LIMITS : 2 et 6) ;
+#  - tools, tutorial : actions et ancres de la finance (les outils de l'usine visent ses actions) ;
+#  - limits, params : bornes propres à la finance, données en entier.
+# Fusionnées : targets (factory_generation lit otif, trs, stockouts et cash_share de l'usine, que Targets exige),
+# difficulties, values, notions, network, building_archetypes ; ajoutées : departments, zoning_rules.
+base:
+  pack: usine
+  replace: [modules, roles, role_plans, tunables, criteria, game_rules, events, extra_agents, alerts, panels, tools,
+            tutorial, limits, params]
+  append: [departments, zoning_rules]
+
+limits:                  # [min, max, défaut]
+  weeks: [8, 12, 10]     # values finance.duree_partie
+  products: [1, 1, 1]    # un produit : une créance par semaine, lisible ; plusieurs produits plus tard
+  suppliers: [3, 3, 3]
+  clients: [1, 1, 1]     # un client : le PNJ client de l'usine est le débiteur ; values finance.client_unique
+  buildings: [2, 3, 2]   # hall (avec la direction financière) et entrepôt, plus l'atelier de maintenance à 3 ;
+                         # values finance.batiments
+
+params:
+  - {id: lines, label: Lignes de production, type: int, min: 1, max: 3, default: 2}
+
+# Section lue par le générateur (annexe 0013 § 4.1) : chaque champ de Finance prend sa valeur dans le profil de
+# difficulté (`difficulties.<clé>`) ou dans `values` ; `x_revenue_weeks` = facteur x CA hebdomadaire attendu
+# (demande attendue x prix, calculée par factory_generation), arrondi au millier d'euros inférieur.
+finance:
+  customer_terms_days: difficulties.customer_terms_days
+  supplier_terms_days: difficulties.supplier_terms_days
+  customer_late_share: difficulties.customer_late_share
+  customer_late_weeks: difficulties.customer_late_weeks
+  overdraft_limit: {x_revenue_weeks: difficulties.overdraft_weeks}
+  overdraft_rate_year: values.finance.taux_decouvert   # -> economy.interest_rate_week = taux / 52 (agios)
+  discount_rate: values.finance.escompte_reglement
+  factoring_fee_rate: values.finance.cout_affacturage
+  dunning_cost: values.finance.cout_relance
+  late_penalty_rate_year: values.finance.taux_penalites
+  recovery_fee: values.finance.indemnite_recouvrement
+  discount_rate_year: values.finance.taux_actualisation
+  loan_offers:
+    - {id: ct, kind: credit_court_terme, label: Crédit de trésorerie à 3 mois, rate_year: values.finance.taux_ct,
+       max_principal: {x_revenue_weeks: values.finance.plafond_ct_semaines}, weeks: values.finance.duree_ct}
+    - {id: equipement, kind: emprunt, label: Prêt d'équipement sur 5 ans, rate_year: values.finance.taux_emprunt,
+       max_principal: {capex_of: soudage}, weeks: values.finance.duree_emprunt}
+  # all_lines (annexe § 4 bis) : machine de ce rang sur chaque ligne ; machine_id = celle de la ligne 1 ; capex et
+  # flux donnés pour une ligne, multipliés par le nombre de lignes par le générateur.
+  investments:
+    - {id: soudage, label: Poste de soudage automatisé, machine_id: l1-m3, all_lines: true,
+       capex: values.finance.dossier_soudage.capex, life_years: values.finance.dossier_soudage.duree,
+       annual_cash_flow: values.finance.dossier_soudage.flux, residual_value: 0,
+       effects: {defect_rate: 0.3, mtbf_h: 1.5}}
+    - {id: decoupe, label: Découpe plus rapide, machine_id: l1-m1, all_lines: true,
+       capex: values.finance.dossier_decoupe.capex, life_years: values.finance.dossier_decoupe.duree,
+       annual_cash_flow: values.finance.dossier_decoupe.flux, residual_value: 0,
+       effects: {cycle_min: 0.7}}
+
+# Profils : fusionnés avec ceux de l'usine (machines, charge, stocks, cash_weeks gardés) ; clés finance ajoutées.
+difficulties:
+  decouverte:
+    label: Découverte
+    detail: clients à 30 jours, fournisseurs à 45 jours, peu de retards, découvert large
+    customer_terms_days: 30
+    supplier_terms_days: 45
+    customer_late_share: 0.3
+    customer_late_weeks: 2
+    overdraft_weeks: 1
+    fragments:
+      customer_terms_days: clients payés à 30 jours
+      supplier_terms_days: fournisseurs payés à 45 jours
+      customer_late_share: peu de factures en retard
+      overdraft_weeks: découvert d'une semaine de ventes
+  equilibre:
+    label: Équilibré
+    detail: clients et fournisseurs à 45 jours, une facture sur deux en retard, découvert d'une demi-semaine de ventes
+    customer_terms_days: 45
+    supplier_terms_days: 45
+    customer_late_share: 0.5
+    customer_late_weeks: 2
+    overdraft_weeks: 0.5
+    fragments:
+      customer_terms_days: clients payés à 45 jours
+      supplier_terms_days: fournisseurs payés à 45 jours
+      customer_late_share: une facture client sur deux en retard
+      overdraft_weeks: découvert d'une demi-semaine de ventes
+  expert:
+    label: Expert
+    detail: clients à 60 jours, fournisseurs à 30 jours, retards longs, découvert étroit
+    customer_terms_days: 60
+    supplier_terms_days: 30
+    customer_late_share: 0.6
+    customer_late_weeks: 5
+    overdraft_weeks: 0.25
+    fragments:
+      customer_terms_days: clients payés à 60 jours, le plafond légal
+      supplier_terms_days: fournisseurs payés à 30 jours
+      customer_late_share: retards clients longs et fréquents
+      overdraft_weeks: découvert d'un quart de semaine de ventes
+
+tunables:
+  customer_terms_days:
+    label: Délai accordé aux clients
+    value: finance.delai_clients
+    teaches: [delais_de_paiement, bfr, dso_dpo]
+  supplier_terms_days:
+    label: Délai des fournisseurs
+    value: finance.delai_fournisseurs
+    teaches: [delais_de_paiement, bfr, dso_dpo]
+  customer_late_share:
+    label: Factures clients en retard
+    value: finance.part_retard
+    teaches: [penalites_de_retard, dso_dpo]
+  customer_late_weeks:
+    label: Durée des retards clients
+    value: finance.duree_retard
+    teaches: [penalites_de_retard, affacturage]
+  overdraft_weeks:
+    label: Découvert autorisé
+    value: finance.decouvert_autorise
+    teaches: [decouvert, credit_court_terme]
+
+# Cibles (annexe § 4 bis, point 4), fusionnées avec celles de l'usine (otif, trs, cash_share gardés pour Targets,
+# hors critères) ; lues par generation.apply_rules à partir de l'étape 4.
+targets:
+  stockouts: 0            # jours-ligne sans matière (critère de l'usine) : la trésorerie ne doit pas affamer l'usine
+  net_cash_share: 0.6     # trésorerie nette finale >= départ + 60 % du gain du pilote (règle cash de l'usine)
+  dso_margin_days: 7      # DSO final <= délai client + 7 jours (une semaine d'arrondi des échéances)
+  finance_cost_share: 1.0 # frais financiers nets <= ceux du pilote automatique
+
+# Critères du bilan si spec.finance (annexe § 4 bis, point 4) : ceux-ci, dans cet ordre, aucun imposé. Clés de
+# règles qui en sortent : net_cash_final, dso_max, finance_cost_max (game_rules, panneaux).
+criteria:
+  stockouts:
+    margin: {decouverte: 2, equilibre: 2, expert: 6}
+    margin_lines: 2
+    status: calibre
+    note: >-
+      Repris de l'usine (cible targets.stockouts, 0). Effet attendu ici : un découvert dépassé bloque les achats du
+      pilote (budget de matière = trésorerie + découvert autorisé - engagé), donc rupture. À remesurer avec le module.
+  net_cash:
+    partial_share: 0
+    status: calibre
+    note: >-
+      Cible net_cash_final = trésorerie de départ + net_cash_share x gain du pilote ; partiel = départ +
+      partial_share x gain (finir sans perte) ; aucun sans gain. Trésorerie nette = trésorerie - capital des crédits
+      court terme (fiche bfr-tresorerie-nette-insee) ; le prêt d'équipement n'y est pas déduit : il n'est permis
+      qu'après un investissement.
+  dso:
+    margin: {decouverte: 7, equilibre: 7, expert: 7}
+    status: calibre
+    note: >-
+      DSO de la dernière semaine. Cible dso_max = délai client + dso_margin_days ; partiel une semaine au-delà (marge).
+      Le passif, qui ne relance pas, doit la manquer : à vérifier à la mesure (découverte surtout).
+  finance_cost:
+    status: calibre
+    note: >-
+      Coût net du financement cumulé (kpis.finance_cost, annexe § 4 bis, point 3). Cible finance_cost_max = coût du
+      pilote x finance_cost_share ; partiel = cible x 1,5, fixé par le contrat ; aucun partiel si le coût du pilote
+      est nul. À mesurer à l'étape 5 : le passif, qui n'emprunte pas, doit payer plus d'agios que le pilote.
+
+# Règles à cocher, 200 caractères au plus après substitution. Clés (annexe § 4 bis, point 4) : nombres au format :g
+# (customer_terms_days, supplier_terms_days, customer_late_weeks, dso_max), textes engine.num (net_cash_final,
+# finance_cost_max, overdraft_limit, recovery_fee, late_penalty_pct), plus celles de l'usine (weeks, stockouts).
+# « Coût net du financement » tant que l'audit D3 n'a pas relu le classement au PCG (point 3).
+game_rules:
+  - id: objectifs
+    text: >-
+      En {weeks} semaines : au plus {stockouts:g} jour-ligne sans matière, trésorerie nette finale d'au moins
+      {net_cash_final} €, DSO final d'au plus {dso_max:g} jours, coût net du financement d'au plus {finance_cost_max} €.
+  - id: ventes_a_credit
+    text: >-
+      Chaque vente expédiée devient une facture payable à {customer_terms_days:g} jours ; chaque livraison de matière,
+      une dette payable à {supplier_terms_days:g} jours.
+    citation: >-
+      Code de commerce L441-10, I : délai convenu de 60 jours au plus après la date d'émission de la facture (fiche
+      code-commerce-l441-10-d441-5-delais-paiement).
+  - id: penalites
+    text: >-
+      Une facture payée en retard porte des pénalités au taux annuel de {late_penalty_pct} %, comptées par jour sur
+      365 jours, plus une indemnité forfaitaire de {recovery_fee} €.
+    citation: >-
+      Code de commerce L441-10, II et D441-5 ; taux BCE + 10 points au 2e semestre 2026 (service-public.fr F23211) ;
+      base 365 : convention du jeu (directive 2011/7/UE : intérêts simples par jour).
+  - id: relance
+    text: >-
+      Une facture client en retard non relancée est payée {customer_late_weeks:g} semaines après son échéance ;
+      relancée, elle l'est la semaine suivante.
+  - id: decouvert
+    text: >-
+      Le découvert autorisé est de {overdraft_limit} € ; au-delà, les factures fournisseurs échues sont reportées et
+      la matière n'est plus commandée.
+  - id: taux_nominal
+    text: >-
+      Les taux des crédits sont des taux nominaux annuels proportionnels : les intérêts de la semaine valent le
+      capital fois le taux annuel divisé par 52.
+    citation: >-
+      Code de la consommation R314-2 : taux annuel proportionnel au taux de période pour le crédit professionnel
+      (fiche code-consommation-r314-2-teg-credits-professionnels).
+  - id: pilote_automatique
+    text: >-
+      L'usine tourne seule. Une décision financière sans joueur suit le pilote : relance de chaque facture en retard,
+      crédit de trésorerie si le découvert va manquer, aucun investissement.
+
+# Alertes (remplacent celles de l'usine) : les quatre de la finance sont à émettre par moteur-jeu (étape 5) ;
+# `starved` est celle de l'usine, déjà émise par factory_game._alerts, sans module (le pilotage est au pilote).
+alerts:
+  - id: starved
+    level: critical
+    department_id: stock_mp
+    module_id: null
+    when: "stockout_min > 0 sur une ligne la semaine passée"
+    text: "{line} arrêtée {stockout_min} min faute de matière."
+    status: calibre
+    note: "Repris de l'usine : fait mesuré, sans seuil ; ici, souvent un achat du pilote bloqué par le découvert."
+  - id: overdraft_near
+    level: warning
+    department_id: bureau_daf
+    module_id: financement
+    when: "trésorerie < - threshold % du découvert autorisé (seuil lu ici)"
+    threshold: 80
+    text: "Découvert utilisé à {used_pct} % de l'autorisation : {cash} €."
+    action: {action_id: emprunter, values: {offer: ct, amount: "besoin des 2 semaines à venir, arrondi au millier"}}
+    status: calibre
+    note: "80 % : seuil d'attention indicatif, non sourcé ; laisse une semaine pour obtenir un crédit."
+  - id: overdraft_exceeded
+    level: critical
+    department_id: bureau_daf
+    module_id: financement
+    when: "au moins une dette reportée cette semaine faute de découvert (finance.payables[].late)"
+    text: "Découvert dépassé : {n} facture(s) fournisseur reportée(s), pénalités dues au paiement."
+    action: {action_id: emprunter, values: {offer: ct, amount: "montant reporté, arrondi au millier"}}
+    status: source
+    citation: >-
+      Fiche code-commerce-l441-10-d441-5-delais-paiement : pénalités dues dès le lendemain de l'échéance, sans rappel.
+  - id: receivable_late
+    level: warning
+    department_id: comptabilite
+    module_id: credit_clients
+    when: "créance en retard (finance.receivables[].late), 3 au plus"
+    text: "Facture {id} du client en retard de {days} jours : {amount} €."
+    action: {action_id: relancer_client, values: {receivable: "{id}"}}
+    status: source
+    citation: >-
+      ROME M1203, savoir-faire 522243 : « relancer les créances en retard de paiement » (open data v62, lu le
+      2026-11-28).
+  - id: payables_due
+    level: info
+    department_id: comptabilite
+    module_id: fournisseurs
+    when: "dettes échues la semaine qui vient"
+    text: "{n} facture(s) fournisseur à payer la semaine prochaine : {amount} €."
+    status: calibre
+    note: "Fait du moteur, sans seuil."
+
+values:
+  # --- Délais et retards ------------------------------------------------------------------------------------------
+  finance.delai_clients:
+    status: source
+    source: code-commerce-l441-10-d441-5-delais-paiement
+    note: >-
+      difficulties.customer_terms_days (30, 45, 60 jours calendaires). 30 = délai supplétif « trente jours après la
+      date de réception des marchandises » (L441-10, I, al. 1) ; 60 = plafond « soixante jours après la date
+      d'émission de la facture » (al. 2), lus le 2026-11-24 ; 45 = valeur de jeu proche du DSO moyen de 42 jours
+      (fiche odp-2025-dso-dpo, exercice 2024, hors microentreprises, lecture de graphique, approximative).
+      Échéance du jeu : semaine + arrondi au-dessus (délai / 7), soit 5, 7 et 9 semaines.
+  finance.delai_fournisseurs:
+    status: source
+    source: odp-2025-dso-dpo
+    note: >-
+      difficulties.supplier_terms_days (45, 45, 30). 45 : valeur de jeu sous le DPO moyen de 50 jours d'achats
+      (ODP, rapport 2025, p. 7, exercice 2024) ; 30 : délai supplétif de L441-10 (fournisseur qui n'accorde rien
+      de plus). Expert : le fournisseur est payé avant le client, le BFR se creuse.
+  finance.part_retard:
+    status: calibre
+    note: >-
+      difficulties.customer_late_share (0,3 ; 0,5 ; 0,6), tirage par facture à l'échéance. Ordre de grandeur :
+      47 % des entreprises paient sans retard en 2025 (ODP 2025, p. 7, fiche odp-2025-dso-dpo), d'où une sur deux
+      en équilibré. Transposition : la statistique compte des entreprises, le jeu des factures d'un seul client.
+  finance.duree_retard:
+    status: calibre
+    note: >-
+      difficulties.customer_late_weeks (2, 2, 5). Retard moyen de 13,4 jours fin 2025 (ODP 2025, p. 7), arrondi à
+      2 semaines ; expert : « grands retards » au-delà de 30 jours (8,6 % des retards en 2025, même page), 5
+      semaines. Sans relance seulement.
+  finance.client_unique:
+    status: calibre
+    note: >-
+      Un produit et un client : une créance par semaine, que le joueur suit une à une ; plusieurs clients plus tard.
+  # --- Découvert et taux -------------------------------------------------------------------------------------------
+  finance.decouvert_autorise:
+    status: calibre
+    note: >-
+      difficulties.overdraft_weeks (1 ; 0,5 ; 0,25 semaine de CA attendu), soit en équilibré à 2 lignes environ
+      16 000 € pour un besoin de pointe d'environ 33 000 € (départ 34 000 € moins 7 semaines de coûts payés
+      comptant avant le premier encaissement) : le pilote doit emprunter, le passif dépasse. Le découvert couvre
+      « des décalages de trésorerie à court terme » (fiche decouvert-bdf-fiche-425a) ; aucun plafond chiffré n'est
+      sourcé : indicatif.
+  finance.taux_decouvert:
+    value: 0.0495
+    unit: taux nominal annuel
+    status: source
+    source: decouvert-bdf-fiche-425a
+    note: >-
+      Découverts, 5,07 % en juillet 2026 (Banque de France, Stat Info de septembre 2026, taux effectif au sens
+      étroit, actuariel), converti en nominal proportionnel : 52 x (1,0507^(1/52) - 1) = 4,95 % (conventions D1, §
+      3). Remplace pilotage.taux_interet_semaine de l'usine (0,4 % par semaine, indicatif) : agios = 4,95 % / 52.
+  finance.taux_ct:
+    value: 0.0383
+    unit: taux nominal annuel
+    status: source
+    source: credit-court-terme-bdf-fiches-424-425a
+    note: "Trésorerie échéancée, 3,90 % en juillet 2026 (Stat Info de septembre 2026), converti : 3,83 % nominal."
+  finance.taux_emprunt:
+    value: 0.0372
+    unit: taux nominal annuel
+    status: source
+    source: emprunt-bdf-fiche-412
+    note: "Équipement, 3,79 % en juillet 2026 (Stat Info de septembre 2026), converti : 3,72 % nominal."
+  finance.plafond_ct_semaines:
+    value: 3
+    unit: semaines de CA attendu
+    status: calibre
+    note: >-
+      Couvre le besoin de l'expert (environ 70 000 € au-delà du découvert à 2 lignes, sans encaissement avant la
+      semaine 10) ; indicatif, non sourcé. Une offre à la fois (refus si un crédit de l'offre est en cours).
+  finance.duree_ct:
+    value: 12
+    unit: semaine
+    status: source
+    source: credit-court-terme-bdf-fiches-424-425a
+    note: >-
+      3 mois, in fine. Fiche 425 A : durée « de quelques jours à plusieurs mois ». Une partie de 8 à 12 semaines
+      finit souvent avant le remboursement : la trésorerie nette déduit le capital restant, emprunter ne l'améliore
+      donc pas.
+  finance.duree_emprunt:
+    value: 260
+    unit: semaine
+    status: calibre
+    note: >-
+      5 ans, durée de vie des machines des dossiers ; amortissement constant (fiche emprunt-bdf-fiche-412, § 2.2.3).
+  # --- Escompte, affacturage, relance, pénalités ----------------------------------------------------------------
+  finance.escompte_reglement:
+    value: 0.01
+    unit: part de la facture
+    status: calibre
+    note: >-
+      Escompte de règlement (comptes 665 et 765 du PCG, fiche escompte-bdf-fiche-421) : aucun taux légal ni usuel
+      daté dans le corpus, 1 % est indicatif (à vérifier). Choisi pour l'arbitrage : 1 % pour 6 semaines gagnées
+      vaut environ 8,8 % l'an, plus cher que le découvert (4,95 %) et le crédit de trésorerie (3,83 %), moins
+      cher que l'affacturage ; payer un fournisseur tôt contre 1 % rapporte plus que le découvert ne coûte.
+  finance.cout_affacturage:
+    value: 0.015
+    unit: part de la facture cédée
+    status: calibre
+    note: >-
+      Commission 1 % (fourchette de 0,2 à 2 % du TTC, fiche affacturage-bdf-fiche-422, 05/2022) plus financement
+      d'environ 0,5 % (6 semaines à environ 4,9 % l'an : indice monétaire + marge jusqu'à 2,5 points ; niveau de
+      l'€STR en 2026 non relevé, à vérifier). Simplifications : coût fixe quelle que soit l'échéance, pas de
+      retenue de garantie (8 à 15 %), cession sans recours, créance en retard acceptée.
+  finance.cout_relance:
+    value: 15
+    unit: € par relance
+    status: calibre
+    note: >-
+      Temps du credit manager et courrier : indicatif, non sourcé. Effet du jeu : la facture en retard est payée la
+      semaine suivante (simplification).
+  finance.taux_penalites:
+    value: 0.124
+    unit: taux annuel
+    status: source
+    source: code-commerce-l441-10-d441-5-delais-paiement
+    note: >-
+      Taux par défaut du 2e semestre 2026 : BCE 2,40 % au 1er juillet + 10 points = 12,40 % (service-public.fr
+      F23211, vérifiée le 07/08/2026, consultée le 2026-11-26) ; plancher 3 x taux légal = 8,25 %. Base 365 :
+      convention (D1, § 1). Exemple : 33 800 € en retard de 14 jours portent 160,76 € de pénalités.
+  finance.indemnite_recouvrement:
+    value: 40
+    unit: € par facture en retard
+    status: source
+    source: code-commerce-l441-10-d441-5-delais-paiement
+    note: "D441-5 : « fixé à 40 euros » (décret n° 2021-211), lu le 2026-11-24."
+  # --- Investissement et VAN -----------------------------------------------------------------------------------
+  finance.taux_actualisation:
+    value: 0.08
+    unit: taux annuel
+    status: calibre
+    note: >-
+      Taux de rendement minimal de la direction, fondé sur le coût moyen pondéré du capital (fiche
+      van-oqlf-valeur-actualisee-nette, OQLF, sans valeur chiffrée) : 8 % indicatif, au-dessus du prêt d'équipement
+      (3,72 %) parce que les fonds propres coûtent plus que la dette. À vérifier (Vernimmen, référence non relevée).
+  finance.dossier_soudage.capex:
+    value: 15000
+    unit: € par ligne
+    status: calibre
+    note: "Poste de soudage automatisé sur le goulot m3 : ordre de grandeur indicatif, non sourcé (à vérifier)."
+  finance.dossier_soudage.duree: {value: 5, unit: an, status: calibre, note: "Durée de vie du dossier, indicative."}
+  finance.dossier_soudage.flux:
+    value: 5000
+    unit: € par an et par ligne
+    status: calibre
+    note: >-
+      Estimation du dossier : moins de rebuts au goulot (taux de défaut x 0,3) et moins de pannes (MTBF x 1,5),
+      soit environ 2 % de matière en moins (environ 100 € par semaine et par ligne en équilibré). VAN du dossier
+      à 8 % sur 5 ans : -15 000 + 5 000 x 3,99271 = 4 963,55 €. Flux à remesurer par moteur-jeu (voir mesures).
+  finance.dossier_decoupe.capex:
+    value: 12000
+    unit: € par ligne
+    status: calibre
+    note: "Découpe plus rapide sur m1 : indicatif, non sourcé."
+  finance.dossier_decoupe.duree: {value: 5, unit: an, status: calibre, note: "Durée de vie du dossier, indicative."}
+  finance.dossier_decoupe.flux:
+    value: 4000
+    unit: € par an et par ligne
+    status: calibre
+    note: >-
+      Flux annoncé par le dossier (« 30 % de capacité en plus sur la découpe ») : VAN de dossier
+      -12 000 + 4 000 x 3,99271 = 3 970,84 €, positive. Piège voulu : m1 n'est pas le goulot et l'usine est
+      limitée par la demande ; le flux mesuré attendu est nul (notion goulot du pack usine). Le débrief compare.
+  # --- Organisation, monde, partie -----------------------------------------------------------------------------
+  finance.duree_partie:
+    status: calibre
+    note: "10 semaines par défaut (8 à 12) : le premier encaissement arrive en semaine 6, 8 ou 10 selon le profil."
+  finance.batiments:
+    status: calibre
+    note: >-
+      Décision U3 (A, 2026-11-28 ; annexe 0013 § 4 bis, point 2) : comptabilité et bureau du DAF sont la pièce
+      direction_financiere du hall (aucun flux simulé, comme le pilotage), au sud de la rangée du pilotage, derrière
+      une allée de 2,5 m (placement_rules.allees_chariot de l'usine). 2 bâtiments : hall et entrepôt (le trajet des
+      kits est calculé) ; 3 : plus l'atelier de maintenance. Le hall en U à 1 bâtiment n'a pas de zone pour ces
+      départements. La banque est un site extérieur (network.sites.banque) : une agence n'est pas dans les murs.
+  finance.zonage_comptabilite_daf:
+    status: source
+    source: rome-metiers-roles-finance
+    note: >-
+      ROME M1205, définition : le DAF « Supervise les chefs de service administratif et financier » (v62, lu le
+      2026-11-28). Le jeu en tire, sans que la fiche le dise : comptabilité et DAF dans la même pièce.
+  roles.intitules_rome:
+    status: source
+    source: rome-metiers-roles-finance
+    note: >-
+      ROME de France Travail, version 62 (publiée le 19/10/2026), open data lue le 2026-11-28. Rôle : code,
+      appellation (OGR) : responsable_financier M1205 « Responsable financier / Responsable financière » (19082) ;
+      directeur_financier M1205 « Directeur financier / Directrice financière » (14443) ; daf M1205 « Directeur
+      administratif et financier / Directrice administrative et financière (DAF) » (14186) ;
+      tresorier_credit_manager M1207 « Trésorier / Trésorière crédit manager » (20434) ; tresorier M1207 « Trésorier
+      / Trésorière d'entreprise » (20435) ; comptable_fournisseurs M1203 « Comptable fournisseurs » (12792).
+      credit_manager : intitulé de la fiche M1220, « Credit manager » (OGR 509822), dont la seule appellation est
+      « Credit controller » (13841) ; l'appellation homonyme « Credit manager » (13842) a pour parent M1207 dans le
+      référentiel des appellations. PNJ, intitulés de code (pas des appellations) : M1203 « Comptable », M1204
+      « Contrôleur / Contrôleuse de gestion » ; banquier : appellation « Chargé / Chargée de clientèle entreprises
+      de banque » (11775), rattachée à C1217 par la fiche métier mais à C1206 par le référentiel des appellations.
+  roles.decoupage_rome:
+    status: calibre
+    note: >-
+      Actions rattachées aux savoir-faire du ROME v62 (fiche rome-metiers-roles-finance) : investir, M1205 « Evaluer
+      l'impact financier des décisions stratégiques » (123038, cœur de métier) ; emprunter, M1207 « Négocier des
+      conditions de financement avec des banques » (126261, cœur) ; affacturer, M1207 « Gérer la trésorerie, le
+      recouvrement » (300327, cœur) ; proposer_escompte, M1220 « Négocier des conditions de paiement avec les
+      clients » (503752) ; relancer_client, M1220 « Gérer les factures et les recouvrements [...] » (403389) et M1203
+      (522243) ; payer_fournisseur, M1203 « Suivre les échéanciers fournisseurs et procéder aux paiements » (522244,
+      cœur). Les savoir-faire de M1220 n'ont aucun cœur de métier renseigné : répartition de jeu, comme les
+      regroupements des plans à 1 et 2 joueurs.
+  # --- Site de la banque (network, fusionné avec celui de l'usine) ---------------------------------------------
+  reseau.distance.agence:
+    value: 5
+    unit: km
+    status: calibre
+    note: >-
+      Agence bancaire de la ville de l'entreprise : ordre de grandeur indicatif, non sourcé. Ne place que le site sur
+      la carte : le moteur ne calcule ni trajet ni délai vers un site autre que fournisseur ou client (annexe § 4 bis).
+  reseau.preparation.banque:
+    value: 0
+    unit: jour
+    status: calibre
+    note: "Aucune livraison : crédits et virements sont immédiats dans le jeu ; valeur exigée par le format des sites."
+
+# --- Monde (fusionné avec celui de l'usine ; décision U3 = A, annexe 0013 § 4 bis, point 2) ---------------------
+# Pièce ajoutée au hall ; la banque est un site extérieur (département `banque`, bloc site de l'usine).
+building_archetypes:
+  hall_production:
+    rooms:
+      direction_financiere: {label: Direction financière, blocks: [comptabilite, bureau_daf]}
+
+network:
+  distance_classes:
+    agence: {label: Agence locale (5 km), km: 5, ring: 1}
+  sites:
+    banque: {kind: banque, side: est, link: route, distances: [agence], default: agence, prep_days: 0,
+             building: bld_bank_branch}
+
+zoning_rules:
+  - type: together
+    departments: [comptabilite, bureau_daf]
+    provenance: {status: calibre, note: "Transposition de ROME M1205 : voir values finance.zonage_comptabilite_daf."}
+
+# Départements ajoutés à ceux de l'usine. `facts` = clés de engine._FACTS à écrire par moteur-jeu ; « dit » liste
+# les faits attendus, tous calculés par le moteur, une ou deux phrases chacun. Aires dans le repère du hall en U de
+# l'usine (multiples de 0,5 m), au sud de la maintenance et du pilotage (z = -15), après une allée de 2,5 m ;
+# l'allée de 2,5 m entre maintenance et pilotage (x de -1 à 1,5) se prolonge entre les deux. Profondeur 5 m :
+# 2,5 m de mobilier (table de réunion) et 2,5 m de bande d'allée.
+departments:
+  - id: comptabilite
+    label: Comptabilité clients et fournisseurs
+    area: [-11, -22.5, -1, -17.5]
+    block: bord
+    front: nord
+    stations:
+      - {kind: poste_clients, label: Poste clients}
+      - {kind: poste_fournisseurs, label: Poste fournisseurs}
+    elements:
+      - {asset: prop_desk_computer, label: "Poste clients : échéancier et relances", role: poste}
+      - {asset: prop_desk_computer, label: "Poste fournisseurs : factures à payer", role: poste}
+      - {asset: prop_wall_board, label: Échéancier de la semaine, role: affichage}
+      - {asset: furn_bookcase, label: Classeurs des factures, role: decor}
+    agent:
+      name: Nadia
+      job: Comptable
+      character: char_office_f
+      facts: finance_comptabilite
+      # dit : factures clients échues cette semaine, encaissées ou en retard (urgent si en retard), avec leur
+      # montant ; pénalités et indemnités reçues ; factures fournisseurs à payer la semaine prochaine ; DSO et DPO
+      # du dernier tour face aux délais accordés et obtenus.
+      tasks: [enregistrer les factures, suivre les échéanciers clients et fournisseurs, signaler les retards]
+      notions: [comptes_de_tiers, delais_de_paiement, dso_dpo, penalites_de_retard]
+  - id: bureau_daf
+    label: Bureau du DAF et trésorerie
+    area: [1.5, -22.5, 11, -17.5]
+    block: bord
+    front: nord
+    stations:
+      - {kind: bureau_daf, label: Bureau du DAF}
+      - {kind: poste_tresorerie, label: Poste de trésorerie}
+    elements:   # écran sans `ref: kpi`, déjà porté par celui du pilotage
+      - {asset: prop_desk_computer, label: "Poste de trésorerie : prévision et crédits", role: poste}
+      - {asset: prop_meeting_table, label: Table des dossiers d'investissement, role: poste}
+      - {asset: prop_kpi_screen, label: Écran des indicateurs financiers, role: affichage}
+    agent:
+      name: Julien
+      job: Contrôleur de gestion
+      character: char_manager_m
+      facts: finance_direction
+      # dit : trésorerie, découvert utilisé et trésorerie nette du dernier tour (urgent si découvert à plus de 80
+      # %) ; BFR en jours de CA ; VAN de chaque dossier d'investissement au taux de la direction ; frais
+      # financiers cumulés.
+      tasks: [préparer la prévision de trésorerie, chiffrer les dossiers d'investissement, suivre le BFR]
+      notions: [bfr, tresorerie_nette, van]
+  - id: banque
+    label: Agence bancaire
+    external: true
+    block: site
+    site: banque
+    stations: []   # emprunter se joue au poste de trésorerie ; le banquier est le PNJ du site
+    elements: []   # le bâtiment est celui du site (network.sites.banque.building)
+    agent:
+      name: M. Garnier
+      job: Chargé de clientèle entreprises
+      character: char_manager_m
+      facts: finance_banque
+      # dit : découvert autorisé et utilisé, agios de la dernière semaine (urgent si dépassé) ; offres de crédit
+      # (taux nominal annuel, plafond, durée) et refus éventuel ; capital restant de chaque prêt. Ne dit jamais
+      # « TEG » ; ne promet aucun taux absent des offres.
+      tasks: [proposer les crédits de la banque, suivre le découvert, rappeler le coût des agios]
+      notions: [decouvert, credit_court_terme, emprunt, taux_nominal]
+
+# Modules (format du pack usine). Rôles des modules = plan à 4 joueurs, le jeu de référence.
+modules:
+  credit_clients:
+    title: Crédit clients
+    description: Faire payer les clients à l'heure, relancer les retards et proposer l'escompte quand il vaut son coût.
+    role:
+      id: credit_manager
+      title: Credit manager
+      mission: Encaisser les factures clients à l'échéance au moindre coût
+    stations: [poste_clients]
+    actions:
+      - id: proposer_escompte
+        label: Proposer un escompte au client
+        fields:
+          - {id: receivable, label: Facture client, type: choice, source: receivables}
+        autopilot: aucun escompte proposé
+      - id: relancer_client
+        label: Relancer une facture en retard
+        fields:
+          - {id: receivable, label: Facture en retard, type: choice, source: receivables}
+        autopilot: relance de chaque facture client en retard
+    autopilot: aucun escompte proposé ; relance de chaque facture client en retard
+    notions: [delais_de_paiement, dso_dpo, escompte, penalites_de_retard]
+  fournisseurs:
+    title: Comptabilité fournisseurs
+    description: Payer chaque fournisseur à l'échéance, ou avant contre escompte si la trésorerie le permet.
+    role:
+      id: comptable_fournisseurs
+      title: Comptable fournisseurs
+      mission: Payer les fournisseurs à temps et saisir les escomptes rentables
+    stations: [poste_fournisseurs]
+    actions:
+      - id: payer_fournisseur
+        label: Payer une facture fournisseur avant l'échéance
+        fields:
+          - {id: payable, label: Facture fournisseur, type: choice, source: payables}
+        autopilot: factures fournisseurs payées à l'échéance
+    autopilot: factures fournisseurs payées à l'échéance
+    notions: [delais_de_paiement, escompte, comptes_de_tiers]
+  financement:
+    title: Trésorerie et financement
+    description: >-
+      Couvrir le besoin de trésorerie au moindre coût, par crédit ou par affacturage, sans dépasser le découvert.
+    role:
+      id: tresorier
+      title: Trésorier·ère d'entreprise
+      mission: Ne jamais dépasser le découvert autorisé au moindre coût financier
+    stations: [poste_tresorerie]
+    actions:
+      - id: emprunter
+        label: Emprunter à la banque
+        fields:
+          - {id: offer, label: Offre de crédit, type: choice, source: loan_offers}
+          - {id: amount, label: Montant (€), type: int, min: 1000, max: 500000, step: 1000, default: 10000}
+        autopilot: >-
+          crédit de trésorerie quand la trésorerie prévue dans deux semaines passe sous la moitié du découvert
+          autorisé, du montant manquant arrondi au millier
+      - id: affacturer
+        label: Céder une facture à l'affactureur
+        fields:
+          - {id: receivable, label: Facture client, type: choice, source: receivables}
+        autopilot: aucune facture cédée
+    autopilot: >-
+      crédit de trésorerie quand la trésorerie prévue dans deux semaines passe sous la moitié du découvert autorisé ;
+      aucune facture cédée
+    notions: [decouvert, credit_court_terme, affacturage, taux_nominal, tresorerie_nette]
+  investissement:
+    title: Investissement
+    description: Juger les dossiers d'investissement machine à la VAN et choisir leur financement.
+    role:
+      id: daf
+      title: Directeur·rice administratif·ve et financier·ère (DAF)
+      mission: N'investir que dans un dossier qui crée de la valeur et le financer sans tendre la trésorerie
+    stations: [bureau_daf]
+    actions:
+      - id: investir
+        label: Investir dans un dossier
+        fields:
+          - {id: investment, label: Dossier d'investissement, type: choice, source: investments}
+        autopilot: aucun investissement
+    autopilot: aucun investissement
+    notions: [van, emprunt, bfr]
+
+roles:
+  responsable_financier:
+    title: Responsable financier·ère
+    mission: Tenir seul·e les clients, les fournisseurs, la trésorerie et l'investissement
+    module: financement
+    actions: [proposer_escompte, relancer_client, payer_fournisseur, emprunter, affacturer, investir]
+  directeur_financier:
+    title: Directeur·rice financier·ère
+    mission: Financer le besoin de trésorerie et décider de l'investissement
+    module: financement
+    actions: [emprunter, affacturer, investir]
+  tresorier_credit_manager:
+    title: Trésorier·ère crédit manager
+    mission: Encaisser les clients et payer les fournisseurs au bon moment
+    module: credit_clients
+    actions: [proposer_escompte, relancer_client, payer_fournisseur]
+
+# Chaque plan tient chaque action une fois ; 5 et 6 joueurs : plan à 4, binômes (U2). Provenance : values
+# roles.intitules_rome et roles.decoupage_rome.
+role_plans:
+  1: [responsable_financier]
+  2: [directeur_financier, tresorier_credit_manager]
+  3: [directeur_financier, credit_manager, comptable_fournisseurs]
+  4: [daf, tresorier, credit_manager, comptable_fournisseurs]
+
+extra_agents:
+  direction:
+    title: Direction générale
+    description: Rappelle les objectifs, les semaines restantes et les écarts à combler.
+    name: Claire
+    job: Directrice générale
+    character: char_manager_f
+    department: bureau_daf
+    facts: direction
+    tasks: [fixer les objectifs, suivre la trésorerie nette, arbitrer les priorités]
+    notions: [tresorerie_nette, bfr]
+
+# Aléas annoncés une semaine à l'avance (niveaux : events_levels de l'usine). Ampleurs : pilotage.effets_aleas de
+# l'usine (indicatives). `late_share` (annexe § 4 bis, point 5) : points ajoutés à customer_late_share pour les
+# créances échues la semaine de l'aléa, borné à 1 ; hors SIM_EFFECTS, refusé sans spec.finance.
+events:
+  hausse_matieres:
+    title: Hausse de l'acier
+    description: Les prix d'achat de la matière augmentent de 10 % ; les factures fournisseurs grossissent.
+    weight: 2
+    effects: {cost: 1.10}
+    modules: [fournisseurs, financement]
+  commande_exceptionnelle:
+    title: Commandes exceptionnelles du client
+    description: "Le client commande 15 % de plus cette semaine : plus de ventes, donc plus de créances à financer."
+    weight: 1
+    effects: {demand: 1.15}
+    modules: [credit_clients, financement]
+  creux_de_demande:
+    title: Creux de demande
+    description: "Le client commande 15 % de moins cette semaine : moins d'encaissements dans quelques semaines."
+    weight: 1
+    effects: {demand: 0.85}
+    modules: [financement]
+  client_retardataire:
+    title: Client en difficulté de trésorerie
+    description: "Le client tend sa trésorerie : 30 points de risque de retard en plus pour les factures qui échoient."
+    weight: 2
+    effects: {late_share: 0.30}
+    modules: [credit_clients, financement]
+
+# Notions, chacune avec sa fiche (citation lue dans son en-tête). Textes sans chiffre de partie.
+notions:
+  bfr:
+    title: Besoin en fonds de roulement
+    text: >-
+      Le BFR est le besoin de financement à court terme né du décalage entre encaissements et décaissements : créances
+      clients plus stocks moins dettes fournisseurs. Plus de ventes à crédit, c'est plus de BFR.
+    source: bfr-tresorerie-nette-insee
+    indicators: [wcr_days, net_cash]
+  tresorerie_nette:
+    title: Trésorerie nette
+    text: >-
+      La trésorerie nette vaut le fonds de roulement moins le BFR ; c'est aussi la trésorerie disponible moins les
+      dettes financières à court terme, comme le découvert.
+    source: bfr-tresorerie-nette-insee
+    indicators: [net_cash]
+  delais_de_paiement:
+    title: Délais de paiement légaux
+    text: >-
+      Entre entreprises, le délai convenu ne peut dépasser 60 jours après la date d'émission de la facture, ou 45
+      jours fin de mois si le contrat le prévoit ; sans clause, c'est 30 jours après la réception.
+    source: code-commerce-l441-10-d441-5-delais-paiement
+    indicators: [dso, dpo]
+  penalites_de_retard:
+    title: Pénalités de retard et indemnité forfaitaire
+    text: >-
+      Une facture payée en retard porte des pénalités dès le lendemain de l'échéance, sans rappel, plus une indemnité
+      forfaitaire de 40 euros pour frais de recouvrement.
+    source: code-commerce-l441-10-d441-5-delais-paiement
+    indicators: [dso]
+  dso_dpo:
+    title: DSO et DPO
+    text: >-
+      Le DSO rapporte les créances clients au chiffre d'affaires par jour, le DPO les dettes fournisseurs aux achats
+      par jour. La Banque de France compte sur 360 jours et en TTC ; le jeu compte en jours calendaires et hors taxe.
+    source: odp-2025-dso-dpo
+    indicators: [dso, dpo]
+  escompte:
+    title: Escompte de règlement
+    text: >-
+      L'escompte de règlement est une réduction accordée pour un paiement avant l'échéance : une charge financière
+      pour qui l'accorde, un produit pour qui l'obtient. À ne pas confondre avec l'escompte bancaire d'effets.
+    source: escompte-bdf-fiche-421
+    indicators: [dso, finance_cost]
+  affacturage:
+    title: Affacturage
+    text: >-
+      L'affactureur rachète des factures clients et en avance le montant, moins ses commissions : il transforme des
+      factures en liquidités immédiates et peut se charger du recouvrement.
+    source: affacturage-bdf-fiche-422
+    indicators: [net_cash, dso, finance_cost]
+  decouvert:
+    title: Découvert autorisé
+    text: >-
+      Le découvert permet de rendre le compte débiteur dans un plafond fixé par la banque, pour des décalages de
+      quelques semaines ; c'est l'outil d'ajustement du trésorier, mais son coût pénalise un usage excessif.
+    source: decouvert-bdf-fiche-425a
+    indicators: [agios, net_cash, finance_cost]
+  credit_court_terme:
+    title: Crédit de trésorerie
+    text: >-
+      Un crédit de trésorerie couvre un besoin temporaire sur une durée déterminée, de quelques jours à plusieurs mois
+      ; il coûte en général moins cher que le découvert.
+    source: credit-court-terme-bdf-fiches-424-425a
+    indicators: [net_cash, agios, finance_cost]
+  emprunt:
+    title: Emprunt et remboursement
+    text: >-
+      Un prêt se rembourse in fine, par annuités constantes ou par amortissement constant du capital ; le prêt
+      d'équipement finance un investissement sur sa durée de vie.
+    source: emprunt-bdf-fiche-412
+    indicators: [net_cash]
+  taux_nominal:
+    title: Taux nominal et taux actuariel
+    text: >-
+      Pour un crédit professionnel, le taux annuel est proportionnel au taux de période : intérêts d'une semaine égaux
+      au capital fois le taux annuel divisé par 52. La Banque de France publie des taux actuariels, un peu plus hauts.
+    source: code-consommation-r314-2-teg-credits-professionnels
+    indicators: [agios]
+  van:
+    title: Valeur actualisée nette
+    text: >-
+      La VAN compare la valeur actualisée des rentrées nettes attendues d'un investissement à son coût ; un projet
+      n'est acceptable que si elle est positive. Elle ne vaut que ce que valent les flux estimés.
+    source: van-oqlf-valeur-actualisee-nette
+    indicators: []
+  comptes_de_tiers:
+    title: Comptes clients et fournisseurs
+    text: >-
+      Les factures de vente vont au compte 411 « Clients », celles d'achat au compte 401 « Fournisseurs » ; l'escompte
+      accordé va au compte 665, l'escompte obtenu au compte 765.
+    source: pcg-2014-03-clients-fournisseurs-banques
+    indicators: [dso, dpo]
+
+# Panneaux (remplacent ceux de l'usine). Vue publique à exposer par moteur-jeu (annexe § 4 bis, vue publique) :
+# finance.receivables, .payables, .loans, .dossiers, kpis.finance_cost ; `finance` entre dans PUBLIC_ROOTS à
+# l'étape 5. Cibles : seule targets.stockouts existe (Targets) ; celles de net_cash, dso et finance_cost vivent dans
+# Criterion.target (point 4) : pastille sans `target` tant qu'aucun chemin ne les désigne (à trancher, architecte).
+panels:
+  - id: bandeau_finance
+    type: kpis
+    title: Finance
+    placement: bandeau
+    source: kpis
+    columns:
+      - {key: net_cash, label: Trésorerie nette, format: money}
+      - {key: dso, label: DSO (jours calendaires), format: int, better: lower}
+      - {key: finance_cost, label: Coût net du financement, format: money, better: lower}
+      - {key: stockouts, label: Jours-ligne sans MP, format: int, target: targets.stockouts, better: lower}
+      - {key: dpo, label: DPO (jours d'achats), format: int}
+      - {key: agios, label: Agios cumulés, format: money, better: lower}
+  - id: echeancier_clients
+    type: table
+    title: Factures clients
+    placement: tableau_de_bord
+    source: finance.receivables
+    columns:
+      - {key: id, label: Facture}
+      - {key: amount, label: Montant, format: money}
+      - {key: due_week, label: Échéance (semaine), format: int}
+      - {key: status, label: État, format: state, labels: {a_echoir: À échoir, en_retard: En retard}}
+      - {key: days_late, label: Jours de retard, format: int, better: lower}
+  - id: echeancier_fournisseurs
+    type: table
+    title: Factures fournisseurs
+    placement: tableau_de_bord
+    source: finance.payables
+    columns:
+      - {key: id, label: Facture}
+      - {key: counterparty, label: Fournisseur}
+      - {key: amount, label: Montant, format: money}
+      - {key: due_week, label: Échéance (semaine), format: int}
+      - {key: status, label: État, format: state, labels: {a_echoir: À échoir, en_retard: Reportée}}
+  - id: prets
+    type: table
+    title: Crédits en cours
+    placement: tableau_de_bord
+    source: finance.loans
+    columns:
+      - {key: offer_id, label: Offre}
+      - {key: principal, label: Capital restant, format: money}
+      - {key: rate_year, label: Taux nominal annuel, format: pct}
+      - {key: weeks_left, label: Semaines restantes, format: int}
+  - id: dossiers
+    type: table
+    title: Dossiers d'investissement
+    placement: tableau_de_bord
+    source: finance.dossiers
+    columns:
+      - {key: label, label: Dossier}
+      - {key: capex, label: Investissement, format: money}
+      - {key: annual_cash_flow, label: Flux annuel du dossier, format: money}
+      - {key: npv, label: VAN du dossier, format: money}
+  - id: historique_finance
+    type: chart
+    title: Trésorerie et DSO par semaine
+    placement: tableau_de_bord
+    source: history
+    columns:
+      - {key: net_cash, label: Trésorerie nette, format: money}
+      - {key: dso, label: DSO, format: int}
+  # Supervision du formateur : mêmes données que le joueur, aucune source nouvelle.
+  - id: sup_finance
+    type: kpis
+    title: Indicateurs financiers de la partie
+    placement: supervision
+    audience: formateur
+    source: kpis
+    columns:
+      - {key: net_cash, label: Trésorerie nette, format: money}
+      - {key: dso, label: DSO (jours calendaires), format: int, better: lower}
+      - {key: dpo, label: DPO (jours d'achats), format: int}
+      - {key: wcr_days, label: BFR (jours de CA), format: int}
+      - {key: finance_cost, label: Coût net du financement, format: money, better: lower}
+      - {key: stockouts, label: Jours-ligne sans MP, format: int, target: targets.stockouts, better: lower}
+  - id: sup_echeancier
+    type: table
+    title: Factures clients
+    placement: supervision
+    audience: formateur
+    source: finance.receivables
+    columns:
+      - {key: id, label: Facture}
+      - {key: amount, label: Montant, format: money}
+      - {key: due_week, label: Échéance (semaine), format: int}
+      - {key: status, label: État, format: state, labels: {a_echoir: À échoir, en_retard: En retard}}
+      - {key: days_late, label: Jours de retard, format: int, better: lower}
+
+# Barre d'actions : au-delà de 6 outils, `generate` masque depuis la fin ceux qui ont un menu (investissement,
+# affacturage), restés au clic sur leur poste.
+tools:
+  - {id: tableau, label: Tableau de bord, kind: tableau_de_bord}
+  - {id: aide, label: Aide, kind: aide}
+  - {id: emprunt, label: Emprunter, kind: action, action_id: emprunter,
+     menu: ["station:poste_tresorerie", "site:banque"]}
+  - {id: relance, label: Relancer, kind: action, action_id: relancer_client, menu: ["station:poste_clients"]}
+  - {id: paiement, label: Payer tôt, kind: action, action_id: payer_fournisseur, menu: ["station:poste_fournisseurs"]}
+  - {id: escompte, label: Escompte client, kind: action, action_id: proposer_escompte, menu: ["station:poste_clients"]}
+  - {id: affacturage, label: Affacturer, kind: action, action_id: affacturer, menu: ["station:poste_tresorerie"]}
+  - {id: investissement, label: Investir, kind: action, action_id: investir, menu: ["station:bureau_daf"]}
+  - {id: camera, label: Caméra, kind: camera}
+  - {id: parler, label: Parler, kind: parler, bar: false, menu: ["agent:*"]}
+  - id: fiche
+    label: Fiche
+    kind: fiche
+    bar: false
+    menu: ["station:poste_clients", "station:poste_fournisseurs", "station:bureau_daf", "station:poste_tresorerie",
+           "agent:*", "site:banque", "site:fournisseur", "site:client"]
+  - {id: demarrer, label: Démarrer, kind: demarrer, audience: formateur}
+  - {id: avancer, label: Semaine suivante, kind: avancer, audience: formateur}
+  - {id: rejeu, label: Rejeu, kind: rejeu, audience: formateur}
+  - {id: memoire, label: Mémoire agents, kind: memoire, audience: formateur, menu: ["agent:*"]}
+  - {id: debrief, label: Débrief, kind: debrief, audience: formateur}
+
+tutorial:
+  - {id: indicateurs, title: Vos indicateurs, anchor: "panel:bandeau_finance",
+     text: "Le bandeau montre la trésorerie nette, le DSO, le DPO et les agios face à leur cible."}
+  - {id: factures, title: Les factures clients, anchor: "station:poste_clients",
+     text: "Chaque vente expédiée devient une facture payée à l'échéance ; une facture en retard se relance ici."}
+  - {id: banque, title: La banque, anchor: "dept:banque",
+     text: "Le chargé de clientèle donne le découvert autorisé et les offres de crédit, en taux nominal annuel."}
+  - {id: tableau, title: Le tableau de bord, anchor: "tool:tableau",
+     text: "Il montre les échéanciers, les crédits et les dossiers d'investissement avec leur VAN."}
+  - {id: decisions, title: Vos décisions, anchor: "tool:aide",
+     text: "Approchez le poste de votre rôle ou utilisez la barre d'actions ; l'aide rouvre ce guide."}
+
+# Thèmes : ceux de l'usine (industrie, automobile), hérités ; flux de référence mesurés sur industrie.

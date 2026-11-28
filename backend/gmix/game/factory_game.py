@@ -789,6 +789,7 @@ def debrief(spec: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         "events": [{"week": h["week"], "title": events.get(h["event"], h["event"])} for h in history if h["event"]],
         "log": [engine.full_entry(e) for e in state["log"]],
         "criteria": engine.criteria_verdicts(spec, history, finals), "unsourced": engine._unsourced(spec),
+        "trainer_sources": engine.trainer_sources(spec),
     }  # fmt: skip
 
 

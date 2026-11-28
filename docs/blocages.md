@@ -57,6 +57,18 @@ Mis à jour le 2026-11-06 (ordre de travail validé par l'utilisateur, voir docs
    les serveurs de partie) quand les parties à distance seront testées. Avant cela : jeton de
    rafraîchissement (ADR 0004).
 
+Restes de T8 et D2 (28/11) :
+
+| Reste | Détail |
+|---|---|
+| `update_params` perd les passages cités | à corriger |
+| Parcours D.6 | suppose que le premier module de la conception soit `pilotage` |
+| 7 objets orphelins sous `formateur/` (RustFS) | en attente de la décision de l'utilisateur |
+| Documents d'un jeu après sa conception | pas de route pour les changer |
+| Citations | n'indiquent pas la page |
+| D2 | moteur `finance` (étapes 4 et 5), client et `-Flow -Pack finance_entreprise` (étape 7) à faire |
+| Bandeau | pas de pastille de cible pour `net_cash`, `dso` et `finance_cost` |
+
 ## Points ouverts du 2026-10-23
 
 | Point | Détail | À prévenir |

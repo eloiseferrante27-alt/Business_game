@@ -904,6 +904,122 @@ func _design_journey() -> void:
 		_check(published["data"]["status"] == "ready", "le jeu est publié (prêt)")
 	_click(_button_named(draft, "BackButton"), "bouton « Retour à l'accueil »")
 	_check(await _wait_screen(HOME_SCRIPT) != null, "retour à l'accueil")
+	await _documents_journey()
+
+
+## Dépôt `text/plain` en corps brut (`_raw` n'envoie que du JSON).
+func _upload(token: String, title: String, text: String) -> Dictionary:
+	var http := HTTPRequest.new()
+	add_child(http)
+	var headers := PackedStringArray(["Accept: application/json", "Authorization: Bearer " + token, "Content-Type: text/plain"])
+	var err := http.request_raw(AppConfig.api_base_url + "/api/v1/documents?title=" + title.uri_encode(), headers, HTTPClient.METHOD_POST, text.to_utf8_buffer())
+	if err != OK:
+		http.queue_free()
+		return {"ok": false, "status": 0, "data": null, "error": error_string(err)}
+	var response: Array = await http.request_completed
+	http.queue_free()
+	var parsed: Variant = JSON.parse_string((response[3] as PackedByteArray).get_string_from_utf8())
+	return {"ok": int(response[1]) < 400, "status": int(response[1]), "data": parsed, "error": "HTTP %d" % int(response[1])}
+
+
+## Relit `path` jusqu'à ce que `done` accepte la réponse (pas de sleep fixe : 0,5 s entre deux lectures).
+func _poll(path: String, done: Callable, timeout_s: float) -> Dictionary:
+	var deadline := Time.get_ticks_msec() + int(timeout_s * 1000.0)
+	var last := {}
+	while Time.get_ticks_msec() <= deadline:
+		last = await _raw(_trainer, HTTPClient.METHOD_GET, path)
+		if last["ok"] and done.call(last["data"]):
+			break
+		await get_tree().create_timer(0.5).timeout
+	return last
+
+
+## D.6 (T8 étape 7) : document du formateur, passages validés, conception avec `document_ids`, citation, publication.
+func _documents_journey() -> void:
+	_begin("D.6", "Documents du formateur : dépôt, indexation, passages, citation, publication")
+	var salt := "%d-%d" % [Time.get_unix_time_from_system(), Time.get_ticks_msec()]
+	var para_a := "Note interne %s : le seuil de réapprovisionnement du magasin central est revu chaque lundi par le responsable des achats, qui compare les consommations des quatre dernières semaines avant de lancer une commande groupée. Ce rythme évite les ruptures sur les composants à délai long et limite le stock dormant. Il s'applique à tous les composants critiques de l'atelier." % salt
+	var para_b := "Consigne de sécurité %s : tout arrêt d'une machine pour un réglage est consigné sur la fiche de poste avant la reprise, puis validé par le chef d'équipe. Cette règle d'atelier protège les opérateurs, elle ne remplace pas les procédures du constructeur et doit être relue à chaque changement de série fabriquée." % salt
+	var up := await _upload(_trainer, "Document de test %s" % salt, para_a + "\n\n" + para_b)
+	if not _check(up["status"] == 201 and up["data"]["status"] == "pending", "dépôt : 201 et statut « pending »", str(up["error"])):
+		return
+	var doc_id := str(up["data"]["document_id"])
+	var doc_path := "/api/v1/documents/" + doc_id
+	var again := await _upload(_trainer, "Document de test %s" % salt, para_a + "\n\n" + para_b)
+	_check(again["status"] == 200 and str(again["data"]["document_id"]) == doc_id, "même fichier redéposé : 200 et même document", str(again["error"]))
+	var doc := await _poll(doc_path, func(d: Dictionary) -> bool: return d["status"] != "pending", 60.0)
+	if not _check(doc["ok"] and doc["data"]["status"] == "ingested", "le document passe à « ingested » (worker rag)", str(doc["data"].get("error") if doc["data"] is Dictionary else doc["error"])):
+		return
+	var excerpts: Array = doc["data"]["excerpts"]
+	if not _check(excerpts.size() >= 2 and int(doc["data"]["excerpts_count"]) == excerpts.size(), "au moins deux passages, comptés", str(excerpts.size())):
+		return
+	var first: Dictionary = excerpts[0]
+	var second: Dictionary = excerpts[1]
+	_check(not bool(first["validated"]) and not bool(second["validated"]), "aucun passage n'est validé au départ")
+	var ok1 := await _raw(_trainer, HTTPClient.METHOD_PUT, "%s/excerpts/%d" % [doc_path, int(first["n"])], {"validated": true})
+	_check(ok1["status"] == 200 and ok1["data"]["validated"] == true, "passage 1 validé", str(ok1["error"]))
+	_check((await _raw(_trainer, HTTPClient.METHOD_PUT, "%s/excerpts/9999" % doc_path, {"validated": true}))["status"] == 404, "passage inconnu : 404")
+	if not _player.is_empty():
+		_check((await _raw(_player, HTTPClient.METHOD_GET, "/api/v1/documents"))["status"] == 403, "joueur : GET /documents refusé (403)")
+		_check((await _raw(_player, HTTPClient.METHOD_GET, doc_path))["status"] == 403, "joueur : GET d'un document refusé (403)")
+	var listed := await _raw(_trainer, HTTPClient.METHOD_GET, "/api/v1/documents")
+	_check(listed["ok"] and (listed["data"] as Array).any(func(d: Dictionary) -> bool: return str(d["document_id"]) == doc_id), "GET /documents liste le document")
+
+	# Conception avec document_ids : le jeu est créé tout de suite, la spec vient du worker (repli accepté).
+	var unknown := await _raw(_trainer, HTTPClient.METHOD_POST, "/api/v1/games/designs", {"pack": "usine", "brief": DESIGN_BRIEF, "document_ids": ["00000000-0000-4000-8000-000000000000"]})
+	_check(unknown["status"] == 404, "conception avec un document inconnu : 404", str(unknown["error"]))
+	var design := await _raw(_trainer, HTTPClient.METHOD_POST, "/api/v1/games/designs", {"pack": "usine", "brief": DESIGN_BRIEF, "document_ids": [doc_id]})
+	if not _check(design["status"] == 202, "conception avec document_ids : 202", str(design["error"])):
+		return
+	var game_id := str(design["data"]["game_id"])
+	var game_path := "/api/v1/games/" + game_id
+	var job := await _poll(game_path + "/job", func(j: Dictionary) -> bool: return j["status"] == "succeeded" or j["status"] == "failed", 600.0)
+	_check(job["ok"] and job["data"]["status"] == "succeeded", "la conception se termine", str(job["data"]))
+	var game := await _raw(_trainer, HTTPClient.METHOD_GET, game_path)
+	if not _check(game["ok"] and game["data"]["spec"] is Dictionary and not ((game["data"]["spec"] as Dictionary)["modules"] as Array).is_empty(), "le brouillon porte une spec", str(game["error"])):
+		return
+	_check((game["data"]["document_ids"] as Array).has(doc_id), "le jeu est lié au document (document_ids)")
+
+	# Citation (T9 : l'IA ne cite pas encore) : spec écrite à la main, un passage validé et un non validé.
+	var spec: Dictionary = game["data"]["spec"]
+	var ids: Array = []
+	var cited: Array = []
+	for excerpt: Dictionary in [first, second]:
+		ids.append("%s#%d" % [doc_id, int(excerpt["n"])])
+		cited.append({"id": ids[-1], "document_id": doc_id, "title": doc["data"]["title"], "text": excerpt["text"], "validated": false})
+	spec["trainer_excerpts"] = cited
+	# Bloc design minimal (SimSpec : 2 objectifs, journey « repli » dispense du débrief) ; l'indicateur otif
+	# illustre la première notion du premier module (point_de_commande pour le pilotage).
+	var module: Dictionary = (spec["modules"] as Array)[0]
+	var objectives: Array = []
+	for oid: String in ["objectif_a", "objectif_b"]:
+		objectives.append({"id": oid, "verb": "identifier", "text": "un point de la maîtrise des flux", "notion_ids": [module["notions"][0]],
+			"indicator": "otif", "module_ids": [module["id"]], "excerpt_ids": ids if oid == "objectif_a" else []})
+	spec["design"] = {"version": 1, "brief": DESIGN_BRIEF, "audience": "licence", "context": "Spec écrite à la main pour éprouver les passages cités.",
+		"objectives": objectives, "origin": {"sections": {"journey": "repli"}, "seed": 1, "brief_sha256": "0".repeat(64), "pack_sha256": "0".repeat(64), "duration_ms": 0}}
+	var saved := await _raw(_trainer, HTTPClient.METHOD_PUT, game_path + "/spec", spec)
+	_check(saved["ok"], "spec citant deux passages enregistrée", str(saved["error"]) + " " + str(saved["data"]))
+	var forged: Dictionary = spec.duplicate(true)
+	forged["trainer_excerpts"][0]["text"] = "Texte modifié à la main, absent du document."
+	var refused := await _raw(_trainer, HTTPClient.METHOD_PUT, game_path + "/spec", forged)
+	_check(refused["status"] == 422 and str(refused["data"]).contains("Passages du formateur refusés"), "passage modifié : écriture refusée (422)", str(refused["error"]))
+	var blocked := await _raw(_trainer, HTTPClient.METHOD_POST, game_path + "/publish")
+	_check(blocked["status"] == 409 and str(blocked["data"]).contains("Passages du formateur à valider"), "passage non validé : publication refusée (409)", str(blocked["error"]))
+	var ok2 := await _raw(_trainer, HTTPClient.METHOD_PUT, "%s/excerpts/%d" % [doc_path, int(second["n"])], {"validated": true})
+	_check(ok2["status"] == 200, "passage 2 validé", str(ok2["error"]))
+	var published := await _raw(_trainer, HTTPClient.METHOD_POST, game_path + "/publish")
+	if not _check(published["ok"] and published["data"]["status"] == "ready", "les deux passages validés : publication acceptée", str(published["error"]) + " " + str(published["data"])):
+		return
+	var kept: Array = published["data"]["spec"]["trainer_excerpts"]
+	_check(kept.size() == 2 and kept.all(func(e: Dictionary) -> bool: return e["validated"] == true), "la spec publiée recopie validated: true")
+	var review := GameText.game_bbcode(published["data"])
+	_check(review.contains("Passages du formateur cités") and review.contains("validé") and review.contains("non vérifiée par G-mix"), "relecture : « Passages du formateur cités »")
+	var sources: Array = []
+	for e: Dictionary in kept:
+		sources.append({"id": e["id"], "title": e["title"], "n": int(str(e["id"]).get_slice("#", 1)), "text": e["text"]})
+	_check(GameText.debrief_bbcode({"trainer_sources": sources}).contains("Sources du formateur"), "débrief : « Sources du formateur »")
+	_check((await _raw(_trainer, HTTPClient.METHOD_PUT, "%s/excerpts/%d" % [doc_path, int(first["n"])], {"validated": false}))["status"] == 409, "retirer la validation d'un passage cité : 409")
+	_check((await _raw(_trainer, HTTPClient.METHOD_DELETE, doc_path))["status"] == 409, "supprimer un document cité par un jeu publié : 409")
 
 
 func _button_named(root: Node, node_name: String) -> Button:
