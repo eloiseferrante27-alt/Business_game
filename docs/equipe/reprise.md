@@ -1,4 +1,4 @@
-# Reprise de session (après /clear) - état au 27/11/2026 (le détail des tranches B date du 06/11)
+# Reprise de session (après /clear) - état au 28/11/2026, pause en D2 (le détail des tranches B date du 06/11)
 
 VS Code s'ouvre sur le dossier parent `G_mix-Generateur-Business_Games` (choix de l'utilisateur, 05/11). L'équipe y vit,
 hors git : `../CLAUDE.md` et `../.claude/` (agents, réglages, `ownership.json`), retirés du dépôt le 05/11 (ils restent
@@ -99,13 +99,24 @@ Restes :
 
 **T4b fait le 27/11 (1 à 3 produits, 1 à 4 clients, correction de l'ingestion RAG, sources de la finance), commitée en 9f5a0a3 et poussée (bcf8b89..9f5a0a3, contribution_Romain).** Détail : docs/game-design.md (section T4b), restes dans docs/blocages.md.
 
-**T7 (rôles de jeu de 1 à 6 joueurs) : faite le 27/11, commitée en b8334ad ; ses restes (route pour quitter un lobby, reprise de la passerelle OpenAI) et les pièces de rechange sont commités en 4c55777.** **T8 (documents du formateur) : faite le 28/11, à commiter** (docs/roles.md, docs/kafka.md, restes dans docs/blocages.md). **D2 (pack finance_entreprise) en cours : étapes 1, 2, 3 et 6 faites ; 4, 5 (moteur `finance`) et 7 (client, `-Flow -Pack finance_entreprise`) à faire.** Merge du commit d'Amine (b9b9445) en b483971, poussé : conception par l'IA, passerelle compatible OpenAI (docs/ai-runtime.md), tableur SurExel (`check_surexel.gd`, 11 cas, lancé par `-Check`). Détail : docs/roles.md, restes dans docs/blocages.md.
+**T7 (rôles de jeu de 1 à 6 joueurs) : faite le 27/11, commitée en b8334ad ; ses restes (route pour quitter un lobby, reprise de la passerelle OpenAI) et les pièces de rechange sont commités en 4c55777.** **T8 (documents du formateur) : faite le 28/11, à commiter** (docs/roles.md, docs/kafka.md, restes dans docs/blocages.md). **D2 (pack finance_entreprise) : faite le 30/11, à commiter (section ci-dessous).** Merge du commit d'Amine (b9b9445) en b483971, poussé : conception par l'IA, passerelle compatible OpenAI (docs/ai-runtime.md), tableur SurExel (`check_surexel.gd`, 11 cas, lancé par `-Check`). Détail : docs/roles.md, restes dans docs/blocages.md.
 
 Mesures qa-reviewer, 28/11 : `test.ps1 -Integration` 1138 passés, 0 échec (`test_timeline` sans erreur pour la seconde fois) ; `-Flow` 816 ; `-Flow -Pack usine` 530 ; `-Flow -Pack usine -Products 3 -Clients 4 -Buildings 3` 552 ; `-Flow -Design` 72 ; `-Flow -Roles` 55 ; `-Tour` 256 écrans ; `smoke.ps1` OK.
 
 Restes de T4b : seuil d'OTIF de 90 codé en dur (`game_text.gd`) ; `pf_min` par produit et plafond de produits finis en palettes reportés à D3 ; pas de champ « Clients » au formulaire du formateur (T10) ; faits des PNJ à 3 produits non mesurés par les évaluations.
 
-**Prochaine action : commiter T8, puis finir D2 (étapes 4, 5, 7)**, T9, D3, T10, T11 (Première version). Ordre de l'ADR 0013 : T7 -> (T8, D2) -> T9.
+## D2 faite le 30/11 (à commiter)
+
+Dernier commit poussé : a57b248. D2 (pack `finance_entreprise`, moteur `gmix.game.finance`, 6 handlers, client, `-Flow -Pack finance_entreprise` 647 vérifications) est faite et **à commiter**. Détail : docs/game-design.md, restes dans docs/blocages.md (« Restes de D2 »).
+
+| Autre changement | Détail |
+|---|---|
+| RAG | `rag/ingest.py` supprime l'objet S3 d'une version remplacée ; `test_worker_rag.py` marqué `integration` |
+| Calibrage | 30/11, graines 5 à 8 : pilote 4 objectifs 12/12 (découverte), 11/12 (équilibré), 5/12 (expert) ; passif en échec partout |
+
+**Décision qui attend l'utilisateur** : supprimer ou non 10 anciennes versions de fiches archivées dans le bucket `gmix-knowledge` (liste chez rag-knowledge).
+
+Ordre suivant (ADR 0013) : T9, puis D3 (audit de la finance), T10, T11 (Première version).
 
 **Session du 24-26/11 : T3, T4 (sauf T4b), D1 — commité et poussé le 26/11 (8f36f11, push b11aa8f..8f36f11)**
 

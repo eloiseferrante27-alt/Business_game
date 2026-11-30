@@ -1,6 +1,5 @@
-"""Contrat de la tranche D2, pack finance (annexe 0013 §4 bis, exemples 1 à 4). Les exemples 1 à 3 passent déjà
-(spec.py est à jour) ; l'exemple 4 (génération du pack aux bornes) est en xfail strict jusqu'à l'étape 5 du plan :
-quand elle passe, retirer le marqueur."""
+"""Contrat de la tranche D2, pack finance (annexe 0013 §4 bis, exemples 1 à 4). Les exemples 1 à 3 passent avec
+spec.py ; l'exemple 4 (génération du pack aux bornes) passe depuis l'étape 4 (générateur et règles, finance.py)."""
 
 from typing import Any
 
@@ -58,7 +57,6 @@ def _bounds_cases(pack: dict[str, Any]) -> list[dict[str, Any]]:
     return cases
 
 
-@pytest.mark.xfail(strict=True, reason="D2 étape 5 : pack aligné (3), générateur finance (4), moteur (5)")
 @pytest.mark.parametrize("difficulty", ["decouverte", "equilibre", "expert"])
 def test_example_4_generate_at_every_bound(difficulty: str) -> None:
     load_pack.cache_clear()
@@ -67,7 +65,7 @@ def test_example_4_generate_at_every_bound(difficulty: str) -> None:
         validated = SimSpec.model_validate(spec)
         assert set(spec) <= set(type(validated).model_fields), set(spec) - set(type(validated).model_fields)
         assert validated.finance is not None
-        assert "{" not in str(spec["game_rules"])
+        assert not any("{" in r["text"] for r in spec["game_rules"])  # aucune clé de gabarit restée
 
 
 def test_dso_criterion_still_needs_finance_section(usine_pack) -> None:  # noqa: F811

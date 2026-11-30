@@ -52,6 +52,24 @@ const USINE_PARAMS := {
 	"players": [2, 6],
 }
 
+## Parcours `--pack=finance_entreprise` (ADR 0013 §4 bis) : domaine `a_signer`, donc créé par l'administrateur (le jeton
+## « formateur » du parcours est un compte admin) avec `force` ; la finance seule se joue, l'usine tourne en pilote automatique.
+const FINANCE_PARAMS := {
+	"pack": "finance_entreprise",
+	"theme": "industrie",
+	"modules": ["credit_clients", "fournisseurs", "financement", "investissement"],
+	"agents": [],
+	"tone": "exigeant",
+	"difficulty": "equilibre",
+	"events": "rares",
+	"weeks": 10,
+	"products": 1,
+	"options": {"lines": 3},
+	"company": COMPANY,
+	"players": [2, 6],
+}
+const FACTORY_PACKS := ["usine", "finance_entreprise"]
+
 ## Intercepte les erreurs du moteur et des scripts (SCRIPT ERROR, ERROR:) pour les attribuer à l'étape en cours.
 class ErrorCatcher:
 	extends Logger
@@ -92,7 +110,8 @@ var _ws_members := 0
 var _trainer := ""
 var _player := ""
 var _player2 := ""
-var _accepted := 0  # actions acceptées par l'API dans le lobby du parcours formateur (journal complet du débrief)
+var _debrief_text := ""  # texte de la fenêtre du débrief, gardé par _play_to_the_end
+var _accepted := 0 # actions acceptées par l'API dans le lobby du parcours formateur (journal complet du débrief)
 
 
 func _ready() -> void:
@@ -228,7 +247,7 @@ func _trainer_journey() -> void:
 	_begin("A.1c", "Conception par l'IA (pack usine) : refus hors usine, puis conception réelle sans --no-llm")
 	await _check_design(home)
 
-	var params: Dictionary = USINE_PARAMS if _pack == "usine" else MAIN_PARAMS
+	var params: Dictionary = USINE_PARAMS if _pack == "usine" else (FINANCE_PARAMS if _pack == "finance_entreprise" else MAIN_PARAMS)
 	_begin("A.2","Génération par paramètres non par défaut (pack %s)" % _pack)
 	var game: Dictionary = await _generate_campus(home, params) if _buildings > 0 or _products > 0 or _clients > 0 else await _generate(home, params)
 	if game.is_empty():
@@ -292,8 +311,12 @@ func _trainer_journey() -> void:
 	if _buildings > 0:
 		_check(Session.spec()["world"]["template"] == "campus" and (Session.spec()["world"]["buildings"] as Array).size() == _buildings, "campus de %d bâtiment(s) servi par l'API" % _buildings)
 		_check_campus(world as GmixWorld)
+	if _pack == "finance_entreprise":
+		_begin("A.7f", "Pack finance : vue publique, banque dans le monde, postes, listes de choix, actions, débrief des investissements")
+		await _check_finance(world as GmixWorld)
+		return
 	if _pack == "usine":
-		_begin("A.12u", "Pack usine : semaines simulées jusqu'à la fin, débrief (goulots exigés)")
+		_begin("A.12u","Pack usine : semaines simulées jusqu'à la fin, débrief (goulots exigés)")
 		var factory_back := await _leave_world()
 		if factory_back == null:
 			return
@@ -1253,14 +1276,15 @@ func _check_generated(detail: Dictionary, params: Dictionary) -> void:
 		_check(applied["pack"] == params["pack"] and spec["meta"]["pack"] == params["pack"], "pack envoyé : %s" % params["pack"])
 		for key: String in params.get("options", {}):
 			_check(applied["options"].get(key) == params["options"][key], "option du pack « %s » : %s" % [key, params["options"][key]])
-	if params.get("pack", "atelier") == "usine":  # un agent parlant par département (10) + les agents en plus, plus des figurants
-		_check((spec["agents"] as Array).size() == 10 + agents.size(), "%d agents dans la spec (10 départements + en plus)" % (10 + agents.size()))
+	if params.get("pack", "atelier") in FACTORY_PACKS:  # un agent parlant par département (10, 13 avec la finance) + les agents en plus, plus des figurants
+		var talking := 10 + (3 if _pack == "finance_entreprise" else 0)
+		_check((spec["agents"] as Array).size() == talking + agents.size(), "%d agents dans la spec (%d départements + en plus)" % [talking + agents.size(), talking])
 		_check((spec["factory"]["crew"] as Array).size() > 0 and spec["world"]["template"] == ("campus" if _buildings > 0 else "usine"), "spec usine : figurants et gabarit du monde")
 		_check(maxi(int(spec["params"]["options"]["lines"]), n_products if _products > 0 else 0) == (spec["lines"] as Array).size(), "une ligne de la spec par ligne demandée (au moins une par produit)")
 	else:
 		_check((spec["agents"] as Array).size() == modules.size() + agents.size(), "%d agents dans la spec (modules + en plus)" % (modules.size() + agents.size()))
 	var role_ids: Array = (spec["roles"] as Array).map(func(r: Dictionary) -> String: return r["id"])
-	if params.get("pack", "atelier") == "usine":  # T7 : les rôles du pack s'ajoutent à ceux des modules
+	if params.get("pack", "atelier") in FACTORY_PACKS:  # T7 : les rôles du pack s'ajoutent à ceux des modules
 		_check((spec["modules"] as Array).all(func(m: Dictionary) -> bool: return m["role_id"] in role_ids), "le rôle de chaque module est dans la spec")
 	else:
 		_check(role_ids.size() == modules.size(), "un rôle par module")
@@ -1887,6 +1911,98 @@ func _interact_and_panels(world: Node) -> void:
 	_check(not hud.is_modal(), "Fermer referme le débrief")
 
 
+## Pack finance (annexe 0013 §4 bis) : vue publique, site de la banque et son banquier, postes de la finance (semaine 1 :
+## échéanciers vides, listes de choix vides et boutons fermés ; semaine 2 : listes remplies), trois actions jouées depuis le
+## poste (escompte, crédit, investissement), puis les semaines jusqu'au débrief et son bloc « Investissements ».
+func _check_finance(world: GmixWorld) -> void:
+	var spec := Session.spec()
+	var fin: Variant = Session.state().get("finance")
+	if not _check(spec.get("finance") is Dictionary and fin is Dictionary, "spec.finance et state.finance présents"):
+		return
+	var absent := ["receivables", "payables", "loans", "dossiers", "overdraft_limit", "agios", "finance_cost", "targets"].filter(func(key: String) -> bool: return not (fin as Dictionary).has(key))
+	_check(absent.is_empty(), "vue publique de la finance : toutes les clés", str(absent))
+	var offers: Array = spec["finance"]["loan_offers"]
+	var dossiers: Array = spec["finance"]["investments"]
+	_check(not offers.is_empty() and (fin["dossiers"] as Array).size() == dossiers.size() and not dossiers.is_empty(), "un dossier par investissement de la spec (%d), %d offre(s) de prêt" % [dossiers.size(), offers.size()])
+	_check((Session.state()["kpis"] as Dictionary).has("net_cash") and (fin["targets"] as Dictionary).has("net_cash"), "indicateurs financiers et cibles dans l'état public")
+	_check((world.get("_placed") as Array).any(func(entry: Dictionary) -> bool: return entry["asset"] == "bld_bank_branch"), "site de la banque : l'agence est posée dans le monde")
+	_check((world.get("_agents") as Array).any(func(npc: GmixNpc) -> bool: return str(npc.data.get("name")) == "M. Garnier"), "le banquier M. Garnier est dans le monde")
+	var hud := _hud_of(world)
+	for kind: String in ["poste_clients", "poste_fournisseurs", "poste_tresorerie", "bureau_daf"]:  # les postes de l'usine tournent en pilote automatique
+		await _visit_station(hud, _station_of(spec, kind), false)
+	hud.close_panels()
+	var clients := _station_of(spec, "poste_clients")
+	hud.open_station(clients)
+	await _frames(2)
+	_check(_parsed(hud.get("_station_info") as Node).contains("Aucune facture en cours"), "semaine 1 : le poste clients annonce un échéancier vide")
+	var submit := _buttons(hud.get("_station_actions") as Node, "Valider")
+	_check(not submit.is_empty() and submit.all(func(button: Button) -> bool: return button.disabled), "semaine 1 : aucune facture, boutons fermés")
+	hud.close_panels()
+	var week := int(Session.state()["week"])
+	var res := await _raw(_trainer, HTTPClient.METHOD_POST, "%s/advance" % _lobby_url())
+	if not _check(res["ok"], "POST /advance : la semaine 1 est simulée", str(res["error"])):
+		return
+	if not _check(await _until(func() -> bool: return int(Session.state()["week"]) == week + 1, WS_WAIT_S) != null, "l'état public passe à la semaine %d" % (week + 1)):
+		return
+	fin = Session.state()["finance"]
+	var receivables: Array = fin["receivables"]
+	_check(not receivables.is_empty() and receivables.all(func(r: Dictionary) -> bool: return r.has("counterparty") and r.has("due_week") and r["status"] in ["a_echoir", "en_retard"]), "semaine 2 : des créances dans la vue publique (%d)" % receivables.size())
+	_check(not (fin["payables"] as Array).is_empty(), "semaine 2 : des dettes fournisseurs (%d)" % (fin["payables"] as Array).size())
+	for entry: Array in [["poste_clients", "receivables", "Factures clients"], ["poste_fournisseurs", "payables", "Factures fournisseurs"]]:
+		var station := _station_of(spec, entry[0])
+		hud.open_station(station)
+		await _frames(2)
+		var info := _parsed(hud.get("_station_info") as Node)
+		var due: Dictionary = (fin[entry[1]] as Array)[0]
+		_check(info.contains(entry[2]) and info.contains(GameText.money(due["amount"])), "poste %s : l'échéancier affiche la première facture" % entry[0])
+		_check(_bbcode_leak(info, "").is_empty(), "poste %s : aucune balise visible" % entry[0], _bbcode_leak(info, ""))
+		var selects := (hud.get("_station_actions") as Node).find_children("*", "OptionButton", true, false)
+		_check(not selects.is_empty() and selects.all(func(select: OptionButton) -> bool: return select.item_count == (fin[entry[1]] as Array).size()), "poste %s : chaque liste de factures propose les %d facture(s)" % [entry[0], (fin[entry[1]] as Array).size()])
+		if entry[0] == "poste_clients":  # escompte sur la première facture : la créance est marquée payée d'avance
+			var first: Dictionary = (fin["receivables"] as Array)[0]
+			await _submit_form(hud, _buttons(hud.get("_station_actions") as Node, "Valider")[0], "credit_clients", "proposer_escompte")
+			await _frames(2)
+			var now: Array = (Session.state()["finance"]["receivables"] as Array).filter(func(r: Dictionary) -> bool: return r["id"] == first["id"])
+			_check(now.size() == 1 and float(now[0]["amount"]) < float(first["amount"]) and int(now[0]["due_week"]) == int(Session.state()["week"]) + 1, "escompte accordé : la créance baisse et s'encaisse la semaine suivante")
+		hud.close_panels()
+	var treasury := _station_of(spec, "poste_tresorerie")
+	hud.open_station(treasury)
+	await _frames(2)
+	var selects := (hud.get("_station_actions") as Node).find_children("*", "OptionButton", true, false)
+	_check(selects.size() >= 2 and (selects[0] as OptionButton).item_count == offers.size(), "poste de trésorerie : la liste des offres de crédit (%d)" % offers.size())
+	_check(_parsed(hud.get("_station_info") as Node).contains("Aucun prêt en cours"), "poste de trésorerie : aucun prêt avant l'emprunt")
+	await _submit_form(hud, _buttons(hud.get("_station_actions") as Node, "Valider")[0], "financement", "emprunter")
+	await _frames(2)
+	var loans: Array = Session.state()["finance"]["loans"]
+	_check(loans.size() == 1 and _parsed(hud.get("_station_info") as Node).contains(GameText.money(loans[0]["principal"])), "crédit contracté : le prêt est dans la vue publique et le poste (%d)" % loans.size())
+	hud.close_panels()
+	var daf := _station_of(spec, "bureau_daf")
+	hud.open_station(daf)
+	await _frames(2)
+	selects = (hud.get("_station_actions") as Node).find_children("*", "OptionButton", true, false)
+	_check(not selects.is_empty() and (selects[0] as OptionButton).item_count == dossiers.size(), "bureau du DAF : la liste des dossiers (%d)" % dossiers.size())
+	_check(_parsed(hud.get("_station_info") as Node).contains(GameText.money(dossiers[0]["capex"])), "bureau du DAF : le dossier et son investissement")
+	await _submit_form(hud, _buttons(hud.get("_station_actions") as Node, "Valider")[0], "investissement", "investir")
+	await _frames(2)
+	_check((Session.state()["finance"]["dossiers"] as Array)[0]["done"], "investissement réalisé : le dossier est marqué fait")
+	hud.close_panels()
+	var dashboard := GameText.dashboard_bbcode(spec, Session.state())
+	_check(dashboard.contains("Dossiers d'investissement") and dashboard.contains("Prêts en cours") and dashboard.contains("Factures clients"), "tableau de bord : échéanciers, prêts et dossiers")
+	var back := await _leave_world()
+	if back == null:
+		return
+	await _play_to_the_end(back)
+	var report := await _raw(_trainer, HTTPClient.METHOD_GET, "%s/debrief" % _lobby_url())
+	var investments: Array = report["data"].get("investments", []) if report["ok"] else []
+	_check(investments.size() == 1 and investments[0].has("npv_planned") and investments[0].has("text"), "API : le débrief porte l'investissement réalisé", str(investments))
+	var shown := _debrief_text
+	_check(shown.contains("Investissements") and (investments.is_empty() or shown.contains(str(investments[0]["label"]))), "débrief : bloc « Investissements » avec le dossier")
+
+
+func _station_of(spec: Dictionary, kind: String) -> Dictionary:
+	return (spec["stations"] as Array).filter(func(station: Dictionary) -> bool: return station["kind"] == kind)[0]
+
+
 ## Ce que fait l'API pendant que le formateur est dans l'atelier (autre poste, autre onglet) : le HUD reçoit
 ## l'événement par le WebSocket, affiche l'annonce et l'atelier suit l'état public.
 func _remote_advance_seen_by_hud(world: Node) -> void:
@@ -1973,6 +2089,7 @@ func _play_to_the_end(lobby: Control) -> void:
 	if not _check(window != null, "la fenêtre du débrief s'ouvre"):
 		return
 	var text := _all_text(window as Node)
+	_debrief_text = text
 	var api_report := await _raw(_trainer, HTTPClient.METHOD_GET, "%s/debrief" % _lobby_url())
 	_check_debrief_view(window as Node, api_report["data"] if api_report["ok"] else {})
 	_check(text.contains("Semaines jouées"), "débrief : « Semaines jouées »")

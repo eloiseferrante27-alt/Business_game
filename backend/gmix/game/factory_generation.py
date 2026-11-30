@@ -72,6 +72,8 @@ def generate_factory(params: GameParams) -> dict[str, Any]:
             spec["provenance"][f"logistics.{field}"] = spec["provenance"][key]
     spec["stations"], spec["agents"] = _stations_and_agents(pack, params, rng, spec)
     spec["factory"]["crew"] = _crew(pack, spec["factory"]["machines"])
+    if "finance" in pack:
+        _finance(pack, spec, level)
     spec["notions"] = _notions(pack, spec)
     spec["panels"] = copy.deepcopy(pack["panels"])
     spec["tools"], spec["tutorial"] = _ui(pack, spec)
@@ -83,9 +85,66 @@ def generate_factory(params: GameParams) -> dict[str, Any]:
     spec = SimSpec.model_validate(spec).model_dump(mode="json")
     # Objectif de trésorerie calé sur la partie de référence, jamais sous la trésorerie de départ.
     initial_cash = spec["economy"]["initial_cash"]
-    gain = max(0, autopilot_check(spec)["final_cash"] - initial_cash)
+    check = autopilot_check(spec)
+    gain = max(0, check["final_cash"] - initial_cash)
     spec["targets"]["cash_final"] = round(initial_cash + pack["targets"]["cash_share"] * gain, -2)
-    return apply_rules(spec, pack)
+    return apply_rules(spec, pack, check.get("final_kpis"))
+
+
+def _finance(pack: dict[str, Any], spec: dict[str, Any], level: dict[str, Any]) -> None:
+    """Section `finance` du pack -> `spec.finance` (annexe 0013 §4.1 et §4 bis) : chaque champ vient du profil de
+    difficulté (`difficulties.<clé>`) ou de `values.<clé>` ; `x_revenue_weeks` = facteur x CA hebdomadaire attendu au
+    millier inférieur ; `capex_of` = capex d'un dossier ; `all_lines` : capex et flux x nombre de lignes. La
+    provenance de chaque nombre prend celle de sa valeur (`tunables.<clé>.value` pour un profil)."""
+    src, prov = copy.deepcopy(pack["finance"]), spec["provenance"]
+    n_lines = len(spec["lines"])
+    weekly = sum(p["demand"] * p["price"] for p in spec["products"])
+    investments = {i["id"]: i for i in src["investments"]}
+
+    def origin(ref: Any) -> str | None:
+        """Clé de `values` d'où vient la provenance d'une référence."""
+        if isinstance(ref, dict) and "capex_of" in ref:
+            return origin(investments[ref["capex_of"]]["capex"])
+        if isinstance(ref, dict):
+            return origin(next(iter(ref.values())))
+        if isinstance(ref, str) and ref.startswith("values."):
+            return ref[7:]
+        if isinstance(ref, str) and ref.startswith("difficulties."):
+            return pack["tunables"].get(ref[13:], {}).get("value")
+        return None
+
+    def value(ref: Any) -> Any:
+        if isinstance(ref, dict) and "x_revenue_weeks" in ref:
+            return math.floor(value(ref["x_revenue_weeks"]) * weekly / 1000) * 1000
+        if isinstance(ref, dict) and "capex_of" in ref:
+            inv = investments[ref["capex_of"]]
+            return value(inv["capex"]) * (n_lines if inv.get("all_lines") else 1)
+        if isinstance(ref, str) and ref.startswith("values."):
+            return _val(pack, ref[7:])
+        if isinstance(ref, str) and ref.startswith("difficulties."):
+            return level[ref[13:]]
+        return ref
+
+    def build(entry: dict[str, Any], where: str) -> dict[str, Any]:
+        out = {}
+        for key, ref in entry.items():
+            out[key] = value(ref)
+            if (k := origin(ref) if isinstance(ref, (dict, str)) else None) and k in prov:
+                prov[f"{where}.{key}"] = prov[k]
+        return out
+
+    fin = build({k: v for k, v in src.items() if k not in ("loan_offers", "investments")}, "finance")
+    rate_year = fin.pop("overdraft_rate_year")
+    spec["economy"]["interest_rate_week"] = rate_year / 52
+    prov["economy.interest_rate_week"] = prov.pop("finance.overdraft_rate_year")
+    fin["loan_offers"] = [build(o, f"finance.loan_offers.{o['id']}") for o in src["loan_offers"]]
+    fin["investments"] = []
+    for inv in src["investments"]:
+        item = build(inv, f"finance.investments.{inv['id']}")
+        if item.get("all_lines"):
+            item["capex"], item["annual_cash_flow"] = item["capex"] * n_lines, item["annual_cash_flow"] * n_lines
+        fin["investments"].append(item)
+    spec["finance"] = fin
 
 
 def _val(pack: dict[str, Any], key: str) -> Any:
@@ -123,7 +182,8 @@ def _provenance(pack: dict[str, Any]) -> dict[str, Any]:
         out[key] = {k: entry[k] for k in ("status", "source", "note") if k in entry}
     for rule in pack.get("placement_rules", []):  # annexe 0010 §3 : la provenance des règles de placement
         out[f"placement_rules.{rule['id']}"] = {k: rule[k] for k in ("status", "citation", "note") if k in rule}
-    _resolve_citations(out, pack["domain"])
+    base = load_pack(pack["base"]["pack"])["domain"] if "base" in pack else pack["domain"]
+    _resolve_citations(out, pack["domain"], base)  # valeur héritée de l'usine : fiche du domaine de la base
     return {k: {f: v[f] for f in ("status", "citation", "note") if f in v} for k, v in out.items()}
 
 

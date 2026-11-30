@@ -151,7 +151,7 @@ def act(
         if not actor.get("role"):
             raise GameRuleError("Choisissez un rôle")
         raise GameRuleError(f"Cette action revient au rôle « {role['title']} »")
-    clean = _validate(spec, action, values)
+    clean = _validate(spec, action, values, state)
     new = copy.deepcopy(state)
     summary = _HANDLERS[(module_id, action_id)](spec, new, clean)
     new["log"].append(
@@ -536,8 +536,14 @@ def _alerts(spec: dict[str, Any], state: dict[str, Any], view: dict[str, Any]) -
 # --- actions -----------------------------------------------------------------------------------------------
 
 
-def _validate(spec: dict[str, Any], action: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
+def _validate(
+    spec: dict[str, Any], action: dict[str, Any], values: dict[str, Any], state: dict[str, Any] | None = None
+) -> dict[str, Any]:
     sources = {"offers": spec["offers"], "lines": spec["lines"], "products": spec["products"]}
+    if spec.get("finance"):  # sources du module finance (annexe 0013 §4.4) : spec et état de la partie
+        fin, held = spec["finance"], (state or {}).get("finance") or {}
+        sources |= {"loan_offers": fin["loan_offers"], "investments": fin["investments"],
+                    "receivables": held.get("receivables", []), "payables": held.get("payables", [])}  # fmt: skip
     clean: dict[str, Any] = {}
     for field in action["fields"]:
         value = values.get(field["id"], field.get("default"))

@@ -748,11 +748,11 @@ Contrôles `SimSpec` : ids d'offre et d'investissement uniques ; `machine_id` co
 
 ### 4.2 État (`state["finance"]`, puis `public_state`)
 
-`{"receivables": [Due], "payables": [Due], "loans": [Loan], "investments": [ids faits], "agios": float,
+`{"receivables": [Due], "payables": [Due], "loans": [Loan], "investments": [{id, week}], "agios": float,
 "penalties": float, "finance_cost": float}` (§4 bis) ; `Due = {id, counterparty, amount, due_week, terms_week,
 late}`, `Loan = {id, offer_id, principal,
-rate_week, weeks_left}` (modèles de `spec.py`, pour les tests). `PUBLIC_ROOTS` gagne `finance` en D2, dans le même
-commit que `public_state` (un test garde l'égalité) ; pas avant.
+rate_week, weeks_left}` (modèles de `spec.py`, pour les tests). `PUBLIC_ROOTS` ne gagne pas `finance` : racine
+permise seulement si `spec.finance` (§4 bis, écart 1).
 
 ### 4.3 Semaine (ordre dans `factory_game.advance`, après la simulation de l'usine)
 
@@ -762,8 +762,8 @@ commit que `public_state` (un test garde l'égalité) ; pas avant.
 2. Créances échues : tirage à graine (`spec.seed`, semaine, id) ; avec la probabilité `customer_late_share`, la
    créance passe `late`, `due_week += customer_late_weeks` ; sinon encaissée. Créance en retard encaissée : plus
    pénalités (`amount x late_penalty_rate_year x jours de retard / 365`) et `recovery_fee`.
-3. Dettes échues, par `due_week` croissante, tant que `cash - montant >= -overdraft_limit` ; sinon `late`, reportée
-   d'une semaine, pénalités dues au paiement (même formule).
+3. Dettes échues, par `due_week` croissante, tant que `cash - montant - pénalités dues >= -overdraft_limit` (§4 bis,
+   écart 2) ; sinon `late`, reportée d'une semaine, pénalités dues au paiement (même formule).
 4. Prêts : intérêts `principal x rate_week` (`rate_week = rate_year / 52`, taux proportionnel) ; `emprunt` :
    amortissement constant `principal / weeks_left` ; `credit_court_terme` : capital remboursé à `weeks_left == 0`.
 5. Agios : `max(0, -cash) x economy.interest_rate_week`, cumulés dans `agios`.
@@ -774,7 +774,7 @@ commit que `public_state` (un test garde l'égalité) ; pas avant.
 | Action | Champs (`ActionField`) | Effet | Refus (`GameRuleError`, 409) |
 |---|---|---|---|
 | `proposer_escompte` | `receivable` (choice, source `receivables`) | `due_week` = semaine + 1, `amount x (1 - discount_rate)` | créance en retard ou inconnue |
-| `relancer_client` | `receivable` | créance en retard : `due_week` = semaine + 1 ; coût `dunning_cost` | créance pas en retard |
+| `relancer_client` | `receivable` | créance en retard : `due_week = min(due_week, semaine courante)` ; `cash -= dunning_cost` | créance pas en retard ; `due_week <= semaine` (relance sans effet) |
 | `affacturer` | `receivable` | encaissée cette semaine, `amount x (1 - factoring_fee_rate)` ; sans recours | créance inconnue |
 | `payer_fournisseur` | `payable` (source `payables`) | payée maintenant, `amount x (1 - discount_rate)` | découvert dépassé |
 | `emprunter` | `offer` (source `loan_offers`), `amount` (int) | `cash += amount`, prêt créé | `amount > max_principal`, prêt de cette offre en cours |
@@ -867,16 +867,13 @@ inchangé (aucun événement nouveau).
   standard (`_standard_offer`) : le pilote est le seul acheteur (aucune action d'usine) et le pack a un produit ; un
   découpage par fournisseur viendra avec plusieurs produits, sans changer le noyau.
 - Pilote de la finance, dans `_autopilot` (avant la simulation, sur l'état du début de semaine) : si
-  `relancer_client` n'est pas joué, relance de chaque créance en retard ; si `emprunter` n'est pas joué et que la
+  `relancer_client` n'est pas joué, relance de chaque créance en retard dont `due_week > semaine` (game-designer,
+  28/11 : la relance ramène l'échéance à la semaine courante) ; si `emprunter` n'est pas joué et que la
   trésorerie prévue à 2 semaines (cash + créances non en retard échues d'ici là - dettes et remboursements échus
   d'ici là - 2 x coûts payés comptant de la dernière semaine) passe sous `-overdraft_limit / 2`, crédit sur la
   première offre `credit_court_terme` sans prêt en cours, du manque arrondi au millier supérieur, borné à
   `max_principal`. Budget matière = `cash + overdraft_limit - engagé`.
-- Vue publique (`PUBLIC_ROOTS` gagne `finance`, dans le commit de `public_state`) : `receivables` et `payables`
-  `[{id, counterparty, amount, due_week, status: a_echoir | en_retard, days_late}]` (`days_late` = 7 x max(0,
-  semaine - `terms_week`)) ; `loans [{id, offer_id, label, kind, principal, rate_year, weeks_left}]` ; `dossiers
-  [{id, label, capex, annual_cash_flow, life_years, npv, done, week}]` (`npv` = `finance.npv` au
-  `discount_rate_year`) ; `overdraft_limit`, `agios`, `finance_cost`.
+- Vue publique : forme exacte fixée plus bas (« Écarts de l'étape 4 et vue publique », point 3).
 - Faits : `finance_comptabilite`, `finance_direction`, `finance_banque` dans `engine._FACTS`, calculés du seul état
   (commentaires « dit » du pack) ; un test par clé vérifie que chaque nombre dit est dans la vue.
 - Débrief : par investissement fait en semaine w, flux mesuré = (somme de `revenue - costs` des semaines w+1 à la
@@ -884,6 +881,70 @@ inchangé (aucun événement nouveau).
   pilote à la graine de la spec (purs), hors frais financiers. VAN mesurée = `finance.npv` avec ce flux. Le débrief dit
   « mesuré sur N semaines, extrapolé à l'année » ; N = 0 : « investi trop tard pour être mesuré ». Plus
   `trainer_sources` (T8, étape 4), qui le précède.
+
+### Écarts de l'étape 4 et vue publique (28/11, architecte, fait foi sur ce qui précède)
+
+1. **Racine `finance` des panneaux : gardée.** `PUBLIC_ROOTS` reste la liste exacte des clés de `public_state` d'une
+   spec usine (pack usine inchangé, égalité de `test_factory_game.py` inchangée). Le validateur des panneaux de
+   `SimSpec` (`spec.py`, `roots = PUBLIC_ROOTS | {"finance"}`) permet la racine `finance`, en `source` comme en
+   `target` de colonne, si et seulement si `spec.finance` ; sans lui, `finance.*` reste « source inconnue ».
+   `factory_game.public_state` porte la clé `finance` si et seulement si `spec.finance`. Test de l'étape 5 :
+   `set(public_state) == PUBLIC_ROOTS | {"finance"}` pour une spec finance, `== PUBLIC_ROOTS` pour le pack usine.
+2. **Découvert au paiement d'une dette : montant plus pénalités, gardé.** Le test porte sur ce qui sort de la caisse :
+   `cash - amount - late_charges >= -overdraft_limit` (`finance.late_charges` : pénalités + `recovery_fee`, 0 pour une
+   dette à échoir). Ainsi aucun règlement ne fait passer la trésorerie sous `-overdraft_limit` ; le texte « montant »
+   le permettait, de la valeur des pénalités. Une dette reportée coûte chaque semaine un peu plus à régler : c'est
+   le mécanisme enseigné. `payer_fournisseur` (étape 5) fait le même test sur son décaissement : `amount x (1 -
+   discount_rate)` pour une dette à échoir ; `amount + late_charges`, sans escompte, pour une dette en retard (un
+   paiement en retard n'est pas anticipé). `penalties` (reçues moins payées, signé) reste interne, hors vue publique.
+3. **Vue publique de la finance (étape 5 moteur-jeu, étape 7 godot-dev).** Si `spec.finance` :
+
+   ```text
+   public_state["finance"] = {
+     "receivables": [{"id", "counterparty", "amount", "due_week", "status", "days_late", "prepaid"}],
+     "payables":    [{"id", "counterparty", "amount", "due_week", "status", "days_late", "prepaid"}],
+     "loans":       [{"id", "offer_id", "label", "kind", "principal", "rate_year", "weeks_left"}],
+     "dossiers":    [{"id", "label", "capex", "annual_cash_flow", "life_years", "npv", "done", "week"}],
+     "overdraft_limit": float, "agios": float, "finance_cost": float,
+     "targets": {"<indicateur>": float}
+   }
+   ```
+
+   - `receivables`, `payables` : triées par (`due_week`, `id`) ; `status` = `en_retard` si `late`, sinon `a_echoir` ;
+     `days_late` = `finance.days_late(state["week"], due)` (int) ; `amount` à 2 décimales, comme l'état.
+   - `prepaid` (30/11) : bool, `False` par défaut ; `True` sur une créance escomptée (`proposer_escompte` : montant
+     net de l'escompte, échéance w + 1). Gardé sur les dettes, toujours `False` : les deux listes ont la même forme
+     (une colonne de panneau sert aux deux) ; une dette payée d'avance sort de la liste (`payer_fournisseur`).
+   - `loans` : ordre de création ; `label`, `kind` : ceux de l'offre ; `principal` à 2 décimales ; `rate_year` **en
+     pour cent** (taux de l'offre x 100, 2 décimales), car le format `pct` de `panel_view.gd` affiche la valeur
+     suivie de « % » (comme `otif`) ; `rate_week` reste interne.
+   - `dossiers` : un par `spec.finance.investments`, dans son ordre ; `npv` = `round(finance.npv(capex,
+     annual_cash_flow, life_years, discount_rate_year, residual_value), 2)` (estimation du dossier, pas le mesuré du
+     débrief) ; `done` : bool ; `week` : semaine de l'investissement, `None` sinon. Pour cela l'état porte
+     `investments: [{"id": str, "week": int}]` (§4.2), écrit par le handler `investir`.
+   - `targets` : `{c.id: c.target for c in spec.criteria if c.id in FINANCE_INDICATORS}` ; le pack peut ainsi viser
+     `target: finance.targets.net_cash` (ou `dso`, `finance_cost`) sur une colonne `kpis` (point ouvert du pack).
+   - Hors `finance` : `kpis` gagne les 6 clés de `FINANCE_INDICATORS` (valeur de la dernière semaine, `None` avant
+     la première, comme `otif`) et chaque ligne de `history` aussi ; `overdraft` reste `None` (réglage de l'atelier),
+     le plafond est `finance.overdraft_limit`. Aucune autre racine ni clé ; rien ne change sans `spec.finance`.
+   - Test de l'étape 5 : chaque `source` et `target` des panneaux du pack se résout dans la vue d'une partie jouée
+     2 semaines (aucun chemin absent).
+4. **Alertes de la finance (30/11, `factory_game._finance_alerts`, si `spec.finance`).** Texte, niveau, département,
+   module et citations : section `alerts` du pack ; conditions dans le moteur, lues sur la vue publique du point 3 :
+   - `overdraft_near` (warning) : `-cash > threshold % x overdraft_limit` (`threshold` du pack, 80 ; aucune si la
+     limite est nulle) ; action `emprunter` du manque prévu à 2 semaines (`finance.forecast_cash`).
+   - `overdraft_exceeded` (critical) : au moins une dette `en_retard` ; action `emprunter` de leur somme.
+   - `receivable_late` (warning) : une par créance `en_retard`, les 3 premières dans l'ordre de la vue ; action
+     `relancer_client` seulement si `due_week > semaine` (la relance ramène l'échéance à la semaine courante).
+   - `payables_due` (info) : dettes `a_echoir` dont `due_week = semaine + 1` (une dette reportée, aussi en w + 1,
+     reste à `overdraft_exceeded`) ; aucune action.
+   - Montant d'`emprunter` : millier supérieur, au moins 1 000, au plus `max_principal` de la première offre
+     `credit_court_terme` ; aucune action si un prêt de cette offre court.
+   - **Écart de nom, signalé à game-designer (pack) et moteur-jeu (code), non corrigé ici** : le moteur ne laisse
+     jamais la trésorerie passer sous `-overdraft_limit` (point 2) ; une dette `en_retard` est une dette **reportée
+     faute de marge** de découvert. `overdraft_exceeded` et le texte « Découvert dépassé » disent un fait faux
+     (exigence n° 1). Proposé : id `payables_held`, texte « Découvert atteint : {n} facture(s) fournisseur
+     reportée(s)… ». Renommer touche ensemble pack, `_finance_alerts` et leurs tests.
 
 ### Exemples (étape 1 du plan : `backend/tests/test_d2_contract.py`)
 

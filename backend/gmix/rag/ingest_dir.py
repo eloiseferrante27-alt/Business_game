@@ -13,7 +13,7 @@ from pathlib import Path
 from gmix.db import get_engine, get_sessionmaker
 from gmix.llm.service import LLMService
 from gmix.logging_setup import setup_logging
-from gmix.rag.ingest import ingest_bytes
+from gmix.rag.ingest import ingest_bytes, purge_stale
 from gmix.settings import REPO_ROOT, get_settings
 
 SOURCES_FILE = "SOURCES.md"
@@ -80,6 +80,7 @@ async def ingest_domain(domain: str) -> list[str]:
                     license=license_text,
                 )
                 await session.commit()
+            await purge_stale(result)
             report.append(f"{result['status'].upper():8} {path.name} ({result.get('chunks', '-')} passages)")
     finally:
         await llm.aclose()

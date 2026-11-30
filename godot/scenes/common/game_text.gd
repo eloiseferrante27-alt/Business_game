@@ -105,7 +105,73 @@ static func kpis_line(state: Dictionary) -> String:
 	for kpi: Array in KPIS:
 		if kpi[0] in HEADLINE_KPIS:
 			parts.append("%s [b]%s[/b]" % [kpi[1], kpi_value(kpi[2], values.get(kpi[0]))])
+	if state.get("finance") is Dictionary:  # spec finance : trésorerie nette et DSO en plus
+		for kpi: Array in FINANCE_KPIS.slice(0, 2):
+			parts.append("%s [b]%s[/b]" % [kpi[1], kpi_value(kpi[2], values.get(kpi[0]))])
 	return "  ·  ".join(parts)
+
+
+## Indicateurs financiers de l'état public (`kpis`, cible dans `finance.targets`) : [id, nom, unité, plus haut = mieux].
+const FINANCE_KPIS := [
+	["net_cash", "Trésorerie nette", "€", true],
+	["dso", "DSO", "j", false],
+	["finance_cost", "Coût net du financement", "€", false],
+]
+
+
+## Bloc finance du tableau de bord et des postes : indicateurs et cibles, échéanciers, prêts, dossiers (`state.finance`).
+static func finance_bbcode(state: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	var fin: Dictionary = state.get("finance", {})
+	var values: Dictionary = state.get("kpis", {})
+	var targets: Dictionary = fin.get("targets", {})
+	out.append("[b]Finance[/b]")
+	for kpi: Array in FINANCE_KPIS:
+		var value: Variant = values.get(kpi[0])
+		var goal: Variant = targets.get(kpi[0])
+		var dot := ""
+		var text := ""
+		if goal != null:
+			text = "  [color=%s]objectif %s %s[/color]" % [GREY, "≥" if kpi[3] else "≤", kpi_value(kpi[2], goal)]
+			if value != null:
+				dot = "[color=%s]●[/color] " % (GREEN if (float(value) >= float(goal) if kpi[3] else float(value) <= float(goal)) else ORANGE)
+		out.append("%s%s : [b]%s[/b]%s" % [dot, kpi[1], kpi_value(kpi[2], value), text])
+	out.append("Découvert autorisé : %s · agios cumulés : %s" % [money(fin.get("overdraft_limit")), money(fin.get("agios"))])
+	out.append_array(dues_bbcode("Factures clients", fin.get("receivables", [])))
+	out.append_array(dues_bbcode("Factures fournisseurs", fin.get("payables", [])))
+	out.append_array(loans_bbcode(fin))
+	out.append_array(dossiers_bbcode(fin))
+	return out
+
+
+## « • Client : 12 000 € · échéance S5 » ; une facture en retard le dit en couleur, avec ses jours de retard.
+static func dues_bbcode(title: String, dues: Array) -> PackedStringArray:
+	var out := PackedStringArray(["\n[b]%s[/b]" % title])
+	if dues.is_empty():
+		out.append("Aucune facture en cours.")
+	for due: Dictionary in dues:
+		var late := ""
+		if due.get("status") == "en_retard":
+			late = " · [color=%s]en retard de %s j[/color]" % [ORANGE, number(due.get("days_late"))]
+		out.append("• %s : %s · échéance S%d%s" % [esc(due.get("counterparty", "?")), money(due.get("amount")), int(due.get("due_week", 0)), late])
+	return out
+
+
+static func loans_bbcode(fin: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray(["\n[b]Prêts en cours[/b]"])
+	if (fin.get("loans", []) as Array).is_empty():
+		out.append("Aucun prêt en cours.")
+	for loan: Dictionary in fin.get("loans", []):
+		out.append("• %s : %s restants à %s %% par an, encore %d semaine(s)" % [esc(loan.get("label", "?")), money(loan.get("principal")), ("%.2f" % float(loan.get("rate_year", 0))).replace(".", ","), int(loan.get("weeks_left", 0))])
+	return out
+
+
+static func dossiers_bbcode(fin: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray(["\n[b]Dossiers d'investissement[/b]"])
+	for dossier: Dictionary in fin.get("dossiers", []):
+		var done := "[color=%s]réalisé en S%d[/color]" % [GREEN, int(dossier["week"])] if dossier.get("done") else "à étudier"
+		out.append("• %s : investissement %s, flux annuel %s, VAN %s (%s)" % [esc(dossier.get("label", "?")), money(dossier.get("capex")), money(dossier.get("annual_cash_flow")), money(dossier.get("npv")), done])
+	return out
 
 
 ## Lignes {name, value, unit} de l'écran des indicateurs de l'atelier.
@@ -202,6 +268,16 @@ static func station_bbcode(spec: Dictionary, state: Dictionary, station: Diction
 				for key: String in last["costs"]:
 					costs.append("%s %s" % [COSTS.get(key, key), money(last["costs"][key])])
 				out.append("[color=%s]Coûts : %s[/color]" % [GREY, ", ".join(costs)])
+		"poste_clients":  # finance : échéancier des factures clients
+			out.append_array(dues_bbcode("Factures clients", (state.get("finance", {}) as Dictionary).get("receivables", [])))
+		"poste_fournisseurs":
+			out.append_array(dues_bbcode("Factures fournisseurs", (state.get("finance", {}) as Dictionary).get("payables", [])))
+		"poste_tresorerie":
+			var treasury: Dictionary = state.get("finance", {})
+			out.append("Trésorerie : [b]%s[/b] · découvert autorisé : %s · agios cumulés : %s" % [money(state.get("cash")), money(treasury.get("overdraft_limit")), money(treasury.get("agios"))])
+			out.append_array(loans_bbcode(treasury))
+		"bureau_daf":
+			out.append_array(dossiers_bbcode(state.get("finance", {})))
 		"quai_reception":
 			out.append_array(_orders(state, ""))
 			if not last.is_empty():
@@ -296,6 +372,9 @@ static func factory_dashboard_bbcode(spec: Dictionary, state: Dictionary) -> Str
 			var otif := "n.d." if p.get("otif") == null else kpi_value("%", p["otif"])
 			var late := p.get("otif") != null and float(p["otif"]) < 90.0  # seuil d'attention du panneau par_produit
 			out.append("• %s : %s produits (%s palettes), %s expédiés, OTIF %s" % [esc(p.get("name", "?")), number(p.get("quantity")), number(p.get("pallets")), number(p.get("shipped")), "[color=%s]%s[/color]" % [ORANGE, otif] if late else otif])
+	if state.get("finance") is Dictionary:
+		out.append("")
+		out.append_array(finance_bbcode(state))
 	out.append("\n" + history_bbcode(state.get("history", [])))
 	return "\n".join(out)
 

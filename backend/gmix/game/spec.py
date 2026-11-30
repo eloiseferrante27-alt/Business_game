@@ -47,7 +47,8 @@ MENU_SELECTOR = r"^(station:[a-z_]{2,30}|agent:[a-z0-9_]{2,30}|agent:\*|site:[a-
 SOURCE_LINE = re.compile(r"^> Source : (.+)$", re.MULTILINE)
 Point = tuple[float, float]
 Rect = tuple[float, float, float, float]  # x_min, z_min, x_max, z_max (m, repère du monde Godot)
-# Toutes les clés de premier niveau de engine.public_state (un test garde l'égalité) : un panneau peut lire chacune
+# Clés de premier niveau de public_state d'une spec usine (un test garde l'égalité) : un panneau peut lire chacune.
+# `finance` n'y est pas : racine permise et présente seulement si spec.finance (annexe 0013 §4 bis, écart 1).
 PUBLIC_ROOTS = frozenset(
     {"status", "week", "weeks", "cash", "overdraft", "kpis", "targets", "history", "stocks", "components", "lines",
      "pending", "settings", "event", "last", "log", "briefings", "factory", "alerts"}
@@ -1392,13 +1393,14 @@ class SimSpec(BaseModel):
         posted = {s.kind for s in self.stations}
         if len({p.id for p in self.panels}) != len(self.panels):
             errors.append("identifiants de panneau en double")
+        roots = PUBLIC_ROOTS | ({"finance"} if self.finance else set())  # annexe 0013 §4 bis, écart 1
         for panel in self.panels:
-            if panel.source.split(".")[0] not in PUBLIC_ROOTS:
+            if panel.source.split(".")[0] not in roots:
                 errors.append(f"panneau {panel.id} : source inconnue {panel.source}")
             errors += [
                 f"panneau {panel.id} : cible inconnue {c.target}"
                 for c in panel.columns
-                if c.target and c.target.split(".")[0] not in PUBLIC_ROOTS
+                if c.target and c.target.split(".")[0] not in roots
             ]
             errors += [f"panneau {panel.id} : aucun poste de type {k}" for k in panel.station_kinds if k not in posted]
         errors += panel_errors(self.panels) + self._ui_errors(ids) + self._text_errors()
@@ -1797,11 +1799,13 @@ class SimSpec(BaseModel):
         return errors
 
 
-def _resolve_citations(notions: dict[str, Any], domain: str) -> None:
-    """Citation de chaque notion qui désigne une fiche (`source:`), lue dans son en-tête « > Source : »."""
+def _resolve_citations(notions: dict[str, Any], *domains: str) -> None:
+    """Citation de chaque notion qui désigne une fiche (`source:`), lue dans son en-tête « > Source : ». Plusieurs
+    domaines : le premier qui a la fiche (une valeur héritée d'une base se cite dans le domaine de la base)."""
     for notion in notions.values():
         if "citation" not in notion and "source" in notion:
-            path = REPO_ROOT / "knowledge" / domain / f"{notion['source']}.md"
+            files = [REPO_ROOT / "knowledge" / d / f"{notion['source']}.md" for d in domains]
+            path = next((f for f in files if f.is_file()), files[0])
             match = SOURCE_LINE.search(path.read_text(encoding="utf-8"))
             if match is None:
                 raise ValueError(f"{path.name} : ligne « > Source : » absente")

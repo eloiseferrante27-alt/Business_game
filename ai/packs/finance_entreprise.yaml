@@ -7,7 +7,7 @@
 # Hérite du pack usine (`base`, spec.load_pack) : thèmes, blocs, monde, machines, tons des agents et niveaux d'aléas
 # viennent de l'usine. Accès : le domaine finance-entreprise est `audit: a_signer` (ai/domains.yaml) jusqu'à la
 # signature de l'audit D3 : formateur refusé, admin avec `force` (annexe § 4 bis, point 8).
-# Moteur : section `finance` et clés de règles lues à partir de l'étape 4 (moteur-jeu) ; d'ici là, generate échoue.
+# Moteur : section `finance` et clés de règles lues par gmix.game.finance et generation (étape 4, codée le 30/11).
 #
 # Conventions de calcul : docs/audits/finance-entreprise-conventions.md (D1) : jours calendaires (365), tout hors
 # taxe, taux nominal proportionnel rate_year / 52 (Code de la consommation R314-2 : jamais « TEG » au joueur),
@@ -73,7 +73,7 @@ base:
   append: [departments, zoning_rules]
 
 limits:                  # [min, max, défaut]
-  weeks: [8, 12, 10]     # values finance.duree_partie
+  weeks: [10, 12, 12]    # values finance.duree_partie
   products: [1, 1, 1]    # un produit : une créance par semaine, lisible ; plusieurs produits plus tard
   suppliers: [3, 3, 3]
   clients: [1, 1, 1]     # un client : le PNJ client de l'usine est le débiteur ; values finance.client_unique
@@ -120,20 +120,22 @@ finance:
 difficulties:
   decouverte:
     label: Découverte
-    detail: clients à 30 jours, fournisseurs à 45 jours, peu de retards, découvert large
+    detail: clients à 30 jours, fournisseurs à 45 jours, peu de retards, découvert d'une demi-semaine de ventes
+    cash_weeks: 3          # usine : 6 ; values pilotage.tresorerie_initiale_semaines
     customer_terms_days: 30
     supplier_terms_days: 45
     customer_late_share: 0.3
     customer_late_weeks: 2
-    overdraft_weeks: 1
+    overdraft_weeks: 0.5
     fragments:
       customer_terms_days: clients payés à 30 jours
       supplier_terms_days: fournisseurs payés à 45 jours
       customer_late_share: peu de factures en retard
-      overdraft_weeks: découvert d'une semaine de ventes
+      overdraft_weeks: découvert d'une demi-semaine de ventes
   equilibre:
     label: Équilibré
     detail: clients et fournisseurs à 45 jours, une facture sur deux en retard, découvert d'une demi-semaine de ventes
+    cash_weeks: 3          # usine : 4
     customer_terms_days: 45
     supplier_terms_days: 45
     customer_late_share: 0.5
@@ -147,6 +149,7 @@ difficulties:
   expert:
     label: Expert
     detail: clients à 60 jours, fournisseurs à 30 jours, retards longs, découvert étroit
+    cash_weeks: 2.5        # usine : 3
     customer_terms_days: 60
     supplier_terms_days: 30
     customer_late_share: 0.6
@@ -184,8 +187,8 @@ tunables:
 # hors critères) ; lues par generation.apply_rules à partir de l'étape 4.
 targets:
   stockouts: 0            # jours-ligne sans matière (critère de l'usine) : la trésorerie ne doit pas affamer l'usine
-  net_cash_share: 0.6     # trésorerie nette finale >= départ + 60 % du gain du pilote (règle cash de l'usine)
-  dso_margin_days: 7      # DSO final <= délai client + 7 jours (une semaine d'arrondi des échéances)
+  net_cash_share: 0.6     # trésorerie nette finale >= pilote - 40 % de |pilote - départ| (criteria.net_cash)
+  dso_margin_days: 13     # DSO final <= délai client + 13 jours (criteria.dso)
   finance_cost_share: 1.0 # frais financiers nets <= ceux du pilote automatique
 
 # Critères du bilan si spec.finance (annexe § 4 bis, point 4) : ceux-ci, dans cet ordre, aucun imposé. Clés de
@@ -197,27 +200,41 @@ criteria:
     status: calibre
     note: >-
       Repris de l'usine (cible targets.stockouts, 0). Effet attendu ici : un découvert dépassé bloque les achats du
-      pilote (budget de matière = trésorerie + découvert autorisé - engagé), donc rupture. À remesurer avec le module.
+      pilote (budget de matière = trésorerie + découvert autorisé - engagé), donc rupture. Mesure du 30/11 (code
+      réel) : en expert, le pilote atteint le plafond du crédit court terme et finit avec 0 à 7 jours-ligne sans
+      matière ; aucun en découverte.
   net_cash:
     partial_share: 0
     status: calibre
     note: >-
-      Cible net_cash_final = trésorerie de départ + net_cash_share x gain du pilote ; partiel = départ +
-      partial_share x gain (finir sans perte) ; aucun sans gain. Trésorerie nette = trésorerie - capital des crédits
-      court terme (fiche bfr-tresorerie-nette-insee) ; le prêt d'équipement n'y est pas déduit : il n'est permis
-      qu'après un investissement.
+      Formule codée (generation._finance_targets, 30/11 ; remplace « départ + share x gain, jamais sous le
+      départ ») : écart
+      d = |net_cash du pilote - départ| ; cible = pilote - (1 - net_cash_share) x d, arrondie à la centaine
+      inférieure ; partiel = pilote - (1 - partial_share) x d ; aucun partiel si d = 0. Avec un gain, c'est la règle
+      d'avant (départ + 0,6 x gain ; partiel = départ). Pourquoi : en équilibré et en expert, la hausse du BFR
+      dépasse le résultat des 12 semaines, le pilote finit sous le départ (objectif 1 du pack) ; une cible « jamais
+      sous le départ » était inatteignable. Trésorerie nette = trésorerie - capital des crédits court terme (fiche
+      bfr-tresorerie-nette-insee) ; le prêt d'équipement n'y est pas déduit : il n'est permis qu'après un
+      investissement. Mesure du 30/11 avec le code réel, identique à calib.py (graines 5 à 8, 1 à 3 lignes, 12
+      semaines) : pilote 4/4 critères à 12/12 en découverte, 11/12 en équilibré, 5/12 en expert ; passif en
+      échec 12/12 ; OTIF 100.
   dso:
     margin: {decouverte: 7, equilibre: 7, expert: 7}
     status: calibre
     note: >-
-      DSO de la dernière semaine. Cible dso_max = délai client + dso_margin_days ; partiel une semaine au-delà (marge).
-      Le passif, qui ne relance pas, doit la manquer : à vérifier à la mesure (découverte surtout).
+      DSO de la dernière semaine. Cible dso_max = délai client + dso_margin_days (13 jours) ; partiel une semaine
+      au-delà (marge). 13 = arrondi des échéances à la semaine au-dessus (6 jours au plus) + une facture tombée en
+      retard à la dernière clôture, que personne ne peut plus relancer (7 jours). Mesure du 30/11 (pilote, graines
+      5 à 8, 1 à 3 lignes, 12 semaines) : DSO de 34,6 à 35,3 j en découverte, 42,0 à 56,1 en équilibré, 55,5 à 63,8
+      en expert ; 42,1 en découverte à 10 semaines (graine 8).
   finance_cost:
     status: calibre
     note: >-
       Coût net du financement cumulé (kpis.finance_cost, annexe § 4 bis, point 3). Cible finance_cost_max = coût du
       pilote x finance_cost_share ; partiel = cible x 1,5, fixé par le contrat ; aucun partiel si le coût du pilote
-      est nul. À mesurer à l'étape 5 : le passif, qui n'emprunte pas, doit payer plus d'agios que le pilote.
+      est nul. Mesure du 30/11 : le passif coûte moins que le pilote (il n'emprunte pas et touche les pénalités de
+      ses clients en retard) ; il échoue sur les jours sans matière, puis sur la trésorerie nette. Ce critère juge
+      donc le joueur qui finance plus cher que le pilote (affacturage, escompte à tout va).
 
 # Règles à cocher, 200 caractères au plus après substitution. Clés (annexe § 4 bis, point 4) : nombres au format :g
 # (customer_terms_days, supplier_terms_days, customer_late_weeks, dso_max), textes engine.num (net_cash_final,
@@ -245,11 +262,11 @@ game_rules:
   - id: relance
     text: >-
       Une facture client en retard non relancée est payée {customer_late_weeks:g} semaines après son échéance ;
-      relancée, elle l'est la semaine suivante.
+      relancée, elle est payée à la fin de la semaine de la relance.
   - id: decouvert
     text: >-
-      Le découvert autorisé est de {overdraft_limit} € ; au-delà, les factures fournisseurs échues sont reportées et
-      la matière n'est plus commandée.
+      Le découvert autorisé est de {overdraft_limit} € et n'est jamais dépassé : une facture fournisseur arrivée à
+      échéance qui le ferait dépasser est reportée d'une semaine, et la matière n'est plus commandée.
   - id: taux_nominal
     text: >-
       Les taux des crédits sont des taux nominaux annuels proportionnels : les intérêts de la semaine valent le
@@ -257,10 +274,28 @@ game_rules:
     citation: >-
       Code de la consommation R314-2 : taux annuel proportionnel au taux de période pour le crédit professionnel
       (fiche code-consommation-r314-2-teg-credits-professionnels).
+  # Règle du pilote de la finance (game-designer, 30/11 ; codée par moteur-jeu le 30/11 dans finance.pilot(spec,
+  # state, played, weekly_costs, mp), le `last` de la semaine w - 1 étant transmis), au début de la semaine w, sur
+  # l'état d'avant la simulation ; C = coûts payés comptant et M = matière de la semaine w - 1 (rien
+  # en semaine 1 hormis les relances) ; R = somme demande x prix x (1 - customer_late_share) ;
+  # tc, ts = arrondi au-dessus de (délai client, délai fournisseur) / 7 ; F(h) = forecast_cash(h, C).
+  #  1. Relance de chaque créance en retard d'échéance > w ; X = somme (montant - cout_relance) des relancées.
+  #  2. Encaisse de sécurité S = C + M (une semaine de décaissements : la matière se commande sur la trésorerie).
+  #  3. P = min sur h = 1..min(12, semaines restantes) de F(h) + R x max(0, h - tc) - M x max(0, h - ts) + X ;
+  #     G = S - min sur h = 1..min(4, semaines restantes) de F(h) - X.
+  #  4. Si max(S - P, G) > 0, aucun crédit court terme en cours et semaine >= 2 : emprunter sur l'offre ct
+  #     min(plafond, max(S - P, G) arrondi au millier au-dessus) ; G -= ce montant.
+  #  5. Tant que G > 0, créances non en retard de la plus lointaine à la plus proche : escompte si échéance > w + 3
+  #     et F(1) + X >= S (G -= montant x 0,99), sinon affacturage (G -= montant x 0,985).
+  #  Ni paiement anticipé ni investissement. Codé aussi le 30/11 : créance escomptée payée en w + 1 sans tirage de
+  #  retard (`prepaid`) ; commandes de matière jouées à la main sous le même budget que le pilote ; prêt
+  #  d'équipement plafonné au capex fait moins le principal déjà emprunté. Mesure du 30/11 avec le code réel,
+  #  identique à calib.py (graines 5 à 8, 1 à 3 lignes, 12 semaines) : pilote 4/4 critères à 12/12 en découverte,
+  #  11/12 en équilibré, 5/12 en expert ; passif en échec 12/12 ; OTIF 100.
   - id: pilote_automatique
     text: >-
-      L'usine tourne seule. Une décision financière sans joueur suit le pilote : relance de chaque facture en retard,
-      crédit de trésorerie si le découvert va manquer, aucun investissement.
+      L'usine tourne seule. Sans joueur, la finance suit le pilote : relance des retards, crédit de trésorerie calé
+      sur la pire semaine prévue, escompte si le manque est proche, aucun investissement.
 
 # Alertes (remplacent celles de l'usine) : les quatre de la finance sont à émettre par moteur-jeu (étape 5) ;
 # `starved` est celle de l'usine, déjà émise par factory_game._alerts, sans module (le pilotage est au pilote).
@@ -283,12 +318,12 @@ alerts:
     action: {action_id: emprunter, values: {offer: ct, amount: "besoin des 2 semaines à venir, arrondi au millier"}}
     status: calibre
     note: "80 % : seuil d'attention indicatif, non sourcé ; laisse une semaine pour obtenir un crédit."
-  - id: overdraft_exceeded
+  - id: payables_held
     level: critical
     department_id: bureau_daf
     module_id: financement
-    when: "au moins une dette reportée cette semaine faute de découvert (finance.payables[].late)"
-    text: "Découvert dépassé : {n} facture(s) fournisseur reportée(s), pénalités dues au paiement."
+    when: "au moins une dette fournisseur en retard, reportée faute de marge de découvert (finance.payables[].late)"
+    text: "Découvert atteint : {n} facture(s) fournisseur reportée(s), pénalités dues au paiement."
     action: {action_id: emprunter, values: {offer: ct, amount: "montant reporté, arrondi au millier"}}
     status: source
     citation: >-
@@ -308,7 +343,7 @@ alerts:
     level: info
     department_id: comptabilite
     module_id: fournisseurs
-    when: "dettes échues la semaine qui vient"
+    when: "dettes non reportées à échéance la semaine prochaine (due_week = semaine + 1)"
     text: "{n} facture(s) fournisseur à payer la semaine prochaine : {amount} €."
     status: calibre
     note: "Fait du moteur, sans seuil."
@@ -342,7 +377,7 @@ values:
     note: >-
       difficulties.customer_late_weeks (2, 2, 5). Retard moyen de 13,4 jours fin 2025 (ODP 2025, p. 7), arrondi à
       2 semaines ; expert : « grands retards » au-delà de 30 jours (8,6 % des retards en 2025, même page), 5
-      semaines. Sans relance seulement.
+      semaines. Durée d'une facture non relancée ; relancée, elle est payée la semaine de la relance (cout_relance).
   finance.client_unique:
     status: calibre
     note: >-
@@ -351,11 +386,12 @@ values:
   finance.decouvert_autorise:
     status: calibre
     note: >-
-      difficulties.overdraft_weeks (1 ; 0,5 ; 0,25 semaine de CA attendu), soit en équilibré à 2 lignes environ
-      16 000 € pour un besoin de pointe d'environ 33 000 € (départ 34 000 € moins 7 semaines de coûts payés
-      comptant avant le premier encaissement) : le pilote doit emprunter, le passif dépasse. Le découvert couvre
-      « des décalages de trésorerie à court terme » (fiche decouvert-bdf-fiche-425a) ; aucun plafond chiffré n'est
-      sourcé : indicatif.
+      difficulties.overdraft_weeks (0,5 ; 0,5 ; 0,25 semaine de CA attendu). Découverte ramenée de 1 à 0,5 le 30/11 :
+      à 1 semaine, le découvert couvrait seul le besoin et le passif gagnait (3 graines sur 4, 12 semaines). Graine
+      5, 2 lignes : découvert 14 000 € (7 000 € en expert), départ 20 800 €, besoin de pointe du pilote 40 000 € en
+      découverte, 75 000 € en équilibré : il doit emprunter, le passif dépasse et n'achète plus de matière. Le
+      découvert couvre « des décalages de trésorerie à court terme » (fiche decouvert-bdf-fiche-425a) ; aucun
+      plafond chiffré n'est sourcé : indicatif.
   finance.taux_decouvert:
     value: 0.0495
     unit: taux nominal annuel
@@ -382,8 +418,10 @@ values:
     unit: semaines de CA attendu
     status: calibre
     note: >-
-      Couvre le besoin de l'expert (environ 70 000 € au-delà du découvert à 2 lignes, sans encaissement avant la
-      semaine 10) ; indicatif, non sourcé. Une offre à la fois (refus si un crédit de l'offre est en cours).
+      Couvre le besoin de pointe du pilote en découverte et en équilibré (jusqu'à 2,7 semaines de CA, 30/11) ; en
+      expert, le pilote atteint le plafond à chaque graine et finit avec 0 à 7 jours-ligne sans matière : c'est ce
+      qui le fait peiner (le joueur peut escompter ou affacturer en plus). Indicatif, non sourcé. Une offre à la
+      fois (refus si un crédit de l'offre est en cours).
   finance.duree_ct:
     value: 12
     unit: semaine
@@ -423,8 +461,14 @@ values:
     unit: € par relance
     status: calibre
     note: >-
-      Temps du credit manager et courrier : indicatif, non sourcé. Effet du jeu : la facture en retard est payée la
-      semaine suivante (simplification).
+      Temps du credit manager et courrier : indicatif, non sourcé. Effet (règle relancer_client, 28/11) : la facture
+      en retard relancée en semaine w est payée à la clôture de w, due_week = min(due_week, w), soit 7 jours de
+      retard au lieu de 14 (35 en expert) si elle est relancée dès la semaine qui suit son échéance. Relancer est
+      un savoir-faire du métier (ROME M1203, 522243) ; l'effet chiffré d'une relance n'est pas sourcé (à vérifier) :
+      7 et 14 jours encadrent le retard moyen de 13,4 jours (ODP 2025, p. 7). Mesure (28/11, 30 tirages, ventes et
+      coûts constants, sans pilote d'emprunt), « relancer chaque retard » moins « jamais » : découverte DSO -1,9 j,
+      trésorerie +11 155 € (10 sem.) ; équilibré -3,0 j, +12 345 € ; expert à 12 semaines -9,6 j, +49 001 €. Expert
+      à 10 semaines : aucune facture n'échoit avant la semaine 10 (clients à 60 jours), relance sans objet.
   finance.taux_penalites:
     value: 0.124
     unit: taux annuel
@@ -480,7 +524,18 @@ values:
   # --- Organisation, monde, partie -----------------------------------------------------------------------------
   finance.duree_partie:
     status: calibre
-    note: "10 semaines par défaut (8 à 12) : le premier encaissement arrive en semaine 6, 8 ou 10 selon le profil."
+    note: >-
+      12 semaines par défaut (10 à 12 ; 8 à 12, 10 par défaut avant le 30/11). Premier encaissement en semaine 6, 8
+      ou 10 selon le profil ; en expert, il faut 12 semaines pour qu'une facture en retard puisse être relancée (à
+      10, aucune ne l'est) ; sous 10, en équilibré, aucune non plus. Mesure à 10 semaines (30/11) : mêmes verdicts
+      qu'à 12, sauf le DSO du pilote en découverte (42,1 j, graine 8), d'où la marge de 13 jours.
+  pilotage.tresorerie_initiale_semaines:
+    status: calibre
+    note: >-
+      difficulties.cash_weeks (3 ; 3 ; 2,5 semaines d'achats de matière), au lieu de 6, 4 et 3 dans le pack usine
+      (30/11). À 6 semaines en découverte, le départ couvrait le creux d'avant le premier encaissement : le passif
+      gagnait. 2,5 en expert : le pilote atteint le plafond du crédit court terme et manque de matière à 7 parties
+      sur 12 (graines 5 à 8, 1 à 3 lignes). Indicatif, non sourcé.
   finance.batiments:
     status: calibre
     note: >-
@@ -579,7 +634,8 @@ departments:
       character: char_office_f
       facts: finance_comptabilite
       # dit : factures clients échues cette semaine, encaissées ou en retard (urgent si en retard), avec leur
-      # montant ; pénalités et indemnités reçues ; factures fournisseurs à payer la semaine prochaine ; DSO et DPO
+      # montant ; pénalités et indemnités reçues ; factures fournisseurs arrivées à échéance (due_week <= semaine,
+      # reportées comprises ; l'alerte payables_due annonce, elle, celles de la semaine prochaine) ; DSO et DPO
       # du dernier tour face aux délais accordés et obtenus.
       tasks: [enregistrer les factures, suivre les échéanciers clients et fournisseurs, signaler les retards]
       notions: [comptes_de_tiers, delais_de_paiement, dso_dpo, penalites_de_retard]
@@ -866,23 +922,14 @@ notions:
     source: pcg-2014-03-clients-fournisseurs-banques
     indicators: [dso, dpo]
 
-# Panneaux (remplacent ceux de l'usine). Vue publique à exposer par moteur-jeu (annexe § 4 bis, vue publique) :
-# finance.receivables, .payables, .loans, .dossiers, kpis.finance_cost ; `finance` entre dans PUBLIC_ROOTS à
-# l'étape 5. Cibles : seule targets.stockouts existe (Targets) ; celles de net_cash, dso et finance_cost vivent dans
-# Criterion.target (point 4) : pastille sans `target` tant qu'aucun chemin ne les désigne (à trancher, architecte).
+# Panneaux (remplacent ceux de l'usine). Vue publique de moteur-jeu (annexe § 4 bis, vue publique) :
+# finance.receivables, .payables, .loans, .dossiers, .targets, kpis.finance_cost. PUBLIC_ROOTS reste la vue de
+# l'usine ; la racine `finance` n'est permise, et présente dans la vue, que si la spec a une finance. Cibles :
+# targets.stockouts (Targets) ; finance.targets.<indicateur> = Criterion.target des critères net_cash, dso et
+# finance_cost (point 4).
+# Ordre : l'échéancier client avant le bandeau, pour que son erreur « source inconnue » tienne dans les 10 premières
+# sans finance (test_finance_panel_sources_exist_only_with_the_finance_section) ; le bandeau a sa propre place.
 panels:
-  - id: bandeau_finance
-    type: kpis
-    title: Finance
-    placement: bandeau
-    source: kpis
-    columns:
-      - {key: net_cash, label: Trésorerie nette, format: money}
-      - {key: dso, label: DSO (jours calendaires), format: int, better: lower}
-      - {key: finance_cost, label: Coût net du financement, format: money, better: lower}
-      - {key: stockouts, label: Jours-ligne sans MP, format: int, target: targets.stockouts, better: lower}
-      - {key: dpo, label: DPO (jours d'achats), format: int}
-      - {key: agios, label: Agios cumulés, format: money, better: lower}
   - id: echeancier_clients
     type: table
     title: Factures clients
@@ -894,6 +941,19 @@ panels:
       - {key: due_week, label: Échéance (semaine), format: int}
       - {key: status, label: État, format: state, labels: {a_echoir: À échoir, en_retard: En retard}}
       - {key: days_late, label: Jours de retard, format: int, better: lower}
+  - id: bandeau_finance
+    type: kpis
+    title: Finance
+    placement: bandeau
+    source: kpis
+    columns:
+      - {key: net_cash, label: Trésorerie nette, format: money, target: finance.targets.net_cash}
+      - {key: dso, label: DSO (jours calendaires), format: int, target: finance.targets.dso, better: lower}
+      - {key: finance_cost, label: Coût net du financement, format: money, target: finance.targets.finance_cost,
+         better: lower}
+      - {key: stockouts, label: Jours-ligne sans MP, format: int, target: targets.stockouts, better: lower}
+      - {key: dpo, label: DPO (jours d'achats), format: int}
+      - {key: agios, label: Agios cumulés, format: money, better: lower}
   - id: echeancier_fournisseurs
     type: table
     title: Factures fournisseurs
@@ -911,9 +971,9 @@ panels:
     placement: tableau_de_bord
     source: finance.loans
     columns:
-      - {key: offer_id, label: Offre}
+      - {key: label, label: Offre}
       - {key: principal, label: Capital restant, format: money}
-      - {key: rate_year, label: Taux nominal annuel, format: pct}
+      - {key: rate_year, label: Taux nominal annuel, format: pct}   # en % dans la vue (3,83), pct ajoute « % »
       - {key: weeks_left, label: Semaines restantes, format: int}
   - id: dossiers
     type: table
@@ -941,11 +1001,12 @@ panels:
     audience: formateur
     source: kpis
     columns:
-      - {key: net_cash, label: Trésorerie nette, format: money}
-      - {key: dso, label: DSO (jours calendaires), format: int, better: lower}
+      - {key: net_cash, label: Trésorerie nette, format: money, target: finance.targets.net_cash}
+      - {key: dso, label: DSO (jours calendaires), format: int, target: finance.targets.dso, better: lower}
       - {key: dpo, label: DPO (jours d'achats), format: int}
       - {key: wcr_days, label: BFR (jours de CA), format: int}
-      - {key: finance_cost, label: Coût net du financement, format: money, better: lower}
+      - {key: finance_cost, label: Coût net du financement, format: money, target: finance.targets.finance_cost,
+         better: lower}
       - {key: stockouts, label: Jours-ligne sans MP, format: int, target: targets.stockouts, better: lower}
   - id: sup_echeancier
     type: table

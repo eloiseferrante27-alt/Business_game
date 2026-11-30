@@ -164,6 +164,11 @@ static func _body(box: Control, report: Dictionary) -> void:
 		box.add_child(Ui.label("Pièces de rechange", 24))
 		box.add_child(Ui.label("%s pièces utilisées, %s pannes ont attendu une pièce (%s min d'attente), achats %s, possession %s." % [GameText.number(t.get("used")), GameText.number(t.get("missing")), GameText.number(t.get("wait_min")), GameText.money(t.get("purchase")), GameText.money(t.get("holding"))], 0, Ui.TEXT, true))
 		box.add_child(Ui.label("Une panne dure le temps de réparation (MTTR), plus le délai de livraison si la pièce manque : un stock de pièces de rechange bien dimensionné évite cet arrêt, mais sa possession a un coût.", 0, Ui.MUTED, true))
+	var investments: Array = report.get("investments", [])  # présent seulement avec une finance
+	if not investments.is_empty():
+		box.add_child(Ui.label("Investissements", 24))
+		for inv: Dictionary in investments:
+			box.add_child(Ui.label("%s (réalisé en S%d) : %s" % [inv.get("label", ""), int(inv.get("week", 0)), inv.get("text", "")], 0, Ui.TEXT, true))
 	var text := Ui.rich()
 	text.text = GameText.debrief_bbcode(report, false)
 	box.add_child(text)

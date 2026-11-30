@@ -19,6 +19,8 @@ const HELP_THIRD := "ZQSD (WASD en QWERTY) : se déplacer · Maj : courir · Esp
 const HINT := "T : tablette · V : changer de vue · Échap : menu · aide complète dans la tablette"
 const TALK_TIMEOUT_S := 90.0  # premier message : le modèle de dialogue peut devoir se charger en VRAM
 const SOURCE_KEYS := {"offers": "component_id", "lines": "id", "products": "id"}
+const FINANCE_STATE_SOURCES := ["receivables", "payables"]  # state.finance (public)
+const FINANCE_SPEC_SOURCES := ["loan_offers", "investments"]  # spec.finance
 const HUD_FONT := 16  # indicateurs et semaine : l'atelier reste visible derrière
 const GLASS_ALPHA := UiTokens.GLASS_ALPHA  # panneaux du bandeau : lisibles, mais ils laissent deviner l'atelier
 const MENU_WIDTH := 320
@@ -367,6 +369,10 @@ func _action_form(parent: Node, module: Dictionary, action: Dictionary, enabled:
 			getters[field["id"]] = func() -> Variant: return int(spin.value)
 		else:
 			var choices := _choices(field)
+			if choices.is_empty():  # facture, prêt ou dossier : rien à choisir pour l'instant
+				row.add_child(Ui.label("Aucun choix possible pour l'instant.", 0, Ui.MUTED, true))
+				enabled = false
+				continue
 			var select := OptionButton.new()
 			select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			select.clip_text = true
@@ -388,9 +394,15 @@ func _choices(field: Dictionary) -> Array:
 	var source: Variant = field.get("source")
 	if source == null:
 		return field["options"].map(func(option: Dictionary) -> Array: return [option["id"], option["label"]])
-	var items: Array = Session.spec().get(source, [])
+	if source in FINANCE_STATE_SOURCES:  # créances et dettes : l'état de la partie ; offres et dossiers : la spec
+		var dues: Array = Session.state().get("finance", {}).get(source, [])
+		return dues.map(func(due: Dictionary) -> Array: return [due["id"], "%s : %s, échéance S%d%s" % [due["counterparty"], GameText.money(due["amount"]), int(due["due_week"]), " (en retard)" if due["status"] == "en_retard" else ""]])
+	var items: Array = Session.spec().get("finance", {}).get(source, []) if source in FINANCE_SPEC_SOURCES else Session.spec().get(source, [])
+	if source == "investments":  # l'API refuse un dossier déjà réalisé
+		var done: Array = Session.state().get("finance", {}).get("dossiers", []).filter(func(d: Dictionary) -> bool: return d.get("done", false)).map(func(d: Dictionary) -> Variant: return d["id"])
+		items = items.filter(func(item: Dictionary) -> bool: return not done.has(item["id"]))
 	var ref: Variant = _station.get("ref")
-	var local := items.filter(func(item: Dictionary) -> bool: return item.get(SOURCE_KEYS[source]) == ref)
+	var local := items.filter(func(item: Dictionary) -> bool: return SOURCE_KEYS.has(source) and item.get(SOURCE_KEYS[source]) == ref)
 	return (local if not local.is_empty() else items).map(
 		func(item: Dictionary) -> Array: return [item["id"], item.get("label", item.get("name", item["id"]))]
 	)

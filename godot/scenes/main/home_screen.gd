@@ -769,7 +769,8 @@ func _generate() -> void:
 	if not company.is_empty():
 		body["company_name"] = company
 	_generate_button.disabled = true
-	var res: Dictionary = await Api.post_json("/api/v1/games", body)
+	var forced: bool = pack.get("audit") == "a_signer" and Api.role() == "admin"  # pack non audité : l'administrateur passe avec force (audité)
+	var res: Dictionary = await Api.post_json("/api/v1/games?force=true" if forced else "/api/v1/games", body)
 	_generate_button.disabled = false
 	if not res["ok"]:
 		_status.text = res["error"]

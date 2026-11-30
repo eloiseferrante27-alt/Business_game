@@ -5,6 +5,7 @@ L'état de partie vit dans lobbies.state. Chaque action relit le lobby sous verr
 applique gmix.game.engine puis diffuse l'état public au lobby (Kafka gmix.game.events -> relais WebSocket).
 """
 
+import asyncio
 import secrets
 import uuid
 from collections.abc import Callable
@@ -646,4 +647,4 @@ async def get_debrief(lobby_id: uuid.UUID, user: CurrentUser, session: Session) 
     lobby, _ = await _access(session, lobby_id, user)
     if not _manages(user, lobby) and lobby.state["status"] != "finished":
         raise HTTPException(status.HTTP_409_CONFLICT, "Le débrief s'ouvre à la fin de la partie")
-    return engine.debrief(lobby.spec, lobby.state)
+    return await asyncio.to_thread(engine.debrief, lobby.spec, lobby.state)  # rejoue le pilote : CPU, hors boucle

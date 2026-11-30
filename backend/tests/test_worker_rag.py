@@ -11,6 +11,8 @@ from gmix.db.models import DocStatus, TrainerDocument, User, UserRole
 from gmix.messaging.envelope import Envelope
 from gmix.workers import rag
 
+pytestmark = pytest.mark.integration
+
 
 class Bus:
     def __init__(self) -> None:

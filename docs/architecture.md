@@ -92,7 +92,7 @@ pack, contrôlés par les règles de placement (`check_placement`).
 |---|---|---|
 | Usine (`ai/packs/usine.yaml`) | hall de 48 x 30 m en U, 11 départements dont 2 externes (fournisseur, client) reliés par des routes, 1 à 3 lignes de 4 machines, semaine simulée minute par minute (`gmix.game.factory`) puis rejouée en 3D | principal |
 | Campus (ADR 0013, T5) | 1 à 3 bâtiments (`params.buildings`) : `hall_production`, `entrepot`, `atelier_maintenance`, une pièce par département, zonage ; `layout.place_campus` (20 tirages à graine, puis disposition de référence, sinon `LayoutError`), `travel_min` ; le hall en U reste le programme de référence et le repli (1 bâtiment : jeu inchangé) | livré le 27/11 (qa-reviewer) |
-| Second domaine (finance d'entreprise : trésorerie et BFR d'une PME, ADR 0013 §6 ; pack D2) | pack `ai/packs/finance_entreprise.yaml` écrit (hérite de l'usine), moteur `finance` à faire (ADR 0013 §4.2) | D2 en cours (28/11) : pas jouable, `generate` échoue |
+| Second domaine (finance d'entreprise : trésorerie et BFR d'une PME, ADR 0013 §6 ; pack D2) | pack `ai/packs/finance_entreprise.yaml` (hérite de l'usine par `base: usine`), moteur `gmix.game.finance` (VAN, clôture de semaine, prévision de trésorerie, pilote, indicateurs) appelé par `factory_game.py` et `engine.py` (6 handlers) | D2 faite le 30/11, jouable (admin seulement) ; `-Flow -Pack finance_entreprise` |
 | Atelier (`ai/simulation.yaml`) | hall de 32 x 24 m repris du jeu de référence ; postes et trajets des agents dans les allées libres (vérifiés par les tests) | gelé, gardé en repli |
 
 Godot construit le monde puis l'anime avec l'état public (indicateurs, alertes des agents, chronologie de la

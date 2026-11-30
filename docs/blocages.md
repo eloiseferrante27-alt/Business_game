@@ -66,8 +66,18 @@ Restes de T8 et D2 (28/11) :
 | 7 objets orphelins sous `formateur/` (RustFS) | en attente de la décision de l'utilisateur |
 | Documents d'un jeu après sa conception | pas de route pour les changer |
 | Citations | n'indiquent pas la page |
-| D2 | moteur `finance` (étapes 4 et 5), client et `-Flow -Pack finance_entreprise` (étape 7) à faire |
 | Bandeau | pas de pastille de cible pour `net_cash`, `dso` et `finance_cost` |
+
+Restes de D2 (30/11) :
+
+| Reste | Détail |
+|---|---|
+| Valeurs `calibre`, non sourcées | escompte 1 %, coût de l'affacturage, relance à 15 €, taux d'actualisation 8 %, capex et flux des dossiers, effet de la relance |
+| Pilote | n'affacture jamais tant que l'escompte est possible |
+| Investissement | les écarts de VAN viennent surtout du financement, pas du flux du dossier |
+| Passif | tient parfois la cible de trésorerie nette ; c'est le critère des ruptures qui le fait échouer |
+| Bucket `gmix-knowledge` | 10 anciennes versions de fiches archivées, en attente de la décision de l'utilisateur |
+| D3 | audit de la finance à faire avant de signer le domaine |
 
 ## Points ouverts du 2026-10-23
 

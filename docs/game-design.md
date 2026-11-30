@@ -93,7 +93,14 @@ Aujourd'hui (27/11, T4, T5 et T4b livrés) : 1 à 3 produits, 3 à 8 fournisseur
 
 Mesures du 27/11 : 3 produits, 3 ou 4 clients, 3 difficultés, 2 secteurs, graines 1 à 3, 1 et 3 bâtiments : jouable 6/6 partout, OTIF minimal 98,6, au plus 2 semaines de rupture en expert. 3 produits, 4 clients, 3 bâtiments : `advance` 0,109 s, vue publique 22 188 caractères, génération environ 1,0 s ; quai à 4 clients environ 35 min de chargement par jour, aucun camion après 16 h. Le chariot garde sa vitesse (sourcée) même s'il ne limite pas 4 semaines.
 
-**Second domaine** : la finance d'entreprise (trésorerie et BFR d'une PME), décidé le 21/11 (ADR 0013 §6.2) (`finance-entreprise`, moteur `factory`, D0 fait) ; D2 en cours (28/11) : `ai/packs/finance_entreprise.yaml` (hérite du pack usine, `base: usine`, `replace` et `append`), domaine à `audit: a_signer`, la banque est un site extérieur (U3, 28/11). Pas encore jouable : le module moteur `finance` reste à faire et `generate` échoue sur ce pack. Corpus et audit en D3.
+**Second domaine** : la finance d'entreprise (trésorerie et BFR d'une PME), décidé le 21/11 (ADR 0013 §6.2) (`finance-entreprise`, moteur `factory`, D0 fait) ; **D2 faite le 30/11** : `ai/packs/finance_entreprise.yaml` (hérite de l'usine, `base: usine`), domaine à `audit: a_signer` (admin seulement, `force`).
+- Jeu : trésorerie et BFR d'une PME industrielle, l'usine tourne en pilote automatique ; 10 à 12 semaines, 12 par défaut.
+- Actions : `proposer_escompte` (payée la semaine suivante, `prepaid`), `relancer_client` (échéance d'une facture en retard ramenée à la semaine courante), `affacturer`, `payer_fournisseur`, `emprunter` (prêt d'équipement plafonné au capex investi), `investir`.
+- Rôles : DAF, Trésorier·ère, Credit manager, Comptable fournisseurs (fiche `rome-metiers-roles-finance`) ; PNJ : Nadia (comptabilité), Julien (direction), M. Garnier (banque, site extérieur `bld_bank_branch`, U3) ; comptabilité et DAF sont des pièces du hall.
+- Critères : ruptures, trésorerie nette (trésorerie moins crédits court terme, `net_cash`, fiche `bfr-tresorerie-nette-insee`), DSO, coût net du financement. Débrief : VAN prévue et VAN mesurée de chaque investissement.
+- Alertes : découvert presque atteint, dette en retard, créance en retard, dettes à payer. Conventions D1 : 365 jours, hors taxe, taux `rate_year/52`.
+- Calibrage (code réel, 30/11, graines 5 à 8, 1 à 3 lignes, 12 semaines) : le pilote atteint ses 4 objectifs 12/12 en découverte, 11/12 en équilibré, 5/12 en expert ; le passif échoue partout ; OTIF 100.
+- Parcours : `-Flow -Pack finance_entreprise`, 647 vérifications sans dialogue. Audit et corpus : D3.
 
 ## Atelier (pack gelé)
 
