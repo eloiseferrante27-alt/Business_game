@@ -72,12 +72,15 @@ Restes de D2 (30/11) :
 
 | Reste | Détail |
 |---|---|
-| Valeurs `calibre`, non sourcées | escompte 1 %, coût de l'affacturage, relance à 15 €, taux d'actualisation 8 %, capex et flux des dossiers, effet de la relance |
+| Sources ajoutées (30/11) | 4 fiches dans `knowledge/finance-entreprise/` (Bulletin BdF 266/5, affacturage CCI, €STR, coût des fonds propres BdF) ; coût de l'affacturage passé à `source` ; délai client de 45 jours appuyé sur le Bulletin BdF 266/5 (42 jours ; 43,9 dans l'industrie) ; évaluation finance toujours 14/14 |
+| Choix de jeu, non sourcés (`calibre`) | escompte 1 %, relance à 15 € et 7 jours (au lieu de 14), plafonds, durée du prêt, dossiers fictifs (capex et flux), effet de la relance ; taux d'actualisation 8 % : la fiche de 2017 n'est qu'un repère |
 | Pilote | n'affacture jamais tant que l'escompte est possible |
 | Investissement | les écarts de VAN viennent surtout du financement, pas du flux du dossier |
 | Passif | tient parfois la cible de trésorerie nette ; c'est le critère des ruptures qui le fait échouer |
 | Bucket `gmix-knowledge` | 10 anciennes versions de fiches archivées, en attente de la décision de l'utilisateur |
 | D3 | audit de la finance à faire avant de signer le domaine |
+
+Incident du 30/11 (corrigé) : un contrôle de devops a interrogé la base `gmix` au lieu de `gmix_romain` (adresse écrite à la main ou autre interpréteur) et en a conclu à tort qu'aucune fiche de la finance n'était en base, en supprimant des objets du stockage. Corrigé par la règle ajoutée à `devops` et `qa-reviewer` (passer par `gmix.settings.get_settings()`, citer la base, vérifier `POSTGRES_DB` avant toute suppression) et par l'avertissement de `settings.py` si le `.env` du dépôt est introuvable (test `test_settings_env.py`).
 
 ## Points ouverts du 2026-10-23
 

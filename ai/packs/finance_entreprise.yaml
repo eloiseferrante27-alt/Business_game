@@ -107,7 +107,7 @@ finance:
   # all_lines (annexe § 4 bis) : machine de ce rang sur chaque ligne ; machine_id = celle de la ligne 1 ; capex et
   # flux donnés pour une ligne, multipliés par le nombre de lignes par le générateur.
   investments:
-    - {id: soudage, label: Poste de soudage automatisé, machine_id: l1-m3, all_lines: true,
+    - {id: soudage, label: Modernisation du poste de soudage, machine_id: l1-m3, all_lines: true,
        capex: values.finance.dossier_soudage.capex, life_years: values.finance.dossier_soudage.duree,
        annual_cash_flow: values.finance.dossier_soudage.flux, residual_value: 0,
        effects: {defect_rate: 0.3, mtbf_h: 1.5}}
@@ -356,8 +356,11 @@ values:
     note: >-
       difficulties.customer_terms_days (30, 45, 60 jours calendaires). 30 = délai supplétif « trente jours après la
       date de réception des marchandises » (L441-10, I, al. 1) ; 60 = plafond « soixante jours après la date
-      d'émission de la facture » (al. 2), lus le 2026-11-24 ; 45 = valeur de jeu proche du DSO moyen de 42 jours
-      (fiche odp-2025-dso-dpo, exercice 2024, hors microentreprises, lecture de graphique, approximative).
+      d'émission de la facture » (al. 2), lus le 2026-11-24 ; 45 = valeur de jeu proche du DSO moyen de 42 jours,
+      sourcé par la fiche delais-paiement-bdf-bulletin-266-5 (Bulletin de la Banque de France 266/5, sept.-oct.
+      2026) : l. 8, « quasi stables en 2025, à 42 jours de chiffre d'affaires » (p. 2) ; l. 32, tableau T2,
+      industrie manufacturière 43,9 j clients et 50,9 j fournisseurs en 2025. 45 reste proche de l'industrie
+      (43,9) ; le 42 est lu dans le texte, plus sur le graphique de la fiche odp-2025-dso-dpo (exercice 2024).
       Échéance du jeu : semaine + arrondi au-dessus (délai / 7), soit 5, 7 et 9 semaines.
   finance.delai_fournisseurs:
     status: source
@@ -391,7 +394,9 @@ values:
       5, 2 lignes : découvert 14 000 € (7 000 € en expert), départ 20 800 €, besoin de pointe du pilote 40 000 € en
       découverte, 75 000 € en équilibré : il doit emprunter, le passif dépasse et n'achète plus de matière. Le
       découvert couvre « des décalages de trésorerie à court terme » (fiche decouvert-bdf-fiche-425a) ; aucun
-      plafond chiffré n'est sourcé : indicatif.
+      plafond chiffré n'est sourcé (fiche 425 A et Stat Info lus : aucun montant d'autorisation type). Choix de
+      jeu, pas un chiffre réel : le banquier le donne comme l'autorisation de cette entreprise, jamais comme une
+      norme (revu le 30/11).
   finance.taux_decouvert:
     value: 0.0495
     unit: taux nominal annuel
@@ -420,8 +425,9 @@ values:
     note: >-
       Couvre le besoin de pointe du pilote en découverte et en équilibré (jusqu'à 2,7 semaines de CA, 30/11) ; en
       expert, le pilote atteint le plafond à chaque graine et finit avec 0 à 7 jours-ligne sans matière : c'est ce
-      qui le fait peiner (le joueur peut escompter ou affacturer en plus). Indicatif, non sourcé. Une offre à la
-      fois (refus si un crédit de l'offre est en cours).
+      qui le fait peiner (le joueur peut escompter ou affacturer en plus). Choix de jeu, non sourcé : les fiches
+      424 et 425 A ne chiffrent aucun plafond ; c'est l'offre de cette banque à cette entreprise, pas une norme
+      (revu le 30/11). Une offre à la fois (refus si un crédit de l'offre est en cours).
   finance.duree_ct:
     value: 12
     unit: semaine
@@ -437,6 +443,9 @@ values:
     status: calibre
     note: >-
       5 ans, durée de vie des machines des dossiers ; amortissement constant (fiche emprunt-bdf-fiche-412, § 2.2.3).
+      Durée du prêt calée sur celle du dossier : choix de jeu (la fiche 412 ne chiffre aucune durée). Repère à
+      vérifier (30/11) : durées d'usage fiscales de l'outillage industriel, 5 à 10 ans (BOFiP BOI-BIC-AMT-10-40-30,
+      vu dans un résultat de recherche ; bofip.impots.gouv.fr refuse la lecture automatique, texte non lu).
   # --- Escompte, affacturage, relance, pénalités ----------------------------------------------------------------
   finance.escompte_reglement:
     value: 0.01
@@ -447,24 +456,38 @@ values:
       daté dans le corpus, 1 % est indicatif (à vérifier). Choisi pour l'arbitrage : 1 % pour 6 semaines gagnées
       vaut environ 8,8 % l'an, plus cher que le découvert (4,95 %) et le crédit de trésorerie (3,83 %), moins
       cher que l'affacturage ; payer un fournisseur tôt contre 1 % rapporte plus que le découvert ne coûte.
+      Recherche du 30/11 : aucun taux usuel publié par une institution (Banque de France, CCI, DGCCRF, Bpifrance
+      Création lus ou cherchés) ; des pages commerciales (Indy, Legalstart, Spendesk) donnent 1 à 3 %, 2 % en
+      exemple : indice seulement. Le Code de commerce (L441-9, cité par ces pages, texte non relu) impose de mentionner
+      sur la facture les conditions d'escompte, sans fixer de taux : le taux est contractuel. Choix de jeu : le jeu le
+      présente comme la condition de ce contrat, jamais comme un taux de marché.
   finance.cout_affacturage:
     value: 0.015
     unit: part de la facture cédée
-    status: calibre
+    status: source
+    source: affacturage-cout-cci-paris-idf-2026
     note: >-
-      Commission 1 % (fourchette de 0,2 à 2 % du TTC, fiche affacturage-bdf-fiche-422, 05/2022) plus financement
-      d'environ 0,5 % (6 semaines à environ 4,9 % l'an : indice monétaire + marge jusqu'à 2,5 points ; niveau de
-      l'€STR en 2026 non relevé, à vérifier). Simplifications : coût fixe quelle que soit l'échéance, pas de
-      retenue de garantie (8 à 15 %), cession sans recours, créance en retard acceptée.
+      Composition sourcée, total calculé. Commission 1 %, dans la fourchette CCI Paris Île-de-France (mise à jour du
+      08/07/2026) « entre 0,5 % et 2,5 % du chiffre d'affaires cédé » (fiche affacturage-cout-cci-paris-idf-2026,
+      l. 10 ; fiche affacturage-bdf-fiche-422, 05/2022 : 0,2 à 2 % du TTC). Financement d'environ 0,5 % : 6
+      semaines à au plus 4,94 % l'an, soit €STR 2,443 % au 27/11/2026 (fiche estr-bce-2026-11, l. 8-15) + marge
+      jusqu'à 2,5 points (fiche 422), dans la fourchette CCI « entre 1,5 % et 6 % par an, calculé prorata
+      temporis » (l. 11). Contrôle : 1 % + 4,94 % x 42 / 365 = 1,57 % à 6 semaines ; à 9 semaines (clients à 60
+      jours, expert) 1,85 % : le 1,5 % fixe sous-estime un peu l'expert. Simplifications de jeu : coût fixe quelle
+      que soit l'échéance, pas de retenue de garantie (8 à 15 %), cession sans recours, créance en retard acceptée.
   finance.cout_relance:
     value: 15
     unit: € par relance
     status: calibre
     note: >-
-      Temps du credit manager et courrier : indicatif, non sourcé. Effet (règle relancer_client, 28/11) : la facture
+      Temps du credit manager et courrier : choix de jeu, non sourcé (30/11 : aucune institution ne publie de coût
+      d'une relance ; ne pas le confondre avec l'indemnité légale de 40 € de D441-5, due par le débiteur). Le jeu
+      le donne comme un coût interne de l'entreprise, pas comme un tarif. Effet (règle relancer_client, 28/11) : la facture
       en retard relancée en semaine w est payée à la clôture de w, due_week = min(due_week, w), soit 7 jours de
       retard au lieu de 14 (35 en expert) si elle est relancée dès la semaine qui suit son échéance. Relancer est
-      un savoir-faire du métier (ROME M1203, 522243) ; l'effet chiffré d'une relance n'est pas sourcé (à vérifier) :
+      un savoir-faire du métier (ROME M1203, 522243) ; l'effet chiffré d'une relance n'est pas sourcé (30/11 :
+      ni le Bulletin 266/5 ni l'ODP 2025 ne chiffrent l'effet d'une relance) : règle de jeu, dite comme telle au
+      joueur (game_rules.relance), jamais comme une statistique :
       7 et 14 jours encadrent le retard moyen de 13,4 jours (ODP 2025, p. 7). Mesure (28/11, 30 tirages, ventes et
       coûts constants, sans pilote d'emprunt), « relancer chaque retard » moins « jamais » : découverte DSO -1,9 j,
       trésorerie +11 155 € (10 sem.) ; équilibré -3,0 j, +12 345 € ; expert à 12 semaines -9,6 j, +49 001 €. Expert
@@ -493,12 +516,29 @@ values:
       Taux de rendement minimal de la direction, fondé sur le coût moyen pondéré du capital (fiche
       van-oqlf-valeur-actualisee-nette, OQLF, sans valeur chiffrée) : 8 % indicatif, au-dessus du prêt d'équipement
       (3,72 %) parce que les fonds propres coûtent plus que la dette. À vérifier (Vernimmen, référence non relevée).
+      Repère : fiche cout-fonds-propres-bdf-billet-32, l. 8 (Banque de France, Bloc-notes Éco n° 32, 04/10/2017) :
+      coût des fonds propres des grandes entreprises cotées « À fin juin 2017, celui-ci s'établit à 9,2% ». 8 % est
+      entre le coût de la dette (3,72 %, juillet 2026) et ce coût des fonds propres : plausible comme taux de la
+      direction, qui est par définition un choix (OQLF). Reste `calibre` : la fiche borne le taux sans le fonder
+      (donnée de 2017, grandes cotées, coût des fonds propres et non CMPC ; aucune estimation 2026 trouvée).
   finance.dossier_soudage.capex:
     value: 15000
     unit: € par ligne
     status: calibre
-    note: "Poste de soudage automatisé sur le goulot m3 : ordre de grandeur indicatif, non sourcé (à vérifier)."
-  finance.dossier_soudage.duree: {value: 5, unit: an, status: calibre, note: "Durée de vie du dossier, indicative."}
+    note: >-
+      Modernisation du poste de soudage sur le goulot m3 : dossier fictif, chiffre de jeu, non sourcé. Recherche du
+      30/11 (CETIM, Bpifrance : rien de publié) : pages commerciales seulement (indice) ; un guide de fournisseur
+      (EVS, 2026) donne 35 000 à 65 000 USD pour une cellule de soudage à cobot de PME, une annonce de revendeur un
+      cobot de soudage à 67 500 €. 15 000 € par ligne est trop bas pour un poste « automatisé » : dossier renommé le
+      30/11 (ex-« Poste de soudage automatisé », même id et même chiffre) plutôt que de relever le capex, qui rendrait
+      sa VAN négative au flux actuel. Le pilote n'investit pas : calibrage inchangé.
+  finance.dossier_soudage.duree:
+    value: 5
+    unit: an
+    status: calibre
+    note: >-
+      Durée de vie du dossier, choix de jeu. Repère à vérifier : durées d'usage fiscales de l'outillage, 5 à 10 ans
+      (BOFiP BOI-BIC-AMT-10-40-30, texte non lu : bofip.impots.gouv.fr refuse la lecture automatique).
   finance.dossier_soudage.flux:
     value: 5000
     unit: € par an et par ligne
@@ -507,12 +547,17 @@ values:
       Estimation du dossier : moins de rebuts au goulot (taux de défaut x 0,3) et moins de pannes (MTBF x 1,5),
       soit environ 2 % de matière en moins (environ 100 € par semaine et par ligne en équilibré). VAN du dossier
       à 8 % sur 5 ans : -15 000 + 5 000 x 3,99271 = 4 963,55 €. Flux à remesurer par moteur-jeu (voir mesures).
+      Chiffre de jeu, dérivé des effets du dossier sur l'usine simulée, pas d'une donnée réelle (30/11).
   finance.dossier_decoupe.capex:
     value: 12000
     unit: € par ligne
     status: calibre
-    note: "Découpe plus rapide sur m1 : indicatif, non sourcé."
-  finance.dossier_decoupe.duree: {value: 5, unit: an, status: calibre, note: "Durée de vie du dossier, indicative."}
+    note: "Découpe plus rapide sur m1 : dossier fictif, chiffre de jeu, non sourcé (aucune source publique, 30/11)."
+  finance.dossier_decoupe.duree:
+    value: 5
+    unit: an
+    status: calibre
+    note: "Durée de vie du dossier, choix de jeu ; même repère à vérifier que finance.dossier_soudage.duree."
   finance.dossier_decoupe.flux:
     value: 4000
     unit: € par an et par ligne

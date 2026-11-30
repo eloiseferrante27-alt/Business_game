@@ -1,5 +1,6 @@
 """Configuration centralisée : variables d'environnement + fichier .env à la racine du dépôt."""
 
+import warnings
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -78,4 +79,6 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
+    if not (REPO_ROOT / ".env").is_file():
+        warnings.warn(f"{REPO_ROOT / '.env'} introuvable : valeurs par défaut (base 'gmix')", stacklevel=2)
     return Settings()
