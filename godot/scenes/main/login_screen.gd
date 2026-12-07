@@ -40,7 +40,7 @@ func _ready() -> void:
 
 	_change_box = Ui.vbox(box, 8)
 	_change_box.visible = false
-	_change_box.add_child(Ui.label("Mot de passe provisoire : choisissez le vôtre (8 caractères minimum).", 0, Ui.WARN, true))
+	_change_box.add_child(Ui.label("Mot de passe provisoire : choisissez le vôtre.", 0, Ui.WARN, true))
 	_new_password = _row(_change_box, "Nouveau", Ui.field("nouveau mot de passe", true))
 	_confirm = _row(_change_box, "Confirmation", Ui.field("confirmation", true))
 	_confirm.text_submitted.connect(func(_text: String) -> void: _change_password())

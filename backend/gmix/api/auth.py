@@ -23,7 +23,7 @@ SCRYPT_PARAMS = {"n": 2**14, "r": 8, "p": 1}  # recommandation OWASP pour scrypt
 # shortcut: pas de jeton de rafraîchissement, une séance tient dans 8 h ; à ajouter avant le jeu à distance
 ACCESS_TOKEN_HOURS = 8
 PRESENCE_TICKET_SECONDS = 60
-MIN_PASSWORD_LENGTH = 8
+MIN_PASSWORD_LENGTH = 1  # Mot de passe obligatoire, sans règle de longueur ou de complexité.
 USERNAME_PATTERN = r"^[A-Za-z0-9._-]{3,64}$"
 
 

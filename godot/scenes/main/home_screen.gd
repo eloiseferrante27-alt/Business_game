@@ -308,7 +308,7 @@ func _build_account_form(panel: PanelContainer) -> void:
 	_form_row(box, "Identifiant", _new_username)
 	_new_name = Ui.field("Prénom Nom")
 	_form_row(box, "Nom affiché", _new_name)
-	_new_password = Ui.field("8 caractères minimum")
+	_new_password = Ui.field("mot de passe")
 	_form_row(box, "Mot de passe provisoire", _new_password)
 	_roles_offered = [["player", "Joueur"]]
 	if Api.role() == "admin":
