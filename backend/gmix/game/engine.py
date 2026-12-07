@@ -132,7 +132,6 @@ def act(
     *,
     actor: dict[str, Any],
     manager: bool,
-    occupied_roles: set[str] | None = None,  # conservé pour les appelants ; le droit est celui du rôle (annexe 0010 §5)
     plan: list[str] | None = None,
 ) -> tuple[dict[str, Any], str]:
     """Action d'un joueur. Un non-gestionnaire n'agit que sur les actions de son rôle dans `plan` (None : le rôle du
@@ -441,6 +440,9 @@ def _series(spec: dict[str, Any], history: list[dict[str, Any]], key: str) -> li
         return [_mean(history[: w + 1], key) for w in range(len(history))]
     if key == "stockouts" and spec.get("factory"):
         return [sum(h["stockouts"] for h in history[: w + 1]) for w in range(len(history))]
+    if key == "breakdowns_avoided":
+        return [factory_game.breakdowns_avoided(spec, {"history": history[: w + 1]})[0] or 0.0
+                for w in range(len(history))]  # fmt: skip
     return [h.get(key) for h in history]
 
 
@@ -479,14 +481,24 @@ def finish_alerts(alerts: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def common_alerts(spec: dict[str, Any], state: dict[str, Any], view: dict[str, Any]) -> list[dict[str, Any]]:
-    """Trésorerie négative et aléa annoncé : les mêmes dans l'atelier et dans l'usine."""
+    """Trésorerie négative et aléa annoncé : niveau, département et texte viennent du pack (`alerts:`) ; un pack qui
+    ne les déclare pas (atelier, finance_entreprise) garde ce gabarit par défaut."""
+    from gmix.game.spec import load_pack  # import tardif : spec ne dépend pas du moteur
+
+    tpl = {t["id"]: t for t in load_pack(spec["meta"].get("pack", "atelier")).get("alerts", [])}
+    cash = tpl.get("cash_negative", {"level": "critical", "module_id": "finance", "department_id": None,
+                                     "text": "Trésorerie négative : {cash} €."})  # fmt: skip
+    event = tpl.get("event", {"level": "info", "module_id": None, "department_id": None,
+                                  "text": "Aléa annoncé pour la semaine qui vient : {title}."})  # fmt: skip
     out = []
     if state["cash"] < 0:  # `alert` ne garde l'action que si le module joué la déclare (usine : pas de finance)
-        out.append(alert(spec, "cash:negative", "critical", f"Trésorerie négative : {money(state['cash'])}.",
-                         module_id="finance", action=("decouvert", {"limit": "20000"})))  # fmt: skip
+        out.append(alert(spec, "cash:negative", cash["level"], cash["text"].format(cash=num(state["cash"], 0)),
+                         module_id=cash["module_id"], department_id=cash["department_id"],
+                         action=("decouvert", {"limit": "20000"})))  # fmt: skip
     if view["event"]:
-        out.append(alert(spec, f"event:{view['event']['id']}", "info",
-                         f"Aléa annoncé pour la semaine qui vient : {view['event']['title']}."))  # fmt: skip
+        out.append(alert(spec, f"event:{view['event']['id']}", event["level"],
+                         event["text"].format(title=view["event"]["title"]), module_id=event["module_id"],
+                         department_id=event["department_id"]))  # fmt: skip
     return out
 
 

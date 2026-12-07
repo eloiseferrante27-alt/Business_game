@@ -95,8 +95,8 @@ async def excerpt_errors(
         doc = await session.get(TrainerDocument, doc_id)
         if row is None or doc is None:
             errors.append(f"passage {cited['id']} inconnu")
-        elif row.text != cited["text"] or doc.title != cited["title"]:
-            errors.append(f"passage {cited['id']} : texte ou titre différent du document")
+        elif row.text != cited["text"] or doc.title != cited["title"] or row.page != cited.get("page"):
+            errors.append(f"passage {cited['id']} : texte, titre ou page différent du document")
         elif published and not row.validated:
             errors.append(f"passage {cited['id']} non validé par le formateur")
     return errors
@@ -152,6 +152,17 @@ def _world(pack: dict[str, Any]) -> dict[str, Any]:
     return {"blocks": blocks, "sites": sites, "archetypes": archetypes, "distance_classes": classes}
 
 
+def _pack_ids() -> list[str]:
+    return sorted(p.stem for p in (get_settings().gmix_ai_dir / "packs").glob("*.yaml"))
+
+
+def _is_factory(pack_id: str) -> bool:
+    try:
+        return load_pack(pack_id).get("engine") == "factory"
+    except (ValueError, OSError):  # pack inconnu : _uncovered donnera le 422
+        return False
+
+
 def _pack_audit(pack_id: str) -> str | None:
     """`audit` du domaine du pack (ai/domains.yaml) : `a_signer`, `signe` ou None (domaine antérieur)."""
     slug = load_pack(pack_id).get("domain", ATELIER_INFO["domain"])
@@ -173,7 +184,7 @@ async def generation_options(actor: Staff) -> dict[str, Any]:
     """Choix proposés au formateur pour générer un business game : clés de premier niveau = pack « atelier »
     (ai/simulation.yaml, inchangé) ; `packs` liste tous les packs (ai/packs/*.yaml), `limits` au format `ranges`.
     Pack dont le domaine est `a_signer` : `available: false` ; absent de la liste du formateur, listé pour l'admin."""
-    packs = ["atelier", *sorted(p.stem for p in (get_settings().gmix_ai_dir / "packs").glob("*.yaml"))]
+    packs = ["atelier", *_pack_ids()]
     entries = [_pack_entry(p) for p in packs]
     if actor.role != UserRole.ADMIN:
         entries = [e for e in entries if e["audit"] != "a_signer"]
@@ -243,15 +254,23 @@ async def list_games(actor: Staff, session: Session) -> list[GameSummary]:
 async def create_design(
     body: DesignRequest, actor: Staff, session: Session, request: Request, force: bool = False
 ) -> dict[str, str]:
-    """Demande de conception par l'IA (annexe 0010 §7), usine seulement. Le jeu passe en `generating` ; le worker
-    de conception (étapes 6 et 7) le fait passer en `draft` (succès ou repli déterministe) ou `failed`.
-    Les réparations bornées et le repli sont ceux du worker, pas de cette route."""
-    if body.pack != "usine":
+    """Demande de conception par l'IA (annexe 0013 §5 ter), packs du moteur factory. Le jeu passe en `generating` ;
+    le worker le fait passer en `draft` (succès ou repli déterministe) ou `failed`. `packs` = les packs que l'étape 1
+    peut choisir : `[pack]` si `domain` est imposé, sinon `pack` puis les autres packs factory permis à l'acteur."""
+    if not _is_factory(body.pack):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            {"message": "La conception par l'IA ne concerne que l'usine", "missing": []},
+            {"message": "La conception par l'IA concerne les packs du moteur factory", "missing": []},
         )
     missing = _uncovered(body.pack, actor, force)
+    packs = [body.pack]
+    for other in () if body.domain else _pack_ids():
+        if other != body.pack and _is_factory(other):
+            try:
+                _uncovered(other, actor, force)
+            except HTTPException:  # non couvert, finance avant D3 pour un formateur : pas proposé à l'étape 1
+                continue
+            packs.append(other)
     active = await session.scalar(
         select(GenerationJob.id)
         .where(GenerationJob.requested_by == actor.id, GenerationJob.status.in_([JobStatus.QUEUED, JobStatus.RUNNING]))
@@ -271,7 +290,7 @@ async def create_design(
     session.add(game)
     await session.flush()
     session.add_all(GameDocument(game_id=game.id, document_id=d) for d in body.document_ids)
-    plan = {"sections": list(FACTORY_SECTIONS), "seed": seed, "note": None}
+    plan = {"sections": list(FACTORY_SECTIONS), "seed": seed, "note": None, "packs": packs}
     job = GenerationJob(business_game_id=game.id, kind="design", requested_by=actor.id, request=plan)
     session.add(job)
     await session.commit()
@@ -382,9 +401,7 @@ async def _store(
         game.brief = f"{meta['theme_label']} · {meta['difficulty_label']} · {meta['weeks']} semaines · {modules}"
     game.params = spec["params"]
     game.spec_version = (game.spec_version or 0) + 1  # None sur un objet pas encore inséré
-    # `unsourced` vient de moteur-jeu (étape 4b) : absent, la revue ne le porte pas encore
-    unsourced = getattr(generation, "unsourced", lambda _spec: [])
-    game.review = old_review | {"autopilot": autopilot_check(spec), "unsourced": unsourced(spec),
+    game.review = old_review | {"autopilot": autopilot_check(spec), "unsourced": generation.unsourced(spec),
                                 "edited_by": str(actor.id)} | (review_extra or {})  # fmt: skip
     await session.commit()
     payload = {"game_id": str(game.id), "spec_version": game.spec_version, "seed": spec["seed"]}
@@ -457,6 +474,10 @@ async def update_params(
         spec, dropped = _with_edits(spec, old["layout_edits"])
         gone = {r["index"] for r in dropped}
         spec["layout_edits"] = [e for i, e in enumerate(old["layout_edits"]) if i not in gone]
+    if old.get("design"):  # passages cités, personnages, objectifs et titre conçus survivent au nouveau calcul
+        from gmix.game.design_pipeline import carry_over  # noqa: PLC0415  (écrit en parallèle : T9.2a)
+
+        spec, _warnings = carry_over(old, spec, load_pack(spec["meta"]["pack"]))
     await _store(session, request, game, spec, actor, "game.params_saved", GameStatus.DRAFT, {"dropped": dropped})
     await _audit_forced(request, actor, game, missing)
     return await get_game(game_id, actor, session)
@@ -501,8 +522,11 @@ async def regenerate_design(
     )
     if active:
         raise HTTPException(status.HTTP_409_CONFLICT, "Une conception est déjà en cours")
+    pack_id = game.spec["meta"]["pack"]
+    if body.section == "monde" and (load_pack(pack_id).get("limits", {}).get("buildings") or [1, 1])[1] <= 1:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Ce pack n'a qu'un bâtiment")
     seed = body.seed if body.seed is not None else secrets.randbelow(2**31)
-    plan = {"sections": [body.section], "seed": seed, "note": body.note}
+    plan = {"sections": [body.section], "seed": seed, "note": body.note, "packs": [pack_id]}
     previous = game.status
     job = GenerationJob(
         business_game_id=game.id, kind=f"regenerate_{body.section}", requested_by=actor.id, request=plan

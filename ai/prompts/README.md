@@ -7,13 +7,16 @@ Chargés par `gmix.llm.prompts.load_prompt()`.
 |---|---|---|
 | `npc.dialogue.md` | 3 | réplique d'un agent PNJ : ses faits (briefings), ses notions, l'historique des échanges |
 | `player.intent.questions.yaml` | 4 | questions fermées du filtre (intention, injection) et seuil d'injection 0,6 |
-| `game.design.concept.md` | 1 | conception du scénario, des mécaniques et des objectifs (ADR 0008, sortie JSON contrainte) |
-| `game.design.cast.md` | 1 | noms, caractères et présentations des personnages |
-| `game.design.journey.md` | 1 | panneaux, outils, didacticiel et questions de débrief |
+| `factory.design.md` | 6 | étape 2 de l'équipe de conception : paramètres de l'usine (+ tailles produits, fournisseurs, clients) |
+| `design.domain.md` | 1 | étape 1 : pack et passages du formateur |
+| `design.world.md` | 1 | étape 4 : bâtiments et ambiance |
+| `design.cast.md` | 1 | étape 6 : noms, caractères, présentations des PNJ |
+| `design.journey.md` | 1 | étape 7 : titre, contexte, objectifs, questions de débrief |
+| `design.fact_check.md` | 1 | étape 8 (si la série FC passe) : le texte affirme-t-il autre chose que sa source ? |
 
-Les prompts `game.design.*` ont une section `## repair` (variable `errors`, hors `variables`) : pour réparer, le code
+Les prompts `design.*` (anciens `game.design.*` : `history/`) ont une section `## repair` (variable `errors`, hors `variables`) : pour réparer, le code
 envoie `[system, user, assistant(sortie fautive), user(repair)]` (`PromptTemplate.render_repair`). Leurs variables
-sont des blocs de texte construits par `gmix.game.design.*_variables` (annexe 0008 §4.3) ; le schéma n'est jamais
+sont des blocs de texte construits par `gmix.llm.design_team` (annexe 0013 §5 ter) ; le schéma n'est jamais
 recopié dans le prompt, et aucun chiffre n'y figure : les nombres viennent du moteur.
 
 ## Format

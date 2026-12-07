@@ -1,8 +1,20 @@
-# Reprise de session (après /clear) - état au 30/11/2026, D2 commitée, prochaine tranche T9 (le détail des tranches B date du 06/11)
+# Reprise de session (après /clear) - pause du 07/12/2026, T9 et T10 en cours (voir « Pause du 07/12 » ; le détail des tranches B date du 06/11)
 
 VS Code s'ouvre sur le dossier parent `G_mix-Generateur-Business_Games` (choix de l'utilisateur, 05/11). L'équipe y vit,
 hors git : `../CLAUDE.md` et `../.claude/` (agents, réglages, `ownership.json`), retirés du dépôt le 05/11 (ils restent
 dans l'historique). Commandes à lancer en `.\Business_game-contribution_Romain\scripts\...`.
+
+## Pause du 07/12 : T9 et T10 en cours (remplace toute « Prochaine action » plus ancienne)
+
+Dernier commit f2c215b ; **tout ce qui suit n'est pas commité**. Dernier `test.ps1 -Fast` vert (1224 passés).
+
+| Tranche | Fait | Reste |
+|---|---|---|
+| T9 (ADR 0013 annexe §10) | T9.0 référence ; T9.1 et T9.2a contrat (`spec.py` : `Design.cast`, `TrainerExcerpt.page`, `DesignOrigin.stages_ms`, section `monde`) et `gmix.game.design_pipeline` ; T9.2b tâches `design.*`, prompts, `factory.design` v6 ; T9.2c client ; T9.2d API (`POST /games/designs`, `packs` Kafka, `carry_over`, `page`) ; T9.3 `gmix.llm.design_team.run_design` ; T9.4 worker `generation` ; T9.6 parcours D | T9.5 série V avec le vrai modèle (ia-runtime, résultats dans `ai/evals/results/`) ; passe qa finale (`-Integration`, tous les `-Flow`, `-Tour`) ; docs ; commit |
+| T10 | `trs_oee` en RAG (36/38) ; D17 `breakdowns_avoided` (24/24 parties jouables) ; refus d'une partie que le passif gagnerait ; alertes `cash_negative` et `event` lues dans les packs ; `occupied_roles` retiré ; champs Clients et Bâtiments ; seuil OTIF dans le pack ; références T4b et T7 régénérées | code de D8 dans `trace_numbers` (ia-runtime, spec dans `docs/audits/liste-a-signer.md`) ; `-Tour` final (EX-34) ; docs ; `little` et `kingman` (RAG) sans diagnostic |
+| Après | | D3 audit finance : signature par délégation de l'utilisateur, seulement si l'audit est sans défaut, avec la mention « signée par délégation de l'utilisateur » ; T11 export `G-mix.exe`, étiquette `v1.0.0`, push, `smoke` (U6) |
+
+Décisions : U4 (modèle 3b partout, 7b seulement à l'évaluation, tâche par tâche) ; U6 (étiquette `v1.0.0`, sans fusion).
 
 ## État
 

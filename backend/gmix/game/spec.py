@@ -97,7 +97,7 @@ def forbidden_in_text(text: str) -> bool:
 # Indicateurs du débrief par moteur (ids de engine.debrief()["kpis"]) ; défini ici : pas d'import circulaire
 INDICATORS = {
     "weekly": ("otif", "trs", "stockouts", "cash"),
-    "factory": ("otif", "trs", "stockouts", "cash", "good_share"),
+    "factory": ("otif", "trs", "stockouts", "cash", "good_share", "breakdowns_avoided"),
 }
 RATIONALE_KEYS = frozenset({"modules", "difficulty", "tunings", "events", "agents", "panels", "tutorial", "debrief"})
 UI_LIMITS = {  # lisibilité garantie (godot.ps1 -Tour à 4 tailles de fenêtre)
@@ -1082,7 +1082,7 @@ class TutorialStep(BaseModel):
 
 
 class DesignObjective(BaseModel):
-    id: Code
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]{1,29}$")  # chiffres permis : o1, o2 (T9)
     verb: Bloom
     text: str = Field(min_length=10, max_length=140)  # complément du verbe : « le goulot de chaque ligne »
     notion_ids: list[str] = Field(min_length=1, max_length=3)
@@ -1100,6 +1100,7 @@ class TrainerExcerpt(BaseModel):
     title: str = Field(min_length=1, max_length=120)  # titre du document
     text: str = Field(min_length=1, max_length=600)
     validated: bool = False  # coché par le formateur ; publication refusée (422) si un passage cité ne l'est pas
+    page: int | None = Field(default=None, ge=1)  # page du document, recopiée du passage (T9) ; « page n »
 
     @model_validator(mode="after")
     def _id(self) -> "TrainerExcerpt":
@@ -1110,7 +1111,7 @@ class TrainerExcerpt(BaseModel):
 
 
 class DebriefQuestion(BaseModel):
-    id: Code
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]{1,29}$")  # q1, q2 (T9)
     text: str = Field(min_length=15, max_length=200)
     objective_id: str
     notion_id: str  # une notion de l'objectif
@@ -1137,10 +1138,11 @@ class DesignOrigin(BaseModel):
     repairs: list[str] = Field(default_factory=list, max_length=30)
     warnings: list[str] = Field(default_factory=list, max_length=30)
     edits: int = 0
+    stages_ms: dict[DesignStage, int] = Field(default_factory=dict)  # durée de chaque étape jouée (T9)
 
 
 class Design(BaseModel):
-    """spec.design : présent seulement si le concept vient de l'IA (ADR 0008)."""
+    """spec.design : présent pour tout jeu sorti d'un job de conception, sections en repli comprises (T9)."""
 
     version: Literal[1] = 1
     brief: str = Field(min_length=20, max_length=2000)
@@ -1152,6 +1154,7 @@ class Design(BaseModel):
     unmet: list[str] = Field(default_factory=list, max_length=3)  # chacune <= 120 caractères
     rationale: dict[str, str] = Field(default_factory=dict)  # clés RATIONALE_KEYS, <= 160 caractères
     playability: dict[str, Any] = Field(default_factory=dict)  # sortie de design.playability
+    cast: list[CastAgent] = Field(default_factory=list, max_length=8)  # sortie de l'étape personnages (T9)
     origin: DesignOrigin
 
     @model_validator(mode="after")
@@ -1194,13 +1197,12 @@ class DesignRequest(BaseModel):
 
 # F3 de l'usine (ADR 0012 §1, livraison v0 en un appel factory.design) : clés de GameParams que régénère chaque
 # section ; toutes les autres, graine du jeu comprise, restent celles du jeu
-# Section « monde » (ADR 0013 §3.5) : ajoutée en T9 avec design.world, pas avant (elle ne régénérerait rien) :
-# FactorySection += "monde" ; FACTORY_SECTIONS["monde"] = frozenset({"world_plan", "ambiance"}) (annexe 0013 §5)
-FactorySection = Literal["entreprise", "objectifs", "personnages"]
+FactorySection = Literal["entreprise", "objectifs", "personnages", "monde"]  # monde : T9 (annexe 0013 §5 ter)
 FACTORY_SECTIONS: dict[str, frozenset[str]] = {
     "entreprise": frozenset({"theme", "company_name"}),
     "objectifs": frozenset({"difficulty", "tunings", "events", "event_plan"}),
     "personnages": frozenset({"agent_tone", "extra_agents"}),
+    "monde": frozenset({"buildings", "world_plan", "ambiance"}),
 }
 assert all(keys <= set(GameParams.model_fields) for keys in FACTORY_SECTIONS.values())
 
@@ -1671,8 +1673,28 @@ class SimSpec(BaseModel):
             texts += [("contexte", d.context)] + [(f"objectif {o.id}", o.text) for o in d.objectives]
             texts += [(f"question {q.id}", q.text) for q in d.debrief] + [("non couvert", u) for u in d.unmet]
             texts += [(f"justification {k}", v) for k, v in d.rationale.items()]
+            texts += [(f"personnage {c.agent_id}", f"{c.name} {c.backstory}") for c in d.cast]
         return [f"{where} : ni chiffre ni lien dans un texte conçu" for where, text in texts
                 if forbidden_in_text(text)]  # fmt: skip
+
+    def _cast_errors(self, design: Design, pack: dict[str, Any]) -> list[str]:
+        """design.cast : PNJ de spec.agents, sans doublon, caractère du pack, fiche recopiée dans spec.agents."""
+        agents = {a.id: a for a in self.agents}
+        traits = set(pack.get("personalities", {}))
+        errors, seen = [], set()
+        for c in design.cast:
+            if c.agent_id in seen:
+                errors.append(f"personnage en double : {c.agent_id}")
+            seen.add(c.agent_id)
+            agent = agents.get(c.agent_id)
+            if agent is None:
+                errors.append(f"personnage inconnu : {c.agent_id}")
+                continue
+            if c.personality not in traits:
+                errors.append(f"caractère inconnu : {c.personality}")
+            if (agent.name, agent.personality.id, agent.backstory) != (c.name, c.personality, c.backstory):
+                errors.append(f"personnage {c.agent_id} : différent de spec.agents")
+        return errors
 
     def _design_errors(self, pack: dict[str, Any], ids: dict[str, set[str]]) -> list[str]:
         """Cohérence de spec.design avec les modules, notions et indicateurs de la spec et du pack."""
@@ -1702,6 +1724,7 @@ class SimSpec(BaseModel):
             declared = [pack_notions[n]["indicators"] for n in o.notion_ids if "indicators" in pack_notions.get(n, {})]
             if declared and o.indicator not in {i for allowed in declared for i in allowed}:
                 errors.append(f"objectif {o.id} : l'indicateur {o.indicator} n'illustre aucune de ses notions")
+        errors += self._cast_errors(design, pack)
         by_id = {o.id: o for o in design.objectives}
         for q in design.debrief:
             objective = by_id.get(q.objective_id)
@@ -1902,6 +1925,11 @@ def _check_pack(pack_id: str, pack: dict[str, Any]) -> None:
     names = [s["kind"] for s in stations]
     if len(set(names)) != len(names) or "machine" in names:
         raise ValueError(f"pack {pack_id} : type de poste en double ou réservé (« machine » est créé par machine)")
+    wear = pack.get("criteria", {}).get("breakdowns_avoided")  # D17, lu par generation.apply_rules
+    if wear is not None:
+        allowed = {"label", "op", "target", "unit", "margin", "applies_when", "rule", "status", "note"}
+        if not {"label", "op", "target", "rule"} <= set(wear) <= allowed or wear["op"] != ">=":
+            raise ValueError(f"pack {pack_id} : criteria.breakdowns_avoided : clés {sorted(allowed)}, op >=")
     try:
         _check_design_keys(pack_id, pack)
         _check_world_keys(pack_id, pack)

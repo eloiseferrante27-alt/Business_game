@@ -92,7 +92,7 @@ async def test_spec_write_refuses_unknown_modified_or_unlinked_excerpts(monkeypa
             await env.client.put(url, json=_spec(doc), headers=head)
         ).status_code == 200  # brouillon : non validé accepté
         changed = await env.client.put(url, json=_spec(doc, text="Texte modifié."), headers=head)
-        assert changed.status_code == 422 and "texte ou titre différent" in changed.json()["detail"]["errors"][0]
+        assert changed.status_code == 422 and "texte, titre ou page différent" in changed.json()["detail"]["errors"][0]
         retitled = await env.client.put(url, json=_spec(doc, title="Autre"), headers=head)
         assert retitled.status_code == 422
         async with get_sessionmaker()() as session:  # passage disparu de la base : inconnu

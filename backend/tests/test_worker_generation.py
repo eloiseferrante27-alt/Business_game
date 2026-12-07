@@ -10,8 +10,10 @@ from gmix.db import get_engine, get_sessionmaker
 from gmix.db.models import BusinessGame, GameStatus, GenerationJob, JobStatus, User, UserRole
 from gmix.game.generation import generate
 from gmix.game.spec import GameParams, default_params, load_pack
+from gmix.llm.design_team import DesignResult
 from gmix.llm.factory_design import FactoryDesign
 from gmix.messaging.envelope import Envelope
+from gmix.rag.excerpts import ExcerptHit
 from gmix.workers import generation
 
 BRIEF = "Une usine de vélos, cadence modérée, avec des pannes machine."
@@ -45,13 +47,34 @@ def _command(user_id, game_id, job_id) -> Envelope:  # noqa: ANN001
                     payload={"job_id": str(job_id), "game_id": str(game_id)})  # fmt: skip
 
 
-async def _run_case(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def fake_design(llm, brief, *, seed=0, pack_id="usine", keep=None, note=None, current=None):  # noqa: ANN001
-        assert brief == BRIEF
-        return FactoryDesign(params=default_params(pack_id), fallback=False,
-                             attempts=1, model="fake", prompt_tokens=3, completion_tokens=4)  # fmt: skip
+async def _run_case(monkeypatch: pytest.MonkeyPatch, mode: str = "ok") -> None:
+    seen: dict = {}
+    hit = ExcerptHit(id="d#1", document_id="d", title="t", n=1, page=None, text="x", score=1.0)
 
-    monkeypatch.setattr(generation, "design_factory", fake_design)
+    async def fake_run_design(llm, inp, *, progress, **kw):  # noqa: ANN001
+        seen["inp"] = inp
+        await progress("domaine", 10, 1)
+        spec = generate(GameParams(**default_params("usine")))
+        return DesignResult(
+            spec=spec,
+            sections={"concept": "repli" if mode == "fallback" else "ia"},
+            stages_ms={},
+            unmet=[],
+            reasons=[],
+            warnings=[],
+            attempts=2,
+            model="fake",
+            tokens=7,
+            duration_ms=5,
+            pack="finance_entreprise" if mode == "pack" else "usine",
+            fallback=mode == "fallback",
+        )
+
+    async def fake_excerpts(llm, game_id, brief):  # noqa: ANN001
+        return [hit]
+
+    monkeypatch.setattr(generation, "run_design", fake_run_design)
+    monkeypatch.setattr(generation, "_excerpts", fake_excerpts)
     async with get_sessionmaker()() as session:
         user_id, game_id, job_id = await _seed(session)
     bus = Bus()
@@ -61,11 +84,16 @@ async def _run_case(monkeypatch: pytest.MonkeyPatch) -> None:
         await generation.process(cmd, None, bus)  # rejeu : ignoré
         types = [e.type for e in bus.sent]
         assert types[-1] == "generation.completed" and types.count("generation.completed") == 1
+        assert "generation.progress" in types and seen["inp"].excerpts == [hit] and seen["inp"].brief == BRIEF
         assert all(e.client_id == str(user_id) and e.correlation_id == game_id for e in bus.sent)
+        done = bus.sent[-1].payload
+        assert done["sections"] and done["pack"] and done["fallback"] is (mode == "fallback")
         async with get_sessionmaker()() as session:
             game, job = await session.get(BusinessGame, game_id), await session.get(GenerationJob, job_id)
             assert (game.status, game.spec_version, job.status) == (GameStatus.DRAFT, 1, JobStatus.SUCCEEDED)
-            assert job.usage["design"]["model"] == "fake" and game.review["fallback"] is False
+            assert job.usage["design"]["model"] == "fake" and game.review["fallback"] is (mode == "fallback")
+            if mode == "pack":
+                assert game.domain_slug != "supply-chain"
         with pytest.raises(ValueError):
             await generation.process(Envelope(type="x", source="t", payload={"job_id": "?"}), None, bus)  # type: ignore[arg-type]
     finally:
@@ -77,9 +105,10 @@ async def _run_case(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.integration
-def test_process_with_fake_llm(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("mode", ["ok", "fallback", "pack"])
+def test_process_with_fake_llm(monkeypatch: pytest.MonkeyPatch, mode: str) -> None:
     """Base réelle requise (PostgreSQL), pas Kafka ni Ollama."""
-    asyncio.run(_run_case(monkeypatch))
+    asyncio.run(_run_case(monkeypatch, mode))
 
 
 async def _seed_regen(kind: str, section: str) -> tuple[uuid.UUID, uuid.UUID, uuid.UUID, dict]:
@@ -184,13 +213,18 @@ def test_regenerate_drops_stale_layout_edits(monkeypatch: pytest.MonkeyPatch) ->
 def test_design_applies_fixed(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: dict = {}
 
-    async def fake_design(llm, brief, *, seed=0, pack_id="usine", keep=None, note=None, current=None):  # noqa: ANN001
-        seen["keep"] = keep
-        seen["current"] = current
-        return FactoryDesign(params=default_params(pack_id) | keep, fallback=False, attempts=1, model="fake")
+    async def fake_run_design(llm, inp, *, progress, **kw):  # noqa: ANN001
+        seen["keep"] = inp.keep
+        spec = generate(GameParams(**(default_params("usine") | inp.keep)))
+        return DesignResult(spec=spec, sections={}, stages_ms={}, unmet=[], reasons=[], warnings=[], attempts=1,
+                            model="fake", tokens=0, duration_ms=0, pack="usine")  # fmt: skip
+
+    async def no_excerpts(llm, game_id, brief):  # noqa: ANN001
+        return []
 
     async def run() -> None:
-        monkeypatch.setattr(generation, "design_factory", fake_design)
+        monkeypatch.setattr(generation, "run_design", fake_run_design)
+        monkeypatch.setattr(generation, "_excerpts", no_excerpts)
         async with get_sessionmaker()() as session:
             user_id, game_id, job_id = await _seed(session)
             game = await session.get(BusinessGame, game_id)
@@ -198,7 +232,7 @@ def test_design_applies_fixed(monkeypatch: pytest.MonkeyPatch) -> None:
             await session.commit()
         try:
             await generation.process(_command(user_id, game_id, job_id), None, Bus())  # type: ignore[arg-type]
-            assert seen["keep"] == {"weeks": 8, "players_min": 3, "players_max": 4} and seen["current"] is None
+            assert seen["keep"] == {"weeks": 8, "players_min": 3, "players_max": 4}
             async with get_sessionmaker()() as session:
                 assert (await session.get(BusinessGame, game_id)).spec["params"]["weeks"] == 8
         finally:

@@ -435,7 +435,7 @@ criteria:
     margin_lines: 2
     status: calibre
     note: >-
-      Compte attendu de moteur-jeu : somme de history[].stockouts sur toute la partie (jours-ligne arrêtés faute de
+      Compte du moteur (factory_game, bilan) : somme de history[].stockouts sur toute la partie (jours-ligne arrêtés faute de
       matière), et non plus la dernière semaine ; non atteint si aucun produit n'est sorti de la partie (good_share
       None chaque semaine), sinon le joueur passif, qui n'a jamais lancé d'OF, l'atteindrait. Partiel : 2 jours-ligne
       (un jour sur les deux lignes), 6 en expert, pour 2 lignes. Calibrage valable pour le fournisseur standard à la
@@ -456,6 +456,36 @@ criteria:
       pilote (generation.py), donc tout coût nouveau du pilote (pièces, possession) déplace la cible, le critère et
       le texte de game_rules.objectifs ; 6 références sur 12 changées le 28/11/2026, attendu. Le recomplètement des
       pièces est corrigé depuis (maintenance.pieces.niveau_service) : références régénérées le 28/11 après ce correctif.
+  # D17 (audit T0, docs/audits/liste-a-signer.md), lu par generation.apply_rules (BREAKDOWNS_MIN = 4).
+  breakdowns_avoided:
+    label: Pannes évitées au goulot
+    op: ">="
+    target: 50
+    unit: "%"
+    margin: {decouverte: 40, equilibre: 40, expert: 40}
+    applies_when: >-
+      module maintenance joué, goulot à usure (weibull_shape > 1) et au moins 4 pannes attendues au goulot sans
+      préventif dans la partie du pilote automatique
+    rule: "Pannes évitées au goulot : part des pannes attendues d'après le MTBF que l'entretien préventif a évitées ; objectif d'au moins {breakdowns_avoided:g} %."
+    status: calibre
+    note: >-
+      Valeur = (attendues - observées) ÷ attendues x 100, bornée à [0, 100], sur toute la partie et tous les goulots
+      à usure : attendues = heures de marche du goulot ÷ (MTBF x mtbf_factor), observées = pannes du goulot (calcul
+      du bilan, factory_game._wear et bottleneck_wear). Source de la formule : MTBF = temps de marche ÷ nombre de
+      pannes (wikipedia-en-mean-time-between-failures l.14) ; à forme > 1, le taux de panne croît avec l'âge
+      (nist-sematech-weibull l.76-78) et le préventif a un effet ; à forme 1 (taux constant), aucun critère. Cible
+      50 % et partiel 10 % (marge 40) : calibrés le 07/12/2026, non sourcés. Le pilote fait déjà le préventif
+      maximal (un par semaine sur chaque goulot, mode « goulot ») : son écart vient du hasard des pannes, environ
+      racine(attendues) pannes, soit 40 points à 6 attendues (même ordre que le seuil 2 x racine(attendues) de
+      bottleneck_wear). Mesure, graines 1 à 36, 1 et 3 produits (expert : forme 1, critère absent) : pilote 66 à
+      100 % en découverte, 12 à 100 % en équilibré (78 % des parties au moins 50 %) ; même pilote sans préventif :
+      0 à 51 % (2 % des parties au moins 50 %). Avec l'ancien partiel de 25 %, 4 parties sur 72 en équilibré
+      (dont la graine 5 à un produit, 19,4 %) devenaient injouables. Seuil de 4 pannes attendues : au-dessous, une
+      panne de plus ou de moins déplace la valeur de plus de 25 points. Goulot sans
+      marche dans la partie jouée (aucune panne attendue) : non atteint, comme le critère des ruptures. J04, graine
+      404 : (11,7 - 1) ÷ 11,7 = 91 % au pilote ; joueur passif (aucun OF, goulot à l'arrêt) : non atteint, graines
+      5 à 8, 3 difficultés, 1 et 3 produits. Refus : si le joueur passif atteint tous les critères, celui-ci compris, la génération refuse le jeu
+      (playable faux) au lieu d'avertir (generation.autopilot_check, PASSIVE_WINS_WARNING).
 
 # Règles à cocher (annexe 0010 §6), gabarits lus par generation.apply_rules (clés : weeks, company, otif, trs,
 # stockouts, cash_final, initial_cash). Seulement des mécaniques que le moteur applique ; la règle d'annulation de
@@ -480,8 +510,8 @@ game_rules:
   - id: pilote_automatique
     text: "Un module sans joueur est tenu par le pilote automatique : point de commande, lancement d'OF par campagne, préventif sur le goulot."
 
-# Alertes de l'usine (annexe 0010 §2), lues par factory_game._alerts (une alerte absente d'ici n'est pas émise),
-# sauf cash_negative et event, encore écrites en dur par engine.common_alerts (annexe 0010 §12, moteur-jeu). Seuils
+# Alertes de l'usine (annexe 0010 §2), lues par factory_game._alerts (une alerte absente d'ici n'est pas émise) ;
+# cash_negative et event sont lues par engine.common_alerts (gabarit par défaut si le pack ne les déclare pas). Seuils
 # et textes ne prennent que des faits calculés par le moteur ({clés} = champs de la vue) ; 120 caractères au plus
 # après substitution. Pas d'alerte d'usure : aucun seuil sourcé.
 alerts:
@@ -607,7 +637,7 @@ values:
       3 matières, le pilote commande des camions de 6 palettes dans l'ordre c1, c2, c3 ; le point de commande vaut
       7 palettes par matière ((3 + 1 + 2) jours x 1,1 palette par jour), les deux premières prennent le magasin et la
       troisième manque (4 à 16 jours-ligne de rupture en équilibré et en expert). 30 palettes ne tiennent pas dans la
-      zone stock_mp (5 racks et la préparation des kits) : capacité gardée. Règle confiée à moteur-jeu (pilote
+      zone stock_mp (5 racks et la préparation des kits) : capacité gardée. Règle codée (factory_game, pilote
       automatique) : camion d'une matière borné à sa part du magasin moins son point de commande, au moins le minimum
       du fournisseur ; à 1 produit 24 - 12 > 6, camion de 6 inchangé.
   stock_mp.chariots: {value: 1, unit: chariot, status: exemple, note: "Cahier §3.2 : chariot de 1 200 kg (batterie : tranche 2)."}
@@ -717,7 +747,7 @@ values:
       27/11/2026 (étape 7 T4b) : à 3 produits et 3 lignes, 20 palettes tiennent 1,4 jour de demande et chaque produit
       y garde sa palette entamée ; l'entrepôt plein bloque l'emballage jusqu'au camion du client (OTIF du pilote 25 à
       79 % en expert). À 30 palettes (même couverture en jours, loi de Little, wikipedia-en-little-s-law : stock =
-      débit x temps de séjour), OTIF 97 à 100 %. Règle confiée à moteur-jeu (factory_generation) : capacité =
+      débit x temps de séjour), OTIF 97 à 100 %. Règle codée (factory_generation) : capacité =
       20 x max(lignes, 2) / 2, soit 20 à 1 et 2 lignes (référence inchangée), 30 à 3 lignes.
   entrepot_pf.lignes_cahier: {value: 2, unit: ligne, status: exemple, note: "Cahier §4 : l'entrepôt de 20 palettes sert l'usine du cahier à 2 lignes. Base de la règle de capacité ci-dessus (entrepot_pf.capacite_palettes), à lire par factory_generation."}
   entrepot_pf.chargement_min_palette: {value: 2, unit: min par palette, status: exemple, note: "Cahier §4."}
@@ -1023,7 +1053,7 @@ values:
       produit ; vue par produit : panneau par_produit (factory.by_product). Ouvert à l'étape 7 du plan T4b
       (27/11/2026). À 3 produits (3 lignes), magasin MP et entrepôt PF du cahier (24 et 20 palettes, dimensionnés
       pour 2 lignes) bloquent le pilote en équilibré et en expert : voir entrepot_pf.capacite_palettes et
-      stock_mp.capacite_palettes (calibrage confié à moteur-jeu).
+      stock_mp.capacite_palettes (calibrages codés).
   limites.fournisseurs:
     status: calibre
     note: >-
@@ -1381,8 +1411,8 @@ themes:
 
 # Départements (cahier §1 et image « Chaque département a ses agents ») : 8 dans l'usine, 2 externes, plus le quai
 # partagé, zone sans agent ni poste (annexe §5, 29/10). area = x_min, z_min, x_max, z_max (m).
-# Un agent parlant par département du cahier ; `facts` = clé de engine._FACTS (à
-# écrire par moteur-jeu, étape 6) ; le commentaire « dit » liste les faits attendus, tous calculés par le moteur
+# Un agent parlant par département du cahier ; `facts` = clé de engine._FACTS (étendu
+# par factory_game) ; le commentaire « dit » liste les faits attendus, tous calculés par le moteur
 # (aucun chiffre inventé), une ou deux phrases chacun. Le placeur pose les éléments selon le `block` du
 # département (bord, rayonnages, ligne, site), leur `role` et `front` ; une zone externe déclare `site` au lieu
 # de `area`. Il trace la zone (prop_floor_zone, ref dept:<id>) et place les lignes dans `production`. `ref: mp`

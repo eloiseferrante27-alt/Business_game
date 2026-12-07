@@ -1,0 +1,800 @@
+[
+ {
+  "id": "V01",
+  "pack": "usine",
+  "fp": "36ddcb70e3ad",
+  "s": 31.843,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "ia",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 10461,
+   "concept": 4405,
+   "simulation": 787,
+   "monde": 1740,
+   "placement": 567,
+   "personnages": 8316,
+   "parcours": 5095,
+   "controle": 468
+  },
+  "attempts": 5,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [],
+  "buildings": [
+   [
+    "hall_production",
+    [
+     "production",
+     "qualite",
+     "emballage",
+     "maintenance",
+     "pilotage",
+     "reception",
+     "quai",
+     "stock_mp",
+     "entrepot_pf"
+    ]
+   ]
+  ],
+  "counts": [
+   1,
+   1,
+   3
+  ],
+  "clients": 0,
+  "title": "Atelier de Soudure : Comprendre la Traçabilité de la Commande",
+  "unmet": []
+ },
+ {
+  "id": "V02",
+  "pack": "usine",
+  "fp": "82756c217eb8",
+  "s": 36.248,
+  "sections": {
+   "domain": "ia",
+   "concept": "repli",
+   "world": "ia",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 1003,
+   "concept": 14467,
+   "simulation": 499,
+   "monde": 2309,
+   "placement": 874,
+   "personnages": 7989,
+   "parcours": 8583,
+   "controle": 520
+  },
+  "attempts": 7,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "tentative 1 : params : Value error, clients : au moins un par produit (3 produits, 2 clients)",
+   "tentative 2 : params : Value error, clients : au moins un par produit (3 produits, 2 clients)",
+   "tentative 3 : params : Value error, clients : au moins un par produit (3 produits, 2 clients)",
+   "repli sur les paramètres par défaut du pack"
+  ],
+  "buildings": [
+   [
+    "hall_production",
+    [
+     "reception",
+     "stock_mp",
+     "production",
+     "qualite",
+     "emballage",
+     "maintenance",
+     "pilotage",
+     "quai",
+     "entrepot_pf"
+    ]
+   ]
+  ],
+  "counts": [
+   1,
+   2,
+   3
+  ],
+  "clients": 0,
+  "title": "Gestion des stocks et des délais dans un campus universitaire",
+  "unmet": []
+ },
+ {
+  "id": "V03",
+  "pack": "usine",
+  "fp": "cddc98d6d156",
+  "s": 24.169,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "ia",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 872,
+   "concept": 3724,
+   "simulation": 1155,
+   "monde": 1559,
+   "placement": 2041,
+   "personnages": 721,
+   "parcours": 8703,
+   "controle": 5390
+  },
+  "attempts": 5,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [],
+  "buildings": [
+   [
+    "hall_production",
+    [
+     "production",
+     "qualite",
+     "emballage",
+     "maintenance",
+     "pilotage"
+    ]
+   ],
+   [
+    "entrepot",
+    [
+     "reception",
+     "stock_mp",
+     "quai",
+     "entrepot_pf"
+    ]
+   ]
+  ],
+  "counts": [
+   2,
+   3,
+   5
+  ],
+  "clients": 2,
+  "title": "Optimisation des flux de production et de maintenance",
+  "unmet": []
+ },
+ {
+  "id": "V04",
+  "pack": "usine",
+  "fp": "f22a763202c5",
+  "s": 45.261,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "ia",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 2399,
+   "concept": 6055,
+   "simulation": 3384,
+   "monde": 3159,
+   "placement": 3744,
+   "personnages": 10873,
+   "parcours": 12316,
+   "controle": 3326
+  },
+  "attempts": 5,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [],
+  "buildings": [
+   [
+    "hall_production",
+    [
+     "production",
+     "qualite",
+     "emballage",
+     "maintenance",
+     "reception",
+     "quai",
+     "stock_mp",
+     "entrepot_pf",
+     "pilotage"
+    ]
+   ]
+  ],
+  "counts": [
+   3,
+   3,
+   8
+  ],
+  "clients": 4,
+  "title": "Optimisation du cycle de production et de maintenance avec un focus sur la fiabï",
+  "unmet": []
+ },
+ {
+  "id": "V05",
+  "pack": "usine",
+  "fp": "70480f7d23f9",
+  "s": 29.103,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "ia",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 2674,
+   "concept": 6419,
+   "simulation": 3052,
+   "monde": 3018,
+   "placement": 3069,
+   "personnages": 1115,
+   "parcours": 8100,
+   "controle": 1651
+  },
+  "attempts": 5,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [],
+  "buildings": [
+   [
+    "hall_production",
+    [
+     "production",
+     "qualite",
+     "emballage",
+     "maintenance",
+     "pilotage",
+     "reception",
+     "quai",
+     "stock_mp",
+     "entrepot_pf"
+    ]
+   ]
+  ],
+  "counts": [
+   2,
+   2,
+   4
+  ],
+  "clients": 2,
+  "title": "Optimiser la gestion des stocks et la fiabilité des fournisseurs",
+  "unmet": []
+ },
+ {
+  "id": "V06",
+  "pack": "usine",
+  "fp": "fd78ce6856ce",
+  "s": 21.703,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "ia",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 1390,
+   "concept": 5005,
+   "simulation": 2303,
+   "monde": 2451,
+   "placement": 1825,
+   "personnages": 1451,
+   "parcours": 6038,
+   "controle": 1235
+  },
+  "attempts": 5,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [],
+  "buildings": [
+   [
+    "hall_production",
+    [
+     "production",
+     "qualite",
+     "emballage",
+     "reception",
+     "stock_mp",
+     "quai",
+     "entrepot_pf",
+     "maintenance",
+     "pilotage"
+    ]
+   ]
+  ],
+  "counts": [
+   1,
+   2,
+   3
+  ],
+  "clients": 0,
+  "title": "Pilotage de la production et de la maintenance",
+  "unmet": []
+ },
+ {
+  "id": "V07",
+  "pack": "usine",
+  "fp": "d8b0bd08e696",
+  "s": 33.519,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "ia",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 1154,
+   "concept": 5623,
+   "simulation": 3128,
+   "monde": 3585,
+   "placement": 3843,
+   "personnages": 6136,
+   "parcours": 8467,
+   "controle": 1578
+  },
+  "attempts": 5,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [],
+  "buildings": [
+   [
+    "hall_production",
+    [
+     "production",
+     "qualite",
+     "emballage",
+     "reception",
+     "stock_mp",
+     "quai",
+     "entrepot_pf",
+     "maintenance",
+     "pilotage"
+    ]
+   ]
+  ],
+  "counts": [
+   3,
+   3,
+   6
+  ],
+  "clients": 4,
+  "title": "Gestion des stocks et optimisation du cycle de production",
+  "unmet": []
+ },
+ {
+  "id": "V08",
+  "pack": "finance_entreprise",
+  "fp": "816ffaaf7479",
+  "s": 23.482,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "repli",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 1214,
+   "concept": 4850,
+   "simulation": 2434,
+   "monde": 7079,
+   "personnages": 593,
+   "parcours": 5106,
+   "controle": 2203
+  },
+  "attempts": 7,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "design.world tentative 1 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world tentative 2 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world tentative 3 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world : repli après 3 tentatives"
+  ],
+  "buildings": [],
+  "counts": [
+   1,
+   3,
+   3
+  ],
+  "clients": 0,
+  "title": "Analyse des délais de paiement et de l'efficacité du crédit clients",
+  "unmet": []
+ },
+ {
+  "id": "V09",
+  "pack": "usine",
+  "fp": "eed021b9f0e3",
+  "s": 34.171,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "ia",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 1404,
+   "concept": 4379,
+   "simulation": 1812,
+   "monde": 2046,
+   "placement": 2823,
+   "personnages": 8635,
+   "parcours": 9375,
+   "controle": 3694
+  },
+  "attempts": 5,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [],
+  "buildings": [
+   [
+    "entrepot",
+    [
+     "stock_mp",
+     "reception",
+     "quai",
+     "entrepot_pf"
+    ]
+   ],
+   [
+    "hall_production",
+    [
+     "production",
+     "qualite",
+     "emballage",
+     "maintenance",
+     "pilotage"
+    ]
+   ]
+  ],
+  "counts": [
+   1,
+   3,
+   3
+  ],
+  "clients": 2,
+  "title": "Optimisation de la chaîne logistique minimaliste",
+  "unmet": [
+   "La comptabilité et la finance ne sont pas simulées dans cette usine."
+  ]
+ },
+ {
+  "id": "V10",
+  "pack": "usine",
+  "fp": "82756c217eb8",
+  "s": 44.637,
+  "sections": {
+   "domain": "ia",
+   "concept": "repli",
+   "world": "ia",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 1992,
+   "concept": 20223,
+   "simulation": 1449,
+   "monde": 3225,
+   "placement": 749,
+   "personnages": 10835,
+   "parcours": 5423,
+   "controle": 736
+  },
+  "attempts": 7,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "tentative 1 : params : Value error, clients : au moins un par produit (3 produits, 2 clients)",
+   "tentative 2 : params : Value error, clients : au moins un par produit (3 produits, 2 clients)",
+   "tentative 3 : params : Value error, clients : au moins un par produit (3 produits, 2 clients)",
+   "repli sur les paramètres par défaut du pack"
+  ],
+  "buildings": [
+   [
+    "hall_production",
+    [
+     "production",
+     "qualite",
+     "emballage",
+     "reception",
+     "quai",
+     "stock_mp",
+     "entrepot_pf",
+     "maintenance",
+     "pilotage"
+    ]
+   ]
+  ],
+  "counts": [
+   1,
+   2,
+   3
+  ],
+  "clients": 0,
+  "title": "Analyser les flux de production et la fiabilité des fournisseurs",
+  "unmet": []
+ },
+ {
+  "id": "V11",
+  "pack": "usine",
+  "fp": "d8b0bd08e696",
+  "s": 40.455,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "ia",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 1891,
+   "concept": 6667,
+   "simulation": 5152,
+   "monde": 2798,
+   "placement": 3706,
+   "personnages": 9522,
+   "parcours": 8525,
+   "controle": 2190
+  },
+  "attempts": 5,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [],
+  "buildings": [
+   [
+    "hall_production",
+    [
+     "production",
+     "qualite",
+     "emballage",
+     "reception",
+     "quai",
+     "stock_mp",
+     "entrepot_pf",
+     "maintenance",
+     "pilotage"
+    ]
+   ]
+  ],
+  "counts": [
+   3,
+   3,
+   6
+  ],
+  "clients": 4,
+  "title": "Gestion de la production face aux aléas et à la résilience",
+  "unmet": []
+ },
+ {
+  "id": "V12",
+  "pack": "usine",
+  "fp": "8f4df6466d51",
+  "s": 60.442,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "ia",
+   "cast": "repli",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 2040,
+   "concept": 6233,
+   "simulation": 1924,
+   "monde": 2539,
+   "placement": 1904,
+   "personnages": 32553,
+   "parcours": 11400,
+   "controle": 1845
+  },
+  "attempts": 7,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "design.cast tentative 1 : nom en double : cécile",
+   "design.cast tentative 2 : nom en double : antoine | nom en double : cécile | nom en double : julien",
+   "design.cast tentative 3 : nom en double : antoine | nom en double : cécile | nom en double : julien | nom en double : thibault",
+   "design.cast : repli après 3 tentatives"
+  ],
+  "buildings": [
+   [
+    "hall_production",
+    [
+     "production",
+     "qualite",
+     "emballage",
+     "reception",
+     "quai",
+     "stock_mp",
+     "entrepot_pf",
+     "maintenance",
+     "pilotage"
+    ]
+   ]
+  ],
+  "counts": [
+   1,
+   2,
+   4
+  ],
+  "clients": 2,
+  "title": "Optimisation du cycle de production et de gestion des stocks",
+  "unmet": []
+ },
+ {
+  "id": "F01",
+  "pack": "finance_entreprise",
+  "fp": "25cc55a387a6",
+  "s": 44.595,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "repli",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 2084,
+   "concept": 7134,
+   "simulation": 2635,
+   "monde": 9546,
+   "personnages": 12227,
+   "parcours": 8357,
+   "controle": 2608
+  },
+  "attempts": 7,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "design.world tentative 1 : plan du monde : reception et quai dans deux bâtiments (règle together) | plan du monde : entrepot_pf et quai dans deux bâtiments (règle together)",
+   "design.world tentative 2 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world tentative 3 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world : repli après 3 tentatives"
+  ],
+  "buildings": [],
+  "counts": [
+   1,
+   1,
+   3
+  ],
+  "clients": 0,
+  "title": "Gestion du poste clients et optimisation de la trésorerie",
+  "unmet": []
+ },
+ {
+  "id": "F02",
+  "pack": "finance_entreprise",
+  "fp": "25cc55a387a6",
+  "s": 27.581,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "repli",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 2204,
+   "concept": 6075,
+   "simulation": 2056,
+   "monde": 8511,
+   "personnages": 944,
+   "parcours": 6405,
+   "controle": 1382
+  },
+  "attempts": 7,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "design.world tentative 1 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world tentative 2 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world tentative 3 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world : repli après 3 tentatives"
+  ],
+  "buildings": [],
+  "counts": [
+   1,
+   1,
+   3
+  ],
+  "clients": 0,
+  "title": "Analyse financière et gestion de trésorerie",
+  "unmet": [
+   "La comptabilité et la finance ne sont pas simulées dans cette usine."
+  ]
+ },
+ {
+  "id": "F03",
+  "pack": "finance_entreprise",
+  "fp": "25cc55a387a6",
+  "s": 45.57,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "repli",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 1176,
+   "concept": 5213,
+   "simulation": 1982,
+   "monde": 8232,
+   "personnages": 11841,
+   "parcours": 14155,
+   "controle": 2968
+  },
+  "attempts": 7,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "design.world tentative 1 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world tentative 2 : plan du monde : reception et stock_mp dans deux bâtiments (règle together)",
+   "design.world tentative 3 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world : repli après 3 tentatives"
+  ],
+  "buildings": [],
+  "counts": [
+   1,
+   1,
+   3
+  ],
+  "clients": 0,
+  "title": "Apprendre à gérer la trésorerie et les paiements de fournisseurs",
+  "unmet": [
+   "La comptabilité et la finance ne sont pas simulées dans cette usine."
+  ]
+ },
+ {
+  "id": "F04",
+  "pack": "finance_entreprise",
+  "fp": "9320faab89bf",
+  "s": 60.33,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "repli",
+   "cast": "repli",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 1634,
+   "concept": 5286,
+   "simulation": 1709,
+   "monde": 7689,
+   "personnages": 33860,
+   "parcours": 7118,
+   "controle": 3030
+  },
+  "attempts": 9,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "design.world tentative 1 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world tentative 2 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world tentative 3 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world : repli après 3 tentatives",
+   "design.cast tentative 1 : nom en double : claude",
+   "design.cast tentative 2 : nom en double : claude",
+   "design.cast tentative 3 : nom en double : claude",
+   "design.cast : repli après 3 tentatives"
+  ],
+  "buildings": [],
+  "counts": [
+   1,
+   1,
+   3
+  ],
+  "clients": 0,
+  "title": "Calcul du taux de rendement et analyse du risque client",
+  "unmet": [
+   "La comptabilité et la finance ne sont pas simulées dans cette usine."
+  ]
+ }
+]

@@ -2,6 +2,7 @@
 
 > Source : Wikipédia (fr), « Taux de rendement synthétique », révision 234398211 : https://fr.wikipedia.org/wiki/Taux_de_rendement_synth%C3%A9tique?oldid=234398211
 > Licence : CC BY-SA 4.0 (attribution : contributeurs de Wikipédia). Texte brut converti (API extraits), consulté le 2026-11-21.
+> Équivalence : le TRS correspond à l'OEE (overall equipment effectiveness) de la fiche wikipedia-en-overall-equipment-effectiveness ; TRS = OEE = disponibilité x performance x qualité, 100 % = référence théorique.
 > Note : la page renvoie à la norme NF E60-182 (payante) sans la reproduire et dit que la prise en compte des pauses varie selon les organisations.
 
 Le taux de rendement synthétique (ou TRS) est un indicateur destiné à suivre le taux d'utilisation de machines.

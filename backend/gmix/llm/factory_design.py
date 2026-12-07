@@ -91,7 +91,15 @@ def _variables(
         "events_levels": "\n".join(f"- {k} : {v['label']}" for k, v in pack["events_levels"].items()),
         "tones": "\n".join(f"- {k} : {v['label']}" for k, v in pack["agent_tones"].items()),
         "network": "\n".join(f"- {k} : {' ou '.join(v['distances'])}" for k, v in sites.items()) or "aucun choix",
+        "scale": "\n".join(f"- {k} : de {lo} à {hi}" for k, (lo, hi) in _scale(pack).items()) or "aucun choix",
     }
+
+
+def _scale(pack: dict[str, Any]) -> dict[str, tuple[int, int]]:
+    """Tailles choisissables (T9) : produits, fournisseurs, clients dont la borne du pack s'ouvre (min < max)."""
+    limits = pack.get("limits", {})
+    keys = ("products", "suppliers", "clients")
+    return {k: (limits[k][0], limits[k][1]) for k in keys if k in limits and limits[k][0] < limits[k][1]}
 
 
 def _network_sites(pack: dict[str, Any]) -> dict[str, Any]:
@@ -140,6 +148,8 @@ def design_schema(pack: dict[str, Any], keep: dict[str, Any] | None = None, late
             props[f"option_{p['id']}"] = {"type": "integer", "minimum": p["min"], "maximum": p["max"]}
     if sites := _network_sites(pack):
         props["network"] = obj({k: enum(v["distances"]) for k, v in sites.items()})
+    for k, (lo, hi) in _scale(pack).items():
+        props[k] = {"type": "integer", "minimum": lo, "maximum": hi}
     keep = keep or {}
     drop = {k for k in keep if k in props} | (
         {p for p in props if p.startswith("option_")} if "options" in keep else set()
@@ -156,6 +166,7 @@ def _params_from(
     tunings = {k: v for k, v in (data.get("tunings") or {}).items() if v != difficulty}  # égal au profil = sans effet
     chosen = {k: data[k] for k in ("theme", "modules", "extra_agents", "agent_tone", "difficulty", "weeks", "events",
                                    "event_plan", "network") if k in data}  # fmt: skip
+    chosen |= {k: data[k] for k in _scale(pack) if k in data}
     return GameParams.model_validate(
         {**base, **chosen, "options": options, "tunings": tunings, "seed": seed, **keep}
     )  # keep l'emporte

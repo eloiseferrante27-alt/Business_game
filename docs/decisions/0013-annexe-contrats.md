@@ -1231,8 +1231,216 @@ Notes :
   passage 1 non validé -> publication 409, validation -> 200 ; joueur 403 sur `POST /documents`. L'autre formateur
   (404) reste testé en pytest (note 3).
 
+## 5 ter. Tranche T9 : équipe d'agents de conception (07/12, architecte, fait foi sur l'ADR §3.2, ici §5 et §6)
+
+État au 07/12 : le worker `generation` fait un seul appel `factory.design`, puis `generate` ; la spec n'a pas de
+`design` (clé `null`), aucun texte n'est conçu, `document_ids` est ignoré, `POST /games/designs` refuse tout pack
+autre que `usine`, `PUT /games/{id}/params` perd `trainer_excerpts`. `topics.py` reste inchangé (aucun topic nouveau).
+
+### Écarts avec l'ADR §3.2 (chacun a un effet mesuré ou retire un appel sans effet)
+
+1. Étape 1 sans RAG du corpus : les notions du pack portent déjà leur fiche. Elle choisit le pack et les passages
+   du formateur. Elle n'appelle le modèle que si `packs` a 2 entrées ou plus, ou si la recherche trouve au moins un
+   passage ; sinon elle est déterministe (`domain: repli`, compté à part dans les mesures).
+2. Étape 2 garde la tâche `factory.design` (prompt v6) : ses mesures (42/50 consignes, `unmet` 30/30) et son cache
+   restent valables. Les tâches `game.design.concept|cast|journey` (ADR 0008, jamais appelées) sont retirées ; leurs
+   prompts passent dans `ai/prompts/history/`.
+3. Étape 6 ne découpe pas les rôles : `role_plans` du pack (T7) le fait selon le nombre de joueurs. Elle nomme les
+   PNJ, choisit leur caractère et écrit leur fiche ; un PNJ reste dans la pièce de son département.
+4. Étape 7 ne choisit ni panneaux, ni outils, ni didacticiel (ceux du pack, contrôlés par `-Tour`). Elle écrit le
+   titre, le contexte, 2 à 4 objectifs et une question de débrief par objectif.
+5. Étapes 3 et 5 : le même `generate`, d'abord sans `world_plan` (liste des départements pour l'étape 4), puis avec
+   (`place_campus` compris).
+6. `design.fact_check` n'est appelée que si la série FC passe (plus bas) ; sinon `origin.warnings` le dit.
+
+### Modules et propriétaires
+
+- `gmix.game.design_pipeline` (nouveau, pur ; moteur-jeu) : schémas JSON des étapes 1, 4, 6 et 7 (construits depuis
+  le pack et les étapes précédentes), validation, complétion, replis, `default_objectives`, `apply_cast`,
+  `build_design`, `section_errors`, `carry_over`, `structure_fingerprint`.
+- `gmix.llm.design_team` (nouveau ; ia-runtime) : `run_design`, `regenerate_section` ; étapes en série, tâches IA,
+  2 réparations par étape, plafonds, replis ; sans base ni Kafka (appelé par le worker et par la série V).
+- `gmix.workers.generation` (pipeline-kafka) : prise du job, recherche des passages, appel de `design_team`,
+  progression, enregistrement.
+- `api/routes/games.py` (backend-api) : `packs` du job, packs `factory` acceptés, section `monde`, `carry_over` dans
+  `update_params`.
+
+```python
+# gmix.llm.design_team (ia-runtime)
+@dataclass
+class DesignInput:
+    brief: str
+    audience: str
+    keep: dict[str, Any]          # design.fixed + players_min, players_max
+    pack: str                     # pack du formulaire : repli de l'étape 1
+    packs: list[str]              # packs permis par l'API ; [pack] si le domaine est imposé
+    excerpts: list[ExcerptHit]    # passages validés trouvés par le worker (search_excerpts, k=4) ; [] sans document
+    seed: int
+
+@dataclass
+class DesignResult:
+    spec: dict[str, Any]          # SimSpec valide, `design` toujours présent
+    sections: dict[str, str]      # Section -> SectionMode
+    stages_ms: dict[str, int]     # DesignStage -> durée
+    unmet: list[str]
+    reasons: list[str]            # réparations et replis, en français
+    warnings: list[str]
+    attempts: int                 # appels au modèle, réparations comprises
+    model: str | None
+    tokens: int
+    duration_ms: int
+
+async def run_design(llm, inp: DesignInput, *, progress, step_s=60.0, job_s=600.0) -> DesignResult: ...
+async def regenerate_section(llm, spec, section, *, note, seed, excerpts, progress, ...) -> DesignResult: ...
+# progress(stage: DesignStage, pct: int, attempt: int) -> Awaitable[None]
+```
+
+### Les étapes (une tâche de ai/models.yaml par étape IA, toutes sur `small`, qwen2.5:3b)
+
+Chaque étape : `stage` émis ; tâche ; variables du prompt ; sortie (schéma JSON) ; contrôle et complétion par le
+code ; repli.
+
+0. (`brief`), code : `looks_like_injection(brief)` met toutes les étapes IA en repli.
+1. `domaine`, `design.domain` : brief ; pour chaque pack de `packs`, libellé, description, titres des modules ;
+   `$excerpts`. Sortie `{pack: enum(packs), excerpt_ids: [enum(ids des passages)] (4 au plus)}`. `keep` revalidé
+   sur le pack choisi : une clé refusée est retirée et nommée dans `warnings`. Repli : `inp.pack`, aucun passage.
+2. `concept`, `factory.design` v6 : variables v5, plus les bornes de `products`, `suppliers`, `clients`. Sortie v5,
+   plus ces 3 clés si la borne du pack a min < max et si la clé n'est pas imposée. Contrôle : `_errors` actuel.
+   Repli : `default_params` + `keep`.
+3. `simulation`, code : `generate(params)` ; `GameRuleError` met l'étape 2 en repli.
+4. `monde`, `design.world` : brief ; départements intérieurs (id, libellé) ; archétypes (id, libellé, pièces) ;
+   règles de zonage en texte ; ambiances. Sortie `{ambiance: enum, buildings: [{archetype: enum, department_ids:
+   [enum]}]}`, taille dans `limits.buildings` (ou égale à `buildings` imposé). Complétion : un département omis va
+   au premier bâtiment dont l'archétype l'accepte ; contrôle `GameParams` (`world_plan`, `buildings`). Repli :
+   `world_plan` vide, programme de référence du pack.
+5. `placement`, code : `generate(params + world_plan + ambiance)` ; `LayoutError`, `GameRuleError` ou
+   `check_placement` non vide : réparation de l'étape 4 (ses erreurs en retour), puis étape 4 en repli.
+6. `personnages`, `design.cast` : brief, ton, PNJ (id, métier, département), caractères permis du ton. Sortie
+   `{agents: [{agent_id: enum, name, personality: enum, backstory}]}`, un par PNJ (les 8 premiers ; les suivants
+   gardent ceux du pack). Contrôle : ids uniques. Repli : noms et caractères du pack, `design.cast = []`.
+7. `parcours`, `design.journey` : brief, public, modules joués (titre ; notions : id, libellé), indicateurs,
+   passages retenus (`$excerpts`). Sortie `{title, context, objectives: [{verb, text, notion_ids (2 au plus),
+   indicator, excerpt_ids (2 au plus), question}] (2 à 4)}`. Complétion : ids `o1`…, `q1`… ; `module_ids` = modules
+   qui portent les notions ; indicateur qu'aucune notion ne déclare : premier indicateur déclaré (avertissement) ;
+   passage retenu non cité : réparation, puis passage retiré. Repli : titre du pack, contexte = description du
+   secteur, `default_objectives` (2 objectifs tirés des notions des modules joués), débrief vide.
+8. `controle`, code puis `design.fact_check` (si activée) : `section_errors(spec)` (`SimSpec`, `check_placement`,
+   `autopilot_check` jouable), puis un appel par texte conçu, avec sa notion (libellé, description du pack) ou son
+   passage, sortie `{affirme_autre_chose: bool}`. Section fautive : une réparation si le temps reste, sinon repli.
+
+- Textes : schémas à liste blanche `^[TEXT_CHARS]{a,b}$` (annexe 0008 §3.1) : `name` 2-30, `backstory` 20-160,
+  `title` 10-80, `context` 20-700, objectif 10-140, `question` 15-200. Aucun chiffre possible.
+- Plafonds : 60 s par étape (`asyncio.wait_for`), 600 s par job ; au-delà, les étapes IA restantes passent en repli
+  (les étapes de code tournent toujours) et le job réussit (dette annexe 0010 §12, « borne de 600 s », réglée ici).
+- Budgets de jetons : `max_input_tokens + num_predict <= num_ctx` (6144), testé comme `test_design.py` ; `$excerpts`
+  700 jetons au plus (passages entiers, « [id] titre, passage n : texte »). Cache par tâche et graine : une reprise
+  retrouve les étapes faites.
+- Modèle : `small` partout. Une tâche passe sur `main` (7b) seulement si son éval échoue avec le 3b après deux tours
+  de prompt (décision U4, §10) ; alors backend-api code le 409 « séance en cours » (annexe 0008 §6) dans T9.
+
+### Données ajoutées à `spec.py` (facultatives ; moteur-jeu, étape 1 du plan T9)
+
+- `TrainerExcerpt.page: int | None = None` (1 au moins) : recopiée du passage, comparée par `excerpt_errors`,
+  affichée « page n ». Corrige « les citations n'indiquent pas la page ».
+- `Design.cast: list[CastAgent] = []` (8 au plus), sortie de l'étape 6. `SimSpec` : « personnage inconnu : x »
+  (pas dans `spec.agents`), « personnage en double : x », « caractère inconnu : x » (pas dans `pack["personalities"]`),
+  « personnage x : différent de spec.agents » (nom, `personality.id` ou `backstory` non recopiés) ; `name` et
+  `backstory` entrent dans `_text_errors`.
+- `DesignOrigin.stages_ms: dict[DesignStage, int] = {}`.
+- `FactorySection` gagne `"monde"` ; `FACTORY_SECTIONS["monde"] = frozenset({"buildings", "world_plan", "ambiance"})`.
+- `Design` : présent pour tout jeu sorti d'un job de conception, sections en repli comprises (docstring à corriger) ;
+  `fixed` = `keep` sans les joueurs ; `unmet` = celui de l'étape 2 ; `meta.title` = titre de l'étape 7 s'il existe.
+
+### Passages du formateur (part T9 de la décision U1)
+
+- Le worker lit les documents liés (`game_documents`) ; s'il y en a, `llm.embed_query` du brief (tâche `rag.embed`)
+  puis `search_excerpts(document_ids=liés, k=4)` : passages **validés** seulement. Ils n'entrent que dans les prompts
+  de `design.domain` et `design.journey` (test (d) du §5 bis).
+- `spec.trainer_excerpts` = les passages cités par un objectif, avec `validated: true` et `page` ; la publication
+  relit la base (§5 bis, inchangé). Une régénération refait la recherche sur les mêmes documents.
+
+### Régénération et `update_params`
+
+- `entreprise`, `objectifs` : étapes 2 (`keep` = params hors section), 3, 5 ; `world_plan` gardé s'il passe encore,
+  sinon monde en repli ; personnages et parcours par `carry_over`.
+- `personnages` : étapes 2, 3, 5, 6 ; parcours par `carry_over`.
+- `monde` : étapes 4 (`note`, `current` = valeurs actuelles de la section) et 5 ; personnages et parcours par
+  `carry_over`.
+
+Repli d'une régénération : la spec ne change pas (comme aujourd'hui). `carry_over(old, new, pack) -> (spec,
+warnings)`, pure : recopie `design` (cast réappliqué aux PNJ encore présents ; objectifs gardés si `SimSpec` les
+accepte, sinon `default_objectives` et `journey: repli`), les `trainer_excerpts` encore cités et le titre conçu ;
+avertissements ajoutés à `design.origin.warnings` (30 au plus). Appelée par `regenerate_section` et par
+`PUT /games/{id}/params` : corrige « `update_params` perd les passages cités ».
+
+### Kafka (docs/kafka.md : pipeline-kafka)
+
+- `generation.requested` : + `packs: list[str]` (régénération : le pack du jeu).
+- `generation.progress` : `stage` dans `DesignStage`, dans l'ordre des étapes jouées ; `progress` : domaine 10,
+  concept 20, simulation 35, monde 45, placement 55, personnages 65, parcours 75, controle 90 ; `attempt` = appel de
+  l'étape (1 à 3 ; 1 pour une étape de code). `checks` disparaît.
+- `generation.completed` : + `pack`, `sections` ; `fallback` garde son sens (`sections["concept"] == "repli"`).
+- `generation.failed` : inchangé ; seulement sur exception imprévue (plafond et repli ne sont pas des échecs).
+
+`generation_jobs.stage` garde `brief` (prise du job) et `done`. `usage.design` (`GET /games/{id}/job`) gagne `pack`,
+`sections`, `stages_ms`, `warnings`.
+
+### REST (backend-api ; droits inchangés : Staff, joueur 403, jeu d'un autre formateur 404)
+
+- `POST /games/designs` : 422 « La conception par l'IA concerne les packs du moteur factory » (au lieu de « usine
+  seulement ») ; `packs` = `[pack]` si `domain` est donné, sinon `pack` puis chaque autre pack `engine: factory` que
+  `_uncovered(p, actor, force)` accepte (formateur : la finance n'y est qu'après D3 ; admin : avec `force`). Dans
+  `job.request` et la commande. Le worker met `business_games.domain_slug` à jour si l'étape 1 change de pack.
+- `POST /games/{id}/design/regenerate`, `section: "monde"` : 422 « Ce pack n'a qu'un bâtiment » si
+  `limits.buildings` manque ou vaut 1 au plus.
+- `PUT /games/{id}/params` : `carry_over` (ci-dessus).
+
+### Godot (godot-dev)
+
+- Étapes affichées : `DESIGN_STAGES` (`main/home_screen.gd` l. 17) et `STAGES` (`draft/draft_screen.gd` l. 12) =
+  `brief`, les 8 de `DesignStage`, `done`, en français ; une étape non jouée est sautée.
+- Formulaire de conception (`_design_start`, l. 458) : « Domaine » = « Choisi par l'IA d'après votre demande »
+  (défaut) ou un pack disponible de `/games/options` (envoie `pack` et `domain`).
+- Brouillon : carte « Monde » (bâtiments, départements logés, ambiance ; « Régénérer », section `monde`) ; carte
+  « Parcours » (titre, contexte, objectifs avec notions et passages cités) ; les personnages montrent `design.cast`.
+- Joueur : contexte et objectifs sous la présentation (`lobby/lobby_screen.gd` l. 103) ; « page n » dans la citation
+  (`common/game_text.gd` l. 573-578 et débrief).
+
+### Série V et série FC (ia-runtime ; vrai modèle, Godot fermé, modèle chargé avant le premier cas)
+
+- `ai/evals/game.design.jsonl` : 12 cas supply chain contrastés (bâtiments, produits, clients, fournisseurs,
+  distances, 3 à 6 joueurs), 4 cas finance d'entreprise, `packs: [usine, finance_entreprise]`, domaine non imposé ;
+  4 cas VD avec passages de fixture (2 pertinents, 2 hors sujet). Outil `gmix.tools.eval_design_variety [--only]`,
+  4 cas par commande au plus (moins de 10 min), rapport dans `ai/evals/results/design-variete-<date>/`.
+- `structure_fingerprint(spec)` : 12 premiers caractères hexadécimaux du SHA-256 du JSON trié de
+  `{buildings: [[archetype, départements triés]] de world_plan, sinon [["reference", buildings or 1]], products,
+  lines, suppliers, clients (nombres), network (paires triées), roles: ids triés du plan de rôles du plus grand
+  players <= players_max (sinon spec.roles)}`.
+- Critères, tous exigés : 8 empreintes distinctes au moins sur les 12 ; pack `finance_entreprise` 4 fois sur 4 et
+  `usine` 12 fois sur 12 ; durée médiane sous 180 s et maximum sous 600 s sur les 16 ; chaque spec valide et
+  `check_placement` vide ; repli de chaque étape IA 2 fois sur 16 au plus (là où elle est appelée) ; VD : 3 bons
+  cas sur 4 au moins (pertinent cité, hors sujet non cité).
+- Série FC, `ai/evals/design.fact_check.jsonl` : 20 textes (10 fidèles à leur notion ou passage, 10 qui affirment
+  autre chose). `design.fact_check` est activée si elle en détecte 8 sur 10 au moins avec 1 faux positif au plus.
+
+### Exemples (étape 1 du plan T9 : `backend/tests/test_t9_contract.py`, moteur-jeu)
+
+1. Spec usine de `generate(default_params("usine"))` + `design` (2 objectifs sur des notions des modules joués,
+   2 questions, `journey: ia`) + `cast` d'un PNJ recopié dans `spec.agents` -> valide ; `model_dump` puis relecture
+   sans clé perdue.
+2. Mutations de 1 : `agent_id` inconnu, deux fois le même PNJ, `personality` « xx », nom « Agent sept » mais
+   `spec.agents` non recopié, `name` « Agent 7 » -> les 5 messages ci-dessus.
+3. `TrainerExcerpt(page=0)` -> erreur ; `page=None` et `page=3` valides.
+4. `RegenerateRequest(section="monde")` valide ; `FACTORY_SECTIONS["monde"]` exact.
+5. `DesignOrigin(stages_ms={"monde": 1200})` valide ; `{"inconnu": 1}` -> erreur.
+6. `design` avec toutes les sections en `repli`, `debrief` vide -> valide.
+7. `generate` à chaque borne de `limits` (min, max, défaut de chaque clé, puis toutes au max) pour `usine` et
+   `finance_entreprise` -> `SimSpec` relit la spec sans clé perdue ni exception (comme §7.10).
+8. Spec existante sans `cast`, `stages_ms` ni `page` (fixtures de `godot/scenes/tools/fixtures/`) -> valide.
+
 ## 6. Kafka
 
+Conception en T9 : le §5 ter fait foi (payloads `generation.*`).
 Aucun topic nouveau. `generation.progress.stage` prend une valeur de `spec.DesignStage` : `domaine`, `concept`,
 `simulation`, `monde`, `placement`, `personnages`, `parcours`, `controle` (le worker v0 émet `concept`, `simulation`,
 `checks` ; `checks` devient `controle` en T9). Documents (T8), sur les topics déjà déclarés, groupe `worker-rag`,
@@ -1293,7 +1501,7 @@ clé `correlation_id = document_id`, traitement idempotent (§5 bis : un documen
 | 6 bis | T7 : rôles répartis | 5 agents (§3 ter) | §3 ter | matrice testée, `-Flow` à 6 | après T4b |
 | 7 | T8 : routes, worker `rag`, passages, publication | backend-api, pipeline-kafka, rag-knowledge, godot-dev | §5 bis (plan détaillé) | droits des 3 rôles testés | après 6 |
 | 8 | D2 : pack et module finance (§4, plan au §4 bis) | game-designer puis moteur-jeu | ai/packs/finance_entreprise.yaml, game/factory_game.py, game/finance.py | un test par action, VAN du §4.4 | avec 7 |
-| 9 | T9 : section `monde`, étapes du §6 | ia-runtime, pipeline-kafka, moteur-jeu | §5, §6 | ADR 0013 T9 | après 7, 8 |
+| 9 | T9 à T11 : équipe de conception, audit D3, dette, Première version | §10 | §5 ter | §10 | après 7, 8 |
 | 10 | Relecture | qa-reviewer | - | `test.ps1 -Integration`, `-Flow` | toujours en dernier |
 
 ## 9. Points ouverts
@@ -1306,3 +1514,120 @@ clé `correlation_id = document_id`, traitement idempotent (§5 bis : un documen
 - Même `discount_rate` côté clients et fournisseurs : simplification, à séparer en D2 si les sources divergent.
 - `Factory.lot_size`, `pf_min` et `pf_max` restent communs à tous les produits en T4 ; un réglage par produit serait un
   ajout facultatif (règle commune). T4b : calcul des seuils communs au complément 5 du §3 bis.
+
+## 10. Plan d'exécution de T9, D3, T10 et T11 (07/12, architecte ; lignes relevées sur f2c215b)
+
+Règles : référence mesurée avant de toucher au code ; aucun `.py` modifié pendant un `-Flow` ; série V seule sur le
+GPU (ni ingestion, ni `-Flow`) ; une étape tient en une session au plus. Total : environ 7 sessions (T9 3,5 ; D3 1,5
+plus la signature ; T10 1,5, dont une part faite pendant T9 ; T11 0,5).
+
+### T9 (3,5 sessions, contrat au §5 ter)
+
+0. qa-reviewer, en premier, aucun fichier : référence. `test.ps1 -Integration` (nombre de tests), `godot.ps1 -Flow
+   -NoLlm -Design`, `-Flow -Design` (durée de la conception relevée), `-Flow -NoLlm -Pack usine -Buildings 3`,
+   `-Flow -NoLlm -Pack finance_entreprise`. Livrable : les nombres. Fini avant 1.
+1. moteur-jeu, après 0 : `game/spec.py` (`TrainerExcerpt` à `Design` l. 1094-1166, sections l. 1195-1205,
+   `_text_errors` l. 1665, `_design_errors` l. 1677) et `backend/tests/test_t9_contract.py` (exemples 1 à 8 du
+   §5 ter). Vérification : `test.ps1 -Fast`. 0,5 session.
+2. En parallèle après 1 (fichiers disjoints) :
+   a. moteur-jeu : `game/design_pipeline.py` (nouveau), `backend/tests/test_design_pipeline.py` : schémas,
+      complétions, replis, `carry_over` (garde passages cités, cast et objectifs), `structure_fingerprint` (stable sur
+      une spec ; distincte pour deux plans de bâtiments). Vérification : `test.ps1 -Fast`. 1 session.
+   b. ia-runtime : `ai/prompts/design.domain.md`, `design.world.md`, `design.cast.md`, `design.journey.md`,
+      `design.fact_check.md`, `factory.design.md` v6 (v5 dans `history/`) ; `ai/models.yaml` l. 122-162 (5 tâches
+      ajoutées, `game.design.*` retirées) ; `ai/evals/game.design.jsonl`, `ai/evals/design.fact_check.jsonl`.
+      Vérification : `test.ps1 -Fast`. 0,5 session.
+   c. godot-dev : `main/home_screen.gd` (l. 17, l. 458), `draft/draft_screen.gd` (l. 12, cartes l. 75-93),
+      `lobby/lobby_screen.gd` (l. 103), `common/game_text.gd` (l. 537, l. 573-578), `tools/ui_tour/ui_tour.gd`, une
+      fixture de spec avec `design` dans `tools/fixtures/` ; codé sur le contrat. Vérification : `godot.ps1 -Check`,
+      puis `-Tour`. 1 session.
+   d. backend-api : `api/routes/games.py` (`create_design` l. 242-294, `update_params` l. 445-462, `regenerate_design`
+      l. 485, `getattr` de la l. 386 retiré, dette 0010) ; `backend/tests/test_design_api_t9.py` (3 rôles avec
+      `monde`, `packs` du formateur et de l'admin, `update_params` qui garde passages, cast, objectifs). `carry_over`
+      attend 2a. Vérification : `test.ps1 -Fast`. 0,5 session.
+3. ia-runtime, après 2a et 2b : `backend/gmix/llm/design_team.py` (nouveau), `backend/tests/test_design_team.py`
+   (faux `llm` : repli de chaque étape, plafond de 600 s, injection, passages seulement dans `design.domain` et
+   `design.journey`, `max_input_tokens + num_predict <= 6144` par tâche). Vérification : `test.ps1 -Fast`.
+   1 session ; en parallèle de 2c et 2d.
+4. pipeline-kafka, après 3 et 2d : `workers/generation.py` (`_usage` l. 49, `_keep` l. 57-69, `process` l. 72-148),
+   tests du worker, `docs/kafka.md` l. 35-44. Vérification : `test.ps1 -Integration`. 0,5 session.
+5. ia-runtime, après 4, vrai modèle : `backend/gmix/tools/eval_design_variety.py` (nouveau) ; séries V et FC (4 cas
+   par commande au plus, au premier plan) ; rapports `ai/evals/results/design-variete-<date>/` ; activation ou non de
+   `design.fact_check` ; les 10 briefs de l'audit T0 rejoués par `run_design` (`eval_audit_games`, sorties
+   `ai/evals/results/audit-<date>-t9/`) pour D3. Vérification : critères de la série V dans le rapport, puis
+   `test.ps1 -Fast`. Échec : deux tours de prompt, puis U4. 1 session.
+6. godot-dev, après 4, 2c et 5 : `tools/flow_test/flow_test.gd`, parcours D : étapes dans l'ordre, `design`
+   présent ; D.6 (l. 960-1030) : passage validé avant la conception ; avec le modèle, passage cité par un objectif ;
+   en `-NoLlm`, spec écrite à la main dont le module est choisi par ses notions (plus de `modules[0]` supposé
+   `pilotage`) ; régénération `monde` ; `PUT /params` garde les passages. Vérification : `godot.ps1 -Flow -Design`
+   et `-Flow -NoLlm -Design`. 0,5 session.
+7. documentaliste, avec 6 : `docs/architecture.md`, `docs/ai-runtime.md`, `docs/game-design.md`,
+   `docs/cahier-des-attentes.md` (EX-39, EX-41), `docs/blocages.md` (restes de T8 réglés), `docs/equipe/reprise.md`.
+   Vérification : Grep « cible ADR 0013, T9 » sans occurrence pour ce qui est livré.
+8. qa-reviewer, en dernier : `test.ps1 -Integration`, `godot.ps1 -Flow -Design`, `-Flow -NoLlm`, `-Flow -NoLlm -Pack
+   usine -Buildings 3`, `-Flow -NoLlm -Pack finance_entreprise`, `-Tour`, `smoke.ps1` ; écarts à la référence de 0
+   expliqués. Puis devops : commit et push.
+
+### D3 (1,5 session, après T9)
+
+1. game-designer : L441-10 et D441-5 relus sur Légifrance (date de lecture) ; DSO, DPO (Banque de France) et taux
+   (Webstat) datés ; VAN recalculée à la main sur un jeu (écart de 0,01 € au plus avec `gmix.game.finance`) ;
+   protocole `docs/audits/protocole-jeux-ia.md` sur les 4 jeux finance de la série V et les 10 jeux rejoués (dont
+   les 7 « respect de la demande à améliorer ») ; valeurs de T4, T5, T7 ; `pf_min` par produit et plafond PF (reportés
+   de T4b) : corriger ou garder `calibre`, par écrit. Fichiers : `docs/audits/liste-a-signer.md`,
+   `docs/audits/jeux-ia/*-d3.md`, `ai/packs/*.yaml` si une valeur change. Vérification : `eval_audit_games`
+   (contrôles automatiques, 0 échec), `test.ps1 -Fast`. 1 session.
+2. moteur-jeu, avec 1 : mesures demandées (calibrage finance, graines 5 à 8, pilote contre passif) et corrections
+   testées. Vérification : `test.ps1 -Fast`.
+3. Utilisateur : signe la liste, ou renvoie des points (retour en 1).
+4. game-designer, après 3 : `ai/domains.yaml`, `finance-entreprise` en `audit: signe`. Vérification :
+   `test.ps1 -Fast`.
+5. qa-reviewer : `test.ps1 -Integration`, `-Flow -NoLlm -Pack finance_entreprise`, `GET /games/options` d'un
+   formateur qui liste `finance_entreprise`.
+
+### T10 (1,5 session ; a à d pendant T9, sur des fichiers disjoints)
+
+- a. rag-knowledge, hors de T9.5 : couverture `trs_oee` (`knowledge/supply-chain/`, `ingest.ps1 -Domain
+  supply-chain`) ; vérification : couverture au-dessus de 34/37.
+- b. game-designer, fini avant T9.5 (le pack entre dans les prompts mesurés) : `ai/packs/usine.yaml`
+  (`breakdown.level`, notes périmées, note l. 484 après c), notion `rupture_de_stock` (`ai/simulation.yaml`), texte
+  du critère D17. Vérification : `test.ps1 -Fast`.
+- c. moteur-jeu, après T9.2a, fini avant T9.6 : `game/engine.py` (`common_alerts` l. 481 lit le gabarit du pack ;
+  `occupied_roles` l. 135 retiré après d), `game/factory_game.py` (`_alerts`), `game/spec.py` (`_check_pack` :
+  alertes et critères ; `_check_world_keys` l. 1967 sans `network`), critère D17 ; référence `-Flow -NoLlm -Pack
+  usine` prise avant. Vérification : `test.ps1 -Fast`.
+- d. backend-api, dès T9.0 : `api/routes/lobbies.py`, passage d'`occupied_roles` retiré. Vérification :
+  `test.ps1 -Fast`.
+
+Après T9 et D3 :
+
+1. ia-runtime : D8 (coïncidences du contrôle C1) dans `gmix/tools/eval_audit_games.py`. Vérification : C1 rejoué
+   sur `audit-<date>-t9`, 0 faux échec. En parallèle de 2.
+2. godot-dev : champs « Clients » et « Bâtiments » (`main/home_screen.gd`, `fixed`, bornes de `/games/options`) ;
+   seuil OTIF lu dans `spec.targets.otif` (`common/game_text.gd`) ; pastilles de cible de `net_cash`, `dso`,
+   `finance_cost` au bandeau. Vérification : `godot.ps1 -Check`, `-Flow -NoLlm`, `-Flow -NoLlm -Pack
+   finance_entreprise`.
+3. godot-dev, après 2 : passe finale `-Tour` aux 4 tailles, corrigée jusqu'à 0 défaut (EX-34).
+4. rag-knowledge, si U5 = oui : purge des 10 versions archivées et des 7 objets orphelins, `POSTGRES_DB` vérifiée
+   avant (règle du 30/11). Vérification : liste du bucket relue.
+5. architecte, avec 3 : annexe 0010 §12, chaque point « À corriger » marqué fait. Documentaliste, après 3 : README,
+   cahier (EX-34, EX-39 à EX-42), blocages, reprise ; CLAUDE.md du parent soumis à l'utilisateur.
+6. qa-reviewer, en dernier : `test.ps1 -Integration`, toutes les variantes `-Flow` de T9.8, `-Tour`, `smoke.ps1`,
+   `godot.ps1 -Export`.
+
+### T11 (0,5 session)
+
+1. devops : `godot.ps1 -Export` (`build/windows/G-mix.exe`), `test.ps1 -Fast`, commit, étiquette (U6), push de
+   `contribution_Romain`. Vérification : `git status` propre ; `git ls-remote origin` égal au HEAD local et à
+   l'étiquette ; l'exe existe.
+2. qa-reviewer : `smoke.ps1` sur le HEAD poussé, `godot.ps1 -Check`. L'essai de l'exe en salle reste celui de la
+   répétition LAN (`docs/repetition-lan.md`).
+
+### Décisions de l'utilisateur
+
+- U4, « 3b partout » (ADR §6.6) : confirmer que le 7b n'est choisi qu'à l'éval, tâche par tâche, jamais en cours de
+  job, avec le 409 pendant une séance. Recommandé : confirmer.
+- U5, stockage : supprimer les 10 anciennes versions de fiches et les 7 objets orphelins de `formateur/` (aucune route
+  ne les lit). Recommandé : oui, en T10.
+- U6, Première version : étiquette annotée `v1.0.0` sur `contribution_Romain`, poussée, sans demande de fusion vers
+  une autre branche. Recommandé : oui.

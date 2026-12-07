@@ -6,6 +6,7 @@ Commande `generation.requested` (topic generation.commands) -> design_factory (t
 est ignoré. Le brief n'est jamais journalisé (empreinte `brief_sha256` seulement).
 """
 
+import hashlib
 import logging
 import uuid
 from typing import Any
@@ -13,15 +14,17 @@ from typing import Any
 from sqlalchemy import or_, select, update
 
 from gmix.db import get_sessionmaker
-from gmix.db.models import BusinessGame, GameStatus, GenerationJob, JobStatus
+from gmix.db.models import BusinessGame, GameDocument, GameStatus, GenerationJob, JobStatus
 from gmix.game.generation import autopilot_check, generate, unsourced
 from gmix.game.layout import recompile_layout
 from gmix.game.spec import FACTORY_SECTIONS, GameParams, load_pack
+from gmix.llm.design_team import DesignInput, run_design
 from gmix.llm.factory_design import FactoryDesign, design_factory, design_schema
 from gmix.llm.service import LLMService
 from gmix.messaging.envelope import Envelope
 from gmix.messaging.kafka import EventProducer, consume
 from gmix.messaging.topics import GENERATION_COMMANDS, GENERATION_EVENTS
+from gmix.rag.excerpts import ExcerptHit, search_excerpts
 from gmix.workers.runtime import run_worker
 
 log = logging.getLogger("gmix.worker.generation")
@@ -69,6 +72,56 @@ def _keep(game: BusinessGame, section: str | None) -> tuple[dict[str, Any], str]
     return {k: v for k, v in params.items() if k not in redo}, pack_id
 
 
+async def _excerpts(llm: LLMService, game_id: uuid.UUID, brief: str) -> list[ExcerptHit]:
+    """Passages validés des documents du jeu proches du brief ; [] sans document."""
+    async with get_sessionmaker()() as session:
+        ids = list(await session.scalars(select(GameDocument.document_id).where(GameDocument.game_id == game_id)))
+        if not ids:
+            return []
+        return await search_excerpts(
+            session, query_vector=await llm.embed_query(brief), query_text=brief, document_ids=ids
+        )
+
+
+async def _design(event, llm, emit, progress, job_id, game, request, seed) -> None:  # noqa: ANN001
+    """Conception complète par l'équipe d'agents (`run_design`, ADR 0013 T9)."""
+    game_id = game.id
+    try:
+        params = game.params or {}
+        keep, pack_id = _keep(game, None)
+        inp = DesignInput(
+            brief=game.brief, audience=params.get("audience", "licence"), keep=keep, pack=pack_id,
+            packs=request.get("packs") or [pack_id], excerpts=await _excerpts(llm, game_id, game.brief), seed=seed,
+        )  # fmt: skip
+        res = await run_design(llm, inp, progress=progress)
+        async with get_sessionmaker()() as session:
+            game = await session.get(BusinessGame, game_id)
+            game.spec, game.title = res.spec, res.spec["meta"]["title"][:200]
+            game.params = res.spec["params"]
+            game.spec_version = (game.spec_version or 0) + 1
+            if res.pack and res.pack != pack_id:
+                game.domain_slug = load_pack(res.pack).get("domain", game.domain_slug)
+            game.status = GameStatus.DRAFT
+            game.review = {"autopilot": autopilot_check(res.spec), "unsourced": unsourced(res.spec),
+                           "fallback": res.fallback, "reasons": res.reasons, "unmet": res.unmet,
+                           "attempts": res.attempts, "warnings": res.warnings}  # fmt: skip
+            await session.commit()
+        usage = {"design": {"model": res.model, "tokens": res.tokens, "ms": res.duration_ms, "attempts": res.attempts,
+                            "fallback": res.fallback, "reasons": res.reasons, "unmet": res.unmet, "pack": res.pack,
+                            "sections": res.sections, "stages_ms": res.stages_ms, "warnings": res.warnings,
+                            "brief_sha256": hashlib.sha256(game.brief.encode()).hexdigest()}}  # fmt: skip
+        await _set_job(job_id, status=JobStatus.SUCCEEDED, stage="done", progress=100, usage=usage)
+    except Exception as exc:
+        log.exception("conception %s en échec", job_id)
+        await _fail(job_id, game_id, "design", f"La conception a échoué ({type(exc).__name__}). Réessayez.", emit)
+        return
+    await emit("generation.completed", {
+        "job_id": str(job_id), "game_id": str(game_id), "title": res.spec["meta"]["title"], "pack": res.pack,
+        "sections": res.sections, "fallback": res.fallback, "unmet": res.unmet, "attempts": res.attempts,
+        "duration_ms": res.duration_ms, "tokens": res.tokens,
+    })  # fmt: skip
+
+
 async def process(event: Envelope, llm: LLMService, producer: Any) -> None:
     """Traite une commande ; ne lève que pour un message illisible (-> DLQ)."""
     try:
@@ -79,10 +132,10 @@ async def process(event: Envelope, llm: LLMService, producer: Any) -> None:
     async def emit(kind: str, payload: dict[str, Any]) -> None:
         await producer.publish(GENERATION_EVENTS, event.reply(kind, SOURCE, payload))
 
-    async def progress(stage: str, pct: int) -> None:
+    async def progress(stage: str, pct: int, attempt: int = 1) -> None:
         await _set_job(job_id, stage=stage, progress=pct)
         await emit("generation.progress", {"job_id": str(job_id), "game_id": str(game_id), "stage": stage,
-                                           "progress": pct, "attempt": 1})  # fmt: skip
+                                           "progress": pct, "attempt": attempt})  # fmt: skip
 
     async with get_sessionmaker()() as session:  # prise du job : seul un job `queued` est traité
         claimed = await session.execute(
@@ -100,6 +153,9 @@ async def process(event: Envelope, llm: LLMService, producer: Any) -> None:
     request, job_kind = row[0] or {}, row[1]
     seed = int(request.get("seed", 0))
     section = (request.get("sections") or [None])[0] if job_kind.startswith("regenerate_") else None
+    if section is None:
+        await _design(event, llm, emit, progress, job_id, game, request, seed)
+        return
     try:
         await progress("concept", 10)
         old = game.spec or {}

@@ -347,6 +347,22 @@ alerts:
     text: "{n} facture(s) fournisseur à payer la semaine prochaine : {amount} €."
     status: calibre
     note: "Fait du moteur, sans seuil."
+  - id: cash_negative
+    level: critical
+    department_id: null
+    module_id: finance
+    when: "trésorerie < 0 (engine.common_alerts) ; gabarit par défaut repris tel quel, action « decouvert » si le module la déclare"
+    text: "Trésorerie négative : {cash} €."
+    status: calibre
+    note: "Fait du moteur, sans seuil ; texte identique à l'ancien gabarit par défaut (rien ne change à l'écran)."
+  - id: event
+    level: info
+    department_id: null
+    module_id: null
+    when: "aléa tiré pour la semaine suivante (engine.common_alerts)"
+    text: "Aléa annoncé pour la semaine qui vient : {title}."
+    status: calibre
+    note: "Annonce une semaine à l'avance, règle du jeu (docs/game-design.md)."
 
 values:
   # --- Délais et retards ------------------------------------------------------------------------------------------

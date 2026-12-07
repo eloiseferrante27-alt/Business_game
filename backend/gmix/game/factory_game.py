@@ -619,6 +619,17 @@ def bottleneck_wear(spec: dict[str, Any], state: dict[str, Any]) -> list[dict[st
     return list(groups.values())
 
 
+def breakdowns_avoided(spec: dict[str, Any], state: dict[str, Any]) -> tuple[float | None, float]:
+    """Critère D17 (pack : criteria.breakdowns_avoided) : (valeur, pannes attendues). Valeur = (attendues - observées)
+    / attendues x 100 bornée à [0, 100], sur les goulots à usure (forme > 1) ; None si aucun n'a tourné."""
+    groups = [g for g in bottleneck_wear(spec, state) if g["shape"] > 1]
+    expected = sum(g["expected"] for g in groups)
+    if expected <= 0:
+        return None, 0.0
+    failures = sum(g["failures"] for g in groups)
+    return round(max(0.0, min(100.0, (expected - failures) / expected * 100)), 1), expected
+
+
 def _week_kpis(
     plant: factory.Plant, report: dict[str, Any], snap: dict[str, Any], cash: float, previous: float
 ) -> dict[str, Any]:
@@ -1015,9 +1026,18 @@ def debrief(spec: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
     history, targets = state["history"], spec["targets"]
     names = {"otif": ("OTIF moyen", "%"), "trs": ("TRS moyen", "%"),
              "stockouts": ("Jours-ligne arrêtés faute de matière (sur la partie)", ""),
-             "cash": ("Trésorerie finale", "€"), "good_share": ("Part de bons (moyenne)", "%")}  # fmt: skip
+             "cash": ("Trésorerie finale", "€"), "good_share": ("Part de bons (moyenne)", "%"),
+             "breakdowns_avoided": ("Pannes évitées au goulot", "%")}  # fmt: skip
     finals = []
     for key in INDICATORS["factory"]:
+        if key == "breakdowns_avoided":
+            crit = next((c for c in spec["criteria"] if c["id"] == key), None)
+            if crit:  # objectif seulement si le pack l'a posé (apply_rules) ; goulot jamais en marche : non atteint
+                final = breakdowns_avoided(spec, state)[0]
+                finals.append({"id": key, "name": names[key][0], "unit": "%", "final": final or 0.0,
+                               "target": crit["target"], "met": final is not None and final >= crit["target"],
+                               "failed": final is None})  # fmt: skip
+            continue
         if key == "stockouts":
             final = sum(h["stockouts"] for h in history)
         elif key == "cash":

@@ -125,8 +125,7 @@ def test_order_action_uses_the_pallet_of_the_material_of_the_offer(game) -> None
     offer = next(o for o in spec["offers"] if o["component_id"] == "c2")
     plant = factory.Plant(spec)
     values = {"offer": offer["id"], "pallets": offer["min_order"]}
-    new, summary = engine.act(spec, state, "pilotage", "commander_mp", values, actor=ACTOR, manager=True,
-                              occupied_roles=set())  # fmt: skip
+    new, summary = engine.act(spec, state, "pilotage", "commander_mp", values, actor=ACTOR, manager=True)
     po = new["fs"]["pending"][-1]
     price = round(po["pallets"] * plant.upps[1] * offer["unit_cost"], 2)  # palette de 150, pas celle de c1
     assert po["component_id"] == "c2" and plant.upps[1] != plant.upps[0] and f"{money(price)}" in summary

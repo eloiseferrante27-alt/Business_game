@@ -864,6 +864,7 @@ func _design_journey() -> void:
 		(home.get("_design_players_min") as SpinBox).value = 3
 		(home.get("_design_players_max") as SpinBox).value = 4
 		(home.get("_brief") as TextEdit).text = DESIGN_BRIEF
+		var started_ms := Time.get_ticks_msec()
 		if not _click(home.get("_design_button") as Button, "bouton « Concevoir l'usine »"):
 			return
 		var seen: Array[bool] = [false]
@@ -871,6 +872,18 @@ func _design_journey() -> void:
 			seen[0] = seen[0] or "".join(_texts(home.get("_design_state") as Control)).contains(" %) · ")
 			return not (home.get("_design_button") as Button).disabled, 600.0)
 		_check(done != null, "la conception se termine")
+		var took_s := (Time.get_ticks_msec() - started_ms) / 1000.0
+		var job_end := await _raw(_trainer, HTTPClient.METHOD_GET, "/api/v1/games/%s/job" % str(home.get("_design_game")))
+		var stages_ms: Variant = null
+		if job_end["data"] is Dictionary and job_end["data"].get("usage") is Dictionary and job_end["data"]["usage"].get("design") is Dictionary:
+			stages_ms = job_end["data"]["usage"]["design"].get("stages_ms")
+		var per_stage := ""
+		if stages_ms is Dictionary:
+			var parts := PackedStringArray()
+			for stage: String in stages_ms:
+				parts.append("%s %.1f s" % [stage, float(stages_ms[stage]) / 1000.0])
+			per_stage = " ; étapes : %s" % ", ".join(parts)
+		print("  durée de la conception : %.1f s (de la demande au brouillon prêt)%s" % [took_s, per_stage])
 		_check(seen[0], "la progression affiche pourcentage et temps écoulé")
 		game_id = str(home.get("_design_game"))
 		var drafted := await _raw(_trainer, HTTPClient.METHOD_GET, "/api/v1/games/%s" % game_id)
@@ -1003,23 +1016,26 @@ func _documents_journey() -> void:
 		return
 	_check((game["data"]["document_ids"] as Array).has(doc_id), "le jeu est lié au document (document_ids)")
 
-	# Citation (T9 : l'IA ne cite pas encore) : spec écrite à la main, un passage validé et un non validé.
+	# Citation : avec le modèle, l'IA doit citer un passage validé (excerpt_ids des objectifs) ; sans modèle, le repli
+	# ne cite rien et les objectifs du `design` produit sont complétés à la main pour éprouver la publication.
 	var spec: Dictionary = game["data"]["spec"]
+	var design_block: Variant = spec.get("design")
+	if not _check(design_block is Dictionary and not ((design_block as Dictionary).get("objectives", []) as Array).is_empty(), "la spec porte un bloc design avec objectifs"):
+		return
+	var objectives: Array = (design_block as Dictionary)["objectives"]
+	if not _arguments().has("no-llm"):
+		var cited_by_ai := objectives.any(func(o: Dictionary) -> bool: return (o.get("excerpt_ids", []) as Array).any(func(i: Variant) -> bool: return str(i).begins_with(doc_id + "#")))
+		_check(cited_by_ai, "avec le modèle : un objectif cite un passage validé du document")
 	var ids: Array = []
 	var cited: Array = []
 	for excerpt: Dictionary in [first, second]:
 		ids.append("%s#%d" % [doc_id, int(excerpt["n"])])
 		cited.append({"id": ids[-1], "document_id": doc_id, "title": doc["data"]["title"], "text": excerpt["text"], "validated": false})
 	spec["trainer_excerpts"] = cited
-	# Bloc design minimal (SimSpec : 2 objectifs, journey « repli » dispense du débrief) ; l'indicateur otif
-	# illustre la première notion du premier module (point_de_commande pour le pilotage).
-	var module: Dictionary = (spec["modules"] as Array)[0]
-	var objectives: Array = []
-	for oid: String in ["objectif_a", "objectif_b"]:
-		objectives.append({"id": oid, "verb": "identifier", "text": "un point de la maîtrise des flux", "notion_ids": [module["notions"][0]],
-			"indicator": "otif", "module_ids": [module["id"]], "excerpt_ids": ids if oid == "objectif_a" else []})
-	spec["design"] = {"version": 1, "brief": DESIGN_BRIEF, "audience": "licence", "context": "Spec écrite à la main pour éprouver les passages cités.",
-		"objectives": objectives, "origin": {"sections": {"journey": "repli"}, "seed": 1, "brief_sha256": "0".repeat(64), "pack_sha256": "0".repeat(64), "duration_ms": 0}}
+	# Les deux passages sont portés par le premier objectif du design produit (indicateur et notions déjà cohérents).
+	for o: Dictionary in objectives:
+		o["excerpt_ids"] = []
+	(objectives[0] as Dictionary)["excerpt_ids"] = ids
 	var saved := await _raw(_trainer, HTTPClient.METHOD_PUT, game_path + "/spec", spec)
 	_check(saved["ok"], "spec citant deux passages enregistrée", str(saved["error"]) + " " + str(saved["data"]))
 	var forged: Dictionary = spec.duplicate(true)
