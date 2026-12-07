@@ -30,6 +30,12 @@ de conception, sans redémarrage ; les demandes déjà en cours gardent leurs r�
 réaffichées. Les réglages sont conservés dans `ai-settings.local.json`, ignoré par Git ; sans ce fichier,
 les valeurs de `.env` s'appliquent. Les embeddings et modèles de décision spécialisés restent sur Ollama.
 
+Dans **Nouveau jeu**, **Schéma du monde** présente une maquette 3D interactive issue du projet Amine :
+sélection de zones, rotation, zoom et réglages de conception. Après génération, elle reprend les coordonnées
+du plan Godot. Le bouton **Atelier Amine** ouvre le projet web original, intégré au serveur sous `/amine/`,
+avec sa simulation et ses sauvegardes séparées. Sources et procédure d'export :
+[integrations/amine/README.md](integrations/amine/README.md).
+
 Séance à la main : `.\scripts\api.ps1` (ou `-Lan` en salle), puis `.\scripts\godot.ps1 -Run`. L'admin crée
 les formateurs dans l'onglet Comptes ; un formateur génère un business game par paramètres (ou importe une
 spec), crée le lobby, donne le code aux joueurs, lance la partie et simule les semaines. Les joueurs agissent
@@ -64,6 +70,7 @@ Consoles : stockage S3 http://localhost:9001 · Kafka http://localhost:8085 (`.\
 | `godot/` | client 3D (voir godot/README.md) |
 | `backend/gmix/` | API, génération et moteur des simulations, agents PNJ, messagerie Kafka, couche IA, RAG |
 | `ai/` | contenu des simulations, catalogue de modèles et de tâches, domaines, prompts, assets, évaluations |
+| `integrations/amine/` | projet Amine importé, provenance et export de sa maquette 3D |
 | `knowledge/` | corpus de documents sourcés pour le RAG |
 | `infra/`, `docker-compose.yml` | infrastructure locale |
 | `docs/` | architecture, IA, Kafka, rôles, game design, décisions, blocages |

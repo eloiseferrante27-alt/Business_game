@@ -38,6 +38,12 @@ static func make_theme() -> Theme:
 	_style_tabs(theme)
 	_style_popups(theme)
 	_style_scrollbars(theme)
+	var rule := StyleBoxLine.new()
+	rule.color = EDGE
+	rule.thickness = 1
+	theme.set_stylebox("separator", "HSeparator", rule)
+	theme.set_stylebox("background", "ProgressBar", _box(FIELD, 4, Color.TRANSPARENT, 0, 0, 0))
+	theme.set_stylebox("fill", "ProgressBar", _box(ACCENT, 4, Color.TRANSPARENT, 0, 0, 0))
 	return theme
 
 
@@ -164,7 +170,7 @@ static func _style_tabs(theme: Theme) -> void:
 		tab.border_width_top = 3
 		theme.set_stylebox(style, "TabContainer", tab)
 	var panel := StyleBoxEmpty.new()
-	panel.content_margin_top = 8
+	panel.content_margin_top = 16
 	theme.set_stylebox("panel", "TabContainer", panel)
 	theme.set_color("font_selected_color", "TabContainer", TEXT)
 	theme.set_color("font_unselected_color", "TabContainer", MUTED)
@@ -265,6 +271,16 @@ static func empty_state(parent: Node, text: String, caption := "", action := Cal
 	return box
 
 
+## État court dans une liste ou une carte ; la couleur accompagne toujours un libellé.
+static func badge(text: String, color := Color.WHITE) -> PanelContainer:
+	var node := PanelContainer.new()
+	var ink := TEXT if color == Color.WHITE else color
+	node.add_theme_stylebox_override("panel", _box(Color(ink, 0.08), 4, Color.TRANSPARENT, 0, 8, 4))
+	node.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	node.add_child(label(text, MIN_FONT, ink))
+	return node
+
+
 static func field(placeholder: String, secret := false, width := 160) -> LineEdit:
 	var node := LineEdit.new()
 	node.placeholder_text = placeholder
@@ -293,14 +309,14 @@ static func rich(min_height := 0) -> RichTextLabel:
 	return node
 
 
-static func vbox(parent: Node, separation := 10) -> VBoxContainer:
+static func vbox(parent: Node, separation := 8) -> VBoxContainer:
 	var node := VBoxContainer.new()
 	node.add_theme_constant_override("separation", separation)
 	parent.add_child(node)
 	return node
 
 
-static func hbox(parent: Node, separation := 10) -> HBoxContainer:
+static func hbox(parent: Node, separation := 8) -> HBoxContainer:
 	var node := HBoxContainer.new()
 	node.add_theme_constant_override("separation", separation)
 	parent.add_child(node)
@@ -308,7 +324,7 @@ static func hbox(parent: Node, separation := 10) -> HBoxContainer:
 
 
 ## Rangée de boutons qui passent à la ligne quand la place manque.
-static func flow(parent: Node, separation := 10) -> HFlowContainer:
+static func flow(parent: Node, separation := 8) -> HFlowContainer:
 	var node := HFlowContainer.new()
 	node.add_theme_constant_override("h_separation", separation)
 	node.add_theme_constant_override("v_separation", separation)

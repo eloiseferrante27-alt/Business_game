@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from gmix import __version__
+from gmix.amine_project import AmineProject
 from gmix.api import ws
 from gmix.api.deps import ensure_producer
 from gmix.api.routes import accounts, ai, catalog, games, groups, lobbies, system
@@ -58,3 +59,4 @@ app.include_router(groups.router)
 app.include_router(catalog.router)
 app.include_router(ai.router)
 app.include_router(ws.router)
+app.mount("/amine", AmineProject(), name="amine")

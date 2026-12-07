@@ -358,7 +358,7 @@ func _action_card(tool: Dictionary) -> void:
 				continue
 			var box := Ui.vbox(Ui.panel(_stage), 8)
 			box.add_child(Ui.label(str(module["title"]), 20, Ui.ACCENT, true))
-			box.add_child(Ui.label(str(module["description"]), 0, Ui.MUTED, true))
+			box.tooltip_text = str(module["description"])
 			if action_builder.is_valid():
 				action_builder.call(box, module, action)
 			return
@@ -413,17 +413,17 @@ func _render_module(module_id: String) -> void:
 			continue
 		var box := Ui.vbox(Ui.panel(_stage), 8)
 		box.add_child(Ui.label(str(module["title"]), 20, Ui.ACCENT, true))
-		box.add_child(Ui.label(str(module["description"]), 0, Ui.MUTED, true))
+		box.tooltip_text = str(module["description"])
 		var owner := _role_of(module_id)
 		var who := ""
 		if owner.get("mine", false):
-			who = "C'est votre département : vous agissez ici."
+			who = "Votre département"
 		elif Session.is_manager():
-			who = "Vous pilotez la partie : vous pouvez agir sur tous les départements."
+			who = "Formateur · accès complet"
 		elif not str(owner.get("holder", "")).is_empty():
-			who = "Tenu par %s : lecture seule pour vous." % GameText.esc(owner["holder"])
+			who = "Tenu par %s · lecture seule" % GameText.esc(owner["holder"])
 		else:
-			who = "Département sans titulaire : lecture seule pour vous."
+			who = "Sans titulaire · lecture seule"
 		box.add_child(Ui.label(who, 0, Ui.OK if owner.get("mine", false) else Ui.MUTED, true))
 		if action_builder.is_valid():
 			for action: Dictionary in module["actions"]:

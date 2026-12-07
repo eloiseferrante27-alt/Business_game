@@ -6,11 +6,6 @@ extends Control
 signal navigate(target: String)
 
 const ROLE_NAMES := {"player": "joueur", "trainer": "formateur", "admin": "administrateur"}
-const WELCOME := {
-	"player": "Joueur : rejoignez une partie avec le code de votre formateur, ou reprenez là où vous en étiez.",
-	"trainer": "Formateur : créez un business game, publiez-le, puis lancez une session pour votre groupe.",
-	"admin": "Administration : vous avez accès à tous les jeux, sessions et comptes.",
-}
 const GAME_STATUS := {"draft": "brouillon", "generating": "conception en cours", "ready": "prêt", "failed": "échec"}
 const DESIGN_EXAMPLE := "Une usine de fabrication de vélos électriques qui peine à tenir ses délais : deux lignes d'assemblage, des pannes fréquentes sur la ligne de soudure et des fournisseurs de batteries parfois en retard."
 ## Étapes de la conception (GET /games/{id}/job, `stage`) dans l'ordre, avec leur libellé.
@@ -72,7 +67,7 @@ func _ready() -> void:
 	var hello := Ui.vbox(header, 2)
 	hello.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hello.add_child(Ui.label("Bonjour %s" % Api.user.get("display_name", ""), 28, Color.WHITE, true))
-	var welcome := Ui.label(WELCOME.get(Api.role(), ""), 0, Ui.MUTED, true)
+	var welcome := Ui.label(ROLE_NAMES.get(Api.role(), Api.role()).capitalize(), 16, Ui.MUTED, true)
 	welcome.tooltip_text = "Identifiant : %s, rôle : %s" % [Api.user.get("username", ""), ROLE_NAMES.get(Api.role(), Api.role())]
 	hello.add_child(welcome)
 	header.add_child(Ui.button("Actualiser", _refresh))
@@ -87,15 +82,19 @@ func _ready() -> void:
 	_refresh()
 
 
+func _message(text: String, error := false) -> void:
+	_status.text = text
+	_status.add_theme_color_override("font_color", Ui.ERROR if error else Ui.OK)
+
+
 # --- construction ---------------------------------------------------------------------------------------
 
 
 func _build_player(column: VBoxContainer) -> void:
 	var box := Ui.vbox(Ui.panel(column))
 	box.add_child(Ui.label("Rejoindre une partie", 22))
-	box.add_child(Ui.label("Votre formateur vous a donné un code : saisissez-le pour entrer dans la salle.", 0, Ui.MUTED, true))
 	var row := Ui.hbox(box)
-	var code := Ui.field("Code donné par le formateur", false, 340)
+	var code := Ui.field("Code d’accès", false, 280)
 	code.max_length = 8
 	row.add_child(code)
 	_code_field = code
@@ -113,6 +112,7 @@ func _build_staff(column: VBoxContainer) -> void:
 	var tabs := TabContainer.new()
 	_tabs = tabs
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tabs.tab_changed.connect(func(_index: int) -> void: _status.text = "")
 	column.add_child(tabs)
 
 	var form_panel := PanelContainer.new()  # onglet « Nouveau jeu » : le formulaire seul, sur toute la largeur
@@ -121,7 +121,7 @@ func _build_staff(column: VBoxContainer) -> void:
 	var form_box := Ui.vbox(form_panel)
 	var mode := Ui.hbox(form_box)
 	_mode_row = mode
-	mode.add_child(Ui.label("Mode de création : Concevoir avec l'IA", 0, Color.WHITE))
+	mode.add_child(Ui.label("Concevoir avec l'IA", 22))
 	# shortcut: « Choisir les paramètres » retiré de l'écran ; le formulaire reste pour flow_test (qui choisit l'index 0)
 	_mode_select = Ui.select(["Choisir les paramètres", "Concevoir avec l'IA"])
 	_mode_select.selected = 1
@@ -150,7 +150,6 @@ func _build_staff(column: VBoxContainer) -> void:
 	lobbies_tab.name = "Mes sessions"
 	tabs.add_child(lobbies_tab)
 	var lobbies_box := Ui.vbox(lobbies_tab)
-	lobbies_box.add_child(Ui.label("Une session réunit votre groupe autour d'un business game : lancez-la depuis un jeu prêt, puis donnez le code aux joueurs.", 0, Ui.MUTED, true))
 	_lobbies = Ui.scroll_list(lobbies_box)
 
 	var accounts_tab := HBoxContainer.new()
@@ -205,9 +204,9 @@ func _build_generation_form() -> void:
 	box.add_child(_theme_info)
 	_show_theme()
 	var advanced_open := _advanced != null and _advanced.visible
-	var toggle := Ui.button("Options avancées : caractère, difficulté, durée, aléas", func() -> void: _advanced.visible = not _advanced.visible)
+	var toggle := Ui.button("Options avancées", func() -> void: _advanced.visible = not _advanced.visible)
 	box.add_child(toggle)  # en haut du formulaire : visible sans défiler
-	box.add_child(Ui.label("Modules joués (les autres tournent en pilote automatique)", 0, Color.WHITE, true))
+	box.add_child(Ui.label("Modules joués", 0, Color.WHITE, true))
 	_module_checks = _checks(box, pack["modules"])
 	_advanced = Ui.vbox(box)
 	_advanced.visible = advanced_open
@@ -310,18 +309,24 @@ func _build_account_form(panel: PanelContainer) -> void:
 	var box := Ui.vbox(panel)
 	box.add_child(Ui.label("Créer un compte", 22))
 	_new_username = Ui.field("lettres, chiffres, . _ -")
-	_form_row(box, "Identifiant", _new_username)
+	_account_row(box, "Identifiant", _new_username)
 	_new_name = Ui.field("Prénom Nom")
-	_form_row(box, "Nom affiché", _new_name)
+	_account_row(box, "Nom affiché", _new_name)
 	_new_password = Ui.field("mot de passe")
-	_form_row(box, "Mot de passe provisoire", _new_password)
+	_account_row(box, "Mot de passe provisoire", _new_password)
 	_roles_offered = [["player", "Joueur"]]
 	if Api.role() == "admin":
 		_roles_offered += [["trainer", "Formateur"], ["admin", "Administrateur"]]
 	_new_role = Ui.select(_roles_offered.map(func(role: Array) -> String: return role[1]))
-	_form_row(box, "Rôle", _new_role)
+	_account_row(box, "Rôle", _new_role)
 	box.add_child(Ui.button("Créer le compte", _create_account, true))
-	box.add_child(Ui.label("La personne change ce mot de passe à sa première connexion.", 0, Ui.MUTED, true))
+
+
+func _account_row(parent: Node, caption: String, control: Control) -> void:
+	var row := Ui.vbox(parent, 4)
+	row.add_child(Ui.label(caption, 16, Ui.MUTED))
+	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(control)
 
 
 ## Ligne « légende + champ » ; la légende garde une largeur fixe et passe à la ligne si elle est longue.
@@ -362,7 +367,6 @@ func _apply_mode() -> void:
 
 
 func _build_design_panel() -> void:
-	_design.add_child(Ui.label("Décrivez l'usine que vous voulez faire jouer : l'IA préremplit les champs et le schéma du monde ci-dessous, puis la simulation est assemblée et vérifiée. Comptez de 10 à 30 secondes. Ensuite, modifiez ce que vous voulez et appliquez.", 0, Ui.MUTED, true))
 	_design.add_child(Ui.label("Brève description (brief)", 0, Color.WHITE))
 	_brief = TextEdit.new()
 	_brief.placeholder_text = "Décrivez l'usine, ses difficultés, ce que vos joueurs doivent apprendre."
@@ -370,15 +374,14 @@ func _build_design_panel() -> void:
 	_brief.custom_minimum_size.y = 110
 	_brief.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_design.add_child(_brief)
-	_design.add_child(Ui.label("Exemple : %s" % DESIGN_EXAMPLE, 16, Ui.MUTED, true))
-	_design_fixed = Ui.vbox(_design, 8)
-	_schema = GmixWorldSchema.new()
-	_design.add_child(_schema)
 	var row := Ui.flow(_design)
 	_design_button = Ui.button("Concevoir avec l'IA", _design_start, true, "play")
 	row.add_child(_design_button)
 	row.add_child(Ui.button("Utiliser l'exemple", func() -> void: _brief.text = DESIGN_EXAMPLE))
 	_design_state = Ui.vbox(_design, 8)
+	_design_fixed = Ui.vbox(_design, 8)
+	_schema = GmixWorldSchema.new()
+	_design.add_child(_schema)
 
 
 ## F1 : ce que le formateur impose à l'IA (`fixed`) ; une valeur non cochée est laissée au modèle. Les joueurs partent toujours.
@@ -390,7 +393,6 @@ func _build_fixed_form() -> void:
 		return
 	var pack: Dictionary = found[0]
 	var limits: Dictionary = pack["limits"]
-	_design_fixed.add_child(Ui.label("Champs préremplis par l'IA d'après votre description. Un champ que vous modifiez est imposé (case « Imposer » cochée) : l'IA le respecte.", 16, Ui.MUTED, true))
 	var theme := _select(pack["themes"], "label")
 	_lock_choice(_design_fixed, "Secteur", "theme", theme, pack["themes"])
 	var weeks := _spin(limits["weeks"][0], limits["weeks"][1], limits["weeks"][2], 1)
@@ -408,7 +410,7 @@ func _build_fixed_form() -> void:
 	var more := VBoxContainer.new()
 	more.add_theme_constant_override("separation", 8)
 	more.visible = false
-	_design_fixed.add_child(Ui.button("Options avancées : aléas, produits, nom de l'entreprise", func() -> void: more.visible = not more.visible))
+	_design_fixed.add_child(Ui.button("Options avancées", func() -> void: more.visible = not more.visible))
 	_design_fixed.add_child(more)
 	var events := _select(pack["events"], "label")
 	events.selected = 1 if pack["events"].size() > 1 else 0
@@ -430,7 +432,7 @@ func _lock_row(parent: Node, caption: String, key: String, control: Control, get
 	var check := CheckBox.new()
 	check.text = "Imposer"
 	check.name = "Lock_%s" % key
-	_form_row(parent, caption, control, true)
+	_form_row(parent, caption, control, not control is SpinBox)
 	parent.get_child(parent.get_child_count() - 1).add_child(check)  # la rangée que _form_row vient d'ajouter
 	var touched := func(_value: Variant = null) -> void: check.button_pressed = true
 	if control is OptionButton:
@@ -450,7 +452,7 @@ func _lock_choice(parent: Node, caption: String, key: String, control: OptionBut
 
 func _design_start() -> void:
 	if _brief.text.strip_edges().length() < 20:
-		_status.text = "Votre brief est un peu court : décrivez l'usine en une ou deux phrases (20 caractères au moins)."
+		_message("Votre brief est un peu court : décrivez l'usine en une ou deux phrases (20 caractères au moins).", true)
 		return
 	var fixed := {}
 	for key: String in _locks:
@@ -460,7 +462,7 @@ func _design_start() -> void:
 	var body := {"pack": "usine", "brief": _brief.text.strip_edges(), "fixed": fixed}
 	if _design_players_min != null:
 		if _design_players_min.value > _design_players_max.value:
-			_status.text = "Le nombre minimal de joueurs dépasse le maximum."
+			_message("Le nombre minimal de joueurs dépasse le maximum.", true)
 			return
 		body["players_min"] = int(_design_players_min.value)
 		body["players_max"] = int(_design_players_max.value)
@@ -469,9 +471,9 @@ func _design_start() -> void:
 	var res: Dictionary = await Api.post_json("/api/v1/games/designs", body)
 	if not res["ok"]:
 		_design_button.disabled = false
-		_status.text = res["error"]  # 409 : une conception est déjà en cours ; 422 : pack non couvert
+		_message(res["error"], true)  # 409 : une conception est déjà en cours ; 422 : pack non couvert
 		return
-	_status.text = ""
+	_message("", true)
 	_design_game = str(res["data"]["game_id"])
 	await _design_follow()
 
@@ -481,7 +483,7 @@ func _design_follow() -> void:
 	while is_inside_tree():
 		var res: Dictionary = await Api.get_json("/api/v1/games/%s/job" % _design_game)
 		if not res["ok"]:
-			_status.text = "Suivi de la conception impossible : %s" % res["error"]
+			_message("Suivi de la conception impossible : %s" % res["error"], true)
 			break
 		var job: Dictionary = res["data"]
 		if job["status"] == "succeeded":
@@ -532,10 +534,10 @@ func _apply_changes() -> void:
 	params["players_max"] = int(_design_players_max.value)
 	var res: Dictionary = await Api.put_json("/api/v1/games/%s/params" % _designed["id"], params)
 	if not res["ok"]:
-		_status.text = res["error"]
+		_message(res["error"], true)
 		return
 	_prefill(res["data"])
-	_status.text = "Modifications appliquées : %s. Le jeu est en brouillon, relisez-le puis publiez-le." % res["data"]["title"]
+	_message("Modifications appliquées · %s · Brouillon" % res["data"]["title"], false)
 	await _load_games()
 
 
@@ -551,7 +553,6 @@ func _design_show(job: Dictionary, game: Dictionary = {}) -> void:
 		if job.get("stage") == "interrupted":
 			why = "La conception a été interrompue (le service a redémarré). " + why
 		state.add_child(Ui.label(why.strip_edges(), 0, Color.WHITE, true))
-		state.add_child(Ui.label("Votre brief est conservé : vous pouvez relancer la conception ou passer par les paramètres.", 0, Ui.MUTED, true))
 		return
 	if status == "succeeded":
 		state.add_child(Ui.label("Votre usine est conçue", 22, Ui.OK))
@@ -564,12 +565,9 @@ func _design_show(job: Dictionary, game: Dictionary = {}) -> void:
 			state.add_child(Ui.label("L'IA n'a pas pu tenir tout votre brief : le scénario a été complété par des règles de base, relisez-le avec attention.%s" % cause, 0, Ui.WARN, true))
 		if not unmet.is_empty():
 			state.add_child(Ui.label("Attentes de votre brief non satisfaites : %s." % unmet, 0, Ui.WARN, true))
-		if not fallback and unmet.is_empty():
-			state.add_child(Ui.label("Aucune attente de votre brief n'a été laissée de côté. Relisez le jeu avant de le publier.", 0, Ui.MUTED, true))
 		var buttons := Ui.flow(state)
 		if not game.is_empty():
 			_prefill(game)
-			state.add_child(Ui.label("Les champs et le schéma du monde montrent maintenant les choix de l'IA : modifiez-les puis appliquez, ou relisez directement.", 0, Ui.MUTED, true))
 			buttons.add_child(Ui.button("Appliquer mes modifications", _apply_changes, false, "refresh"))
 			buttons.add_child(Ui.button("Relire et publier", func() -> void: _open_review(_designed), true, "play"))
 		return
@@ -606,7 +604,7 @@ func _refresh() -> void:
 func _load_options() -> void:
 	var res: Dictionary = await Api.get_json("/api/v1/games/options")
 	if not res["ok"]:
-		_status.text = res["error"]
+		_message(res["error"], true)
 		return
 	_options = res["data"]
 	_build_generation_form()
@@ -616,16 +614,19 @@ func _load_options() -> void:
 func _load_games() -> void:
 	var res: Dictionary = await Api.get_json("/api/v1/games")
 	if not res["ok"]:
-		_status.text = res["error"]
+		_message(res["error"], true)
 		return
 	_games_load += 1
 	var ticket := _games_load
 	Ui.clear(_games)
 	if res["data"].is_empty():
-		Ui.empty_state(_games, "Aucun jeu pour l'instant : créez votre premier business game, il sera prêt en quelques secondes.", "Créer mon premier jeu", func() -> void: _tabs.current_tab = 0, "plus")
+		Ui.empty_state(_games, "Aucun business game", "Créer mon premier jeu", func() -> void: _tabs.current_tab = 0, "plus")
 	for game: Dictionary in res["data"]:
-		# Une ligne = le titre (retour à la ligne), puis ses boutons, puis un filet : lisible même dans un panneau étroit.
-		var row := Ui.vbox(_games, 6)
+		# Une carte : titre, état distinct et actions, avec retour à la ligne dans les titres longs.
+		var card := Ui.panel(_games)
+		card.set_meta("game_title", str(game["title"]))
+		card.set_meta("game_id", str(game["id"]))
+		var row := Ui.vbox(card, 8)
 		var status: String = game["status"]
 		var color := Ui.OK if status == "ready" else (Ui.ERROR if status == "failed" else Ui.WARN)
 		var progress := ""
@@ -635,20 +636,21 @@ func _load_games() -> void:
 				return  # un chargement plus récent a reconstruit la liste
 			if job["ok"]:
 				progress = " (%d %%)" % int(job["data"].get("progress", 0))
-		row.add_child(Ui.label("%s  [%s%s]" % [game["title"], GAME_STATUS.get(status, status), progress], 0, color, true))
+		var heading := Ui.hbox(row)
+		heading.add_child(Ui.label(str(game["title"]), 20, Color.WHITE, true))
+		heading.add_child(Ui.badge("%s%s" % [GAME_STATUS.get(status, status), progress], color))
 		var buttons := Ui.flow(row)
 		buttons.add_child(Ui.button("Relire", func() -> void: _show_game(str(game["id"]))))
 		if status == "ready":
 			buttons.add_child(Ui.button("Lancer une session", func() -> void: _ask_lobby_name(game), true, "play"))
 		elif status == "draft":
 			buttons.add_child(Ui.button("Publier", func() -> void: _publish(str(game["id"]))))
-		row.add_child(HSeparator.new())
 
 
 func _load_lobbies() -> void:
 	var res: Dictionary = await Api.get_json("/api/v1/lobbies")
 	if not res["ok"]:
-		_status.text = res["error"]
+		_message(res["error"], true)
 		return
 	Ui.clear(_lobbies)
 	var group_count := 0
@@ -656,7 +658,7 @@ func _load_lobbies() -> void:
 		var groups: Dictionary = await Api.get_json("/api/v1/groups")
 		for group: Dictionary in groups["data"] if groups["ok"] else []:
 			group_count += 1
-			var group_row := Ui.hbox(_lobbies)
+			var group_row := Ui.hbox(Ui.panel(_lobbies))
 			var group_text := "Groupe  ·  %s" % group["name"]
 			if group.get("join_code"):
 				group_text += "  ·  code [%s]" % group["join_code"]
@@ -666,11 +668,11 @@ func _load_lobbies() -> void:
 			group_row.add_child(open_group)
 	if res["data"].is_empty() and group_count == 0:
 		if Api.role() == "player":
-			Ui.empty_state(_lobbies, "Aucune partie pour l'instant : saisissez le code de votre formateur pour rejoindre la première.", "Saisir un code", func() -> void: _code_field.grab_focus(), "play")
+			Ui.empty_state(_lobbies, "Aucune partie", "Saisir un code", func() -> void: _code_field.grab_focus(), "play")
 		else:
-			Ui.empty_state(_lobbies, "Aucune session pour l'instant : choisissez un jeu prêt et lancez-y votre groupe.", "Voir mes jeux", func() -> void: _tabs.current_tab = 1, "play")
+			Ui.empty_state(_lobbies, "Aucune session", "Voir mes jeux", func() -> void: _tabs.current_tab = 1, "play")
 	for lobby: Dictionary in res["data"]:
-		var row := Ui.hbox(_lobbies)
+		var row := Ui.hbox(Ui.panel(_lobbies))
 		var text := "%s  ·  %s  ·  %s" % [lobby["name"], lobby.get("game_title", ""), LOBBY_STATUS.get(lobby["status"], lobby["status"])]
 		if lobby.get("join_code") and lobby["status"] != "closed":  # un code ne sert plus une fois la partie terminée
 			text += "  ·  code [%s]" % lobby["join_code"]
@@ -694,7 +696,7 @@ func _load_users() -> void:
 
 func _join(code: String) -> void:
 	if code.strip_edges().is_empty():
-		_status.text = "Saisissez le code donné par le formateur"
+		_message("Saisissez le code donné par le formateur", true)
 		return
 	# Code de groupe d'abord (choix de l'équipe) ; 404 : ce n'est pas un groupe, repli sur le code d'une session seule.
 	# Les codes de groupe et de session sont tirés séparément : un code peut exister des deux côtés (rare), le groupe l'emporte.
@@ -703,11 +705,11 @@ func _join(code: String) -> void:
 		_open_group(str(group["data"]["id"]), code.strip_edges().to_upper())
 		return
 	if group["status"] != 404:
-		_status.text = group["error"]
+		_message(group["error"], true)
 		return
 	var res: Dictionary = await Api.post_json("/api/v1/lobbies/join", {"code": code.strip_edges()})
 	if not res["ok"]:
-		_status.text = res["error"]
+		_message(res["error"], true)
 		return
 	Session.open(res["data"])
 	navigate.emit("lobby")
@@ -722,7 +724,7 @@ func _open_group(group_id: String, code := "") -> void:
 func _open_lobby(lobby_id: String) -> void:
 	var res: Dictionary = await Api.get_json("/api/v1/lobbies/%s" % lobby_id)
 	if not res["ok"]:
-		_status.text = res["error"]
+		_message(res["error"], true)
 		return
 	Session.open(res["data"])
 	navigate.emit("lobby")
@@ -731,19 +733,19 @@ func _open_lobby(lobby_id: String) -> void:
 func _publish(game_id: String) -> void:
 	var res: Dictionary = await Api.post_json("/api/v1/games/%s/publish" % game_id, {})
 	if not res["ok"]:
-		_status.text = res["error"]  # 409 : message + raisons
+		_message(res["error"], true)  # 409 : message + raisons
 		return
-	_status.text = "Jeu publié : vous pouvez lancer une session."
+	_message("Jeu publié", false)
 	await _load_games()
 
 
 func _generate() -> void:
 	if _options.is_empty():
-		_status.text = "Paramètres indisponibles : vérifiez la connexion au serveur."
+		_message("Paramètres indisponibles : vérifiez la connexion au serveur.", true)
 		return
 	var modules := _checked(_module_checks)
 	if modules.is_empty():
-		_status.text = "Cochez au moins un module."
+		_message("Cochez au moins un module.", true)
 		return
 	var pack := _current_pack()
 	var body := {
@@ -771,13 +773,13 @@ func _generate() -> void:
 	var res: Dictionary = await Api.post_json("/api/v1/games", body)
 	_generate_button.disabled = false
 	if not res["ok"]:
-		_status.text = res["error"]
+		_message(res["error"], true)
 		return
 	var autopilot: Dictionary = res["data"]["review"].get("autopilot", {})
-	_status.text = (
+	_message((
 		"Business game prêt : %s. Partie de référence en pilote automatique : OTIF moyen %s %%, trésorerie finale %s. Relisez-le, puis créez un lobby."
 		% [res["data"]["title"], GameText.number(autopilot.get("otif_mean")), GameText.money(autopilot.get("final_cash"))]
-	)
+	), false)
 	await _load_games()
 
 
@@ -792,7 +794,7 @@ func _checked(checks: Array) -> Array:
 func _show_game(game_id: String) -> void:
 	var res: Dictionary = await Api.get_json("/api/v1/games/%s" % game_id)
 	if not res["ok"]:
-		_status.text = res["error"]
+		_message(res["error"], true)
 		return
 	_open_review(res["data"])
 
@@ -817,10 +819,10 @@ func _export_spec(game: Dictionary) -> void:
 	var on_path := func(path: String) -> void:
 		var file := FileAccess.open(path, FileAccess.WRITE)
 		if file == null:
-			_status.text = "Écriture impossible : %s" % error_string(FileAccess.get_open_error())
+			_message("Écriture impossible : %s" % error_string(FileAccess.get_open_error()), true)
 			return
 		file.store_string(JSON.stringify(game["spec"], "  "))
-		_status.text = "Spec exportée : %s (modifiable puis réimportable)" % path
+		_message("Spec exportée : %s (modifiable puis réimportable)" % path, false)
 	Ui.pick_json(self, true, on_path, "%s.json" % str(game["title"]).validate_filename())
 
 
@@ -836,7 +838,7 @@ func _send_spec(path: String, endpoint: String, replace: bool) -> void:
 	var json := JSON.new()  # JSON.parse_string journalise une erreur du moteur sur un fichier vide ou absent
 	var spec: Variant = json.data if json.parse(FileAccess.get_file_as_string(path)) == OK else null
 	if not spec is Dictionary:
-		_status.text = "Fichier illisible : JSON attendu"
+		_message("Fichier illisible : JSON attendu", true)
 		return
 	var res: Dictionary
 	if replace:
@@ -844,9 +846,9 @@ func _send_spec(path: String, endpoint: String, replace: bool) -> void:
 	else:
 		res = await Api.post_json(endpoint, spec)
 	if not res["ok"]:
-		_status.text = "Spec refusée : %s" % res["error"]
+		_message("Spec refusée : %s" % res["error"], true)
 		return
-	_status.text = "Spec enregistrée : %s (vérifiée par une partie en pilote automatique, voir « Relire »)." % res["data"]["title"]
+	_message("Spec enregistrée : %s (vérifiée par une partie en pilote automatique, voir « Relire »)." % res["data"]["title"], false)
 	await _load_games()
 
 
@@ -857,17 +859,12 @@ func _ask_lobby_name(game: Dictionary) -> void:
 	dialog.cancel_button_text = "Annuler"
 	var box := Ui.vbox(dialog, 8)
 	box.custom_minimum_size.x = 600
-	var intro := Ui.label("%s, donnez un nom à cette session : vos joueurs le verront en la rejoignant." % Api.user.get("display_name", "Bonjour"), 0, Ui.MUTED, true)
-	intro.custom_minimum_size = Vector2(600, 56)  # même piège que `reason` plus bas
-	box.add_child(intro)
 	box.add_child(Ui.label("Nom de la session", 0, Color.WHITE))
 	var edit := Ui.field("", false, 0)
 	edit.name = "SessionName"
 	edit.text = "%s : groupe du %s" % [game["title"], Time.get_date_string_from_system()]
 	box.add_child(edit)
-	var teams_hint := Ui.label("Nombre d'équipes (1 : une seule partie ; 2 à 12 : un groupe d'équipes qui jouent le même jeu)", 0, Color.WHITE, true)
-	teams_hint.custom_minimum_size = Vector2(600, 56)  # même piège que `reason`
-	box.add_child(teams_hint)
+	box.add_child(Ui.label("Nombre d'équipes"))
 	var teams := SpinBox.new()
 	teams.name = "TeamCount"
 	teams.min_value = 1
@@ -876,11 +873,9 @@ func _ask_lobby_name(game: Dictionary) -> void:
 	box.add_child(teams)
 	box.add_child(Ui.label("Avancée des semaines", 0, Color.WHITE))
 	var mode := Ui.select(["Manuelle : le formateur fait avancer", "Automatique : quand tous les joueurs sont prêts"])
+	mode.set_item_tooltip(1, "Indisponible")
 	mode.set_item_disabled(1, true)  # l'API n'a pas encore de mode d'avancée (étape 5)
 	box.add_child(mode)
-	var reason := Ui.label("Automatique indisponible pour l'instant : l'avance quand tous sont prêts arrive à l'étape suivante.", 16, Ui.MUTED, true)
-	reason.custom_minimum_size = Vector2(600, 48)  # un texte qui passe à la ligne gonfle la fenêtre sans largeur ni hauteur de départ
-	box.add_child(reason)
 	dialog.register_text_enter(edit)
 	dialog.confirmed.connect(func() -> void:
 		dialog.queue_free()
@@ -897,13 +892,13 @@ func _create_lobby(game: Dictionary, lobby_name: String, teams := 1) -> void:
 	if teams > 1:
 		var created: Dictionary = await Api.post_json("/api/v1/groups", {"name": lobby_name, "business_game_id": game["id"], "teams": teams})
 		if not created["ok"]:
-			_status.text = created["error"]
+			_message(created["error"], true)
 			return
 		_open_group(str(created["data"]["id"]))
 		return
 	var res: Dictionary = await Api.post_json("/api/v1/lobbies", {"name": lobby_name, "business_game_id": game["id"]})
 	if not res["ok"]:
-		_status.text = res["error"]
+		_message(res["error"], true)
 		return
 	Session.open(res["data"])
 	navigate.emit("lobby")
@@ -918,9 +913,9 @@ func _create_account() -> void:
 	}
 	var res: Dictionary = await Api.post_json("/api/v1/users", body)
 	if not res["ok"]:
-		_status.text = "Compte refusé : %s" % res["error"]
+		_message("Compte refusé : %s" % res["error"], true)
 		return
-	_status.text = "Compte créé : %s. Transmettez l'identifiant et le mot de passe provisoire." % body["username"]
+	_message("Compte créé : %s. Transmettez l'identifiant et le mot de passe provisoire." % body["username"], false)
 	_new_username.text = ""
 	_new_name.text = ""
 	_new_password.text = ""

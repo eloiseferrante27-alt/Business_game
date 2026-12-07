@@ -1,0 +1,18 @@
+{
+  "repository": "Business_game_contribution_amine",
+  "commit": "e0e483dbca09644526d7d0cb29bd29adcdca4fb6",
+  "copied": [
+    "backend/app",
+    "config",
+    "requirements.txt",
+    "COMMENT_JOUER.md"
+  ],
+  "excluded": [
+    "Git metadata",
+    "saved games/databases",
+    "credentials",
+    "caches",
+    "AGENTS instructions"
+  ],
+  "source_untouched": true
+}

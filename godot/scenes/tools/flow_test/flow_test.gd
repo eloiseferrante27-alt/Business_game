@@ -527,7 +527,8 @@ func _player_journey() -> void:
 	if not _check(group_screen != null, "code de groupe : l'écran groupe s'ouvre"):
 		return
 	await _until(func() -> bool: return (group_screen.get("_group") as Dictionary).has("teams"))
-	_check((group_screen.get("_status") as Label).text.begins_with("Choisissez votre équipe"), "invite à choisir son équipe", (group_screen.get("_status") as Label).text)
+	var team_notice := (group_screen.get("_status") as Label).text
+	_check(team_notice.contains("équipe") and team_notice.contains("définitif"), "choix d'équipe définitif signalé", team_notice)
 	var join_buttons := group_screen.find_children("JoinTeamButton", "Button", true, false)
 	if not _check(join_buttons.size() == 2, "un bouton « Rejoindre » par équipe", str(join_buttons.size())):
 		return
@@ -936,8 +937,8 @@ func _generate(home: Control, params: Dictionary) -> Dictionary:
 	var row: Variant = await _until(func() -> Variant: return _game_row(home, title))
 	_check(row != null, "le jeu apparaît dans la liste", title)
 	if row != null:
-		var label := (row as Node).get_child(0) as Label
-		_check(label.text.ends_with("[prêt]"), "état « prêt » affiché", label.text)
+		var texts := _texts(row as Node)
+		_check(texts.any(func(text: String) -> bool: return text == "prêt" or text.ends_with("[prêt]")), "état « prêt » affiché", str(texts))
 		_check(_button(row as Node, "Lancer une session") != null, "bouton « Lancer une session » sur un jeu prêt")
 	_check_generated(detail, params)
 	return detail
@@ -1034,8 +1035,7 @@ func _import_and_replace(home: Control, game: Dictionary) -> void:
 	await _frames()
 	var twins := 0
 	for row in _children(home.get("_games") as Node):
-		var label := row.get_child(0) as Label if row.get_child_count() > 0 else null
-		if label != null and label.text.begins_with(str(game["title"]) + "  ["):
+		if _row_has_title(row, str(game["title"])):
 			twins += 1
 	_check(twins == 2, "la liste montre le jeu et son import (%d lignes)" % twins)
 	status.text = ""
@@ -1083,10 +1083,10 @@ func _lobby_waiting_then_start(lobby: Control, game: Dictionary) -> bool:
 	_check(_parsed(lobby.get("_kpis") as Node).contains("Trésorerie"), "indicateurs affichés")
 	_check((lobby.get("_start_button") as Button).visible, "bouton « Lancer la partie » visible")
 	_check(not (lobby.get("_advance_button") as Button).visible, "« Simuler la semaine » masqué avant le lancement")
-	_check((lobby.get("_debrief_button") as Button).visible, "débrief ouvert au formateur")
+	_check(not (lobby.get("_debrief_button") as Button).visible, "débrief masqué avant la première semaine")
 	_check((lobby.get("_enter_button") as Button).text == "Observer %s 3D" % GameText.world_noun(spec), "le formateur observe l'atelier")
 	_check(not (lobby.get("_role_box") as Control).visible, "pas de choix de rôle pour le formateur")
-	_check(_texts(lobby.get("_members") as Node).any(func(t: String) -> bool: return t.contains("Personne pour l'instant")), "aucun participant au départ")
+	_check(_texts(lobby.get("_members") as Node).has("Aucun participant"), "aucun participant au départ")
 
 	var before := _ws_states
 	_check(_click(lobby.get("_start_button") as Button, "bouton « Lancer la partie »"), "lancement demandé")
@@ -1312,7 +1312,7 @@ func _check_world(world: Node) -> void:
 	var week := _parsed(hud.get("_week") as Node)
 	_check(week.contains("Semaine %d / %d" % [int(Session.state().get("week", 1)), int(spec["meta"]["weeks"])]) and week.contains(str(spec["meta"]["company"])), "HUD : semaine et entreprise", week)
 	_check(_parsed(hud.get("_kpis") as Node).contains("OTIF"), "HUD : indicateurs")
-	_check((hud.get("_role") as Label).text.contains("pilotez"), "HUD : message du formateur", (hud.get("_role") as Label).text)
+	_check((hud.get("_role") as Label).text.contains("accès complet"), "HUD : accès du formateur indiqué", (hud.get("_role") as Label).text)
 	var screen: Variant = refs.get("kpi")
 	if screen != null:
 		_check(str((screen as Node).get("title")) == "Semaine %d / %d" % [int(Session.state().get("week", 1)), int(spec["meta"]["weeks"])], "écran des indicateurs synchronisé")
@@ -1757,14 +1757,13 @@ func _back_home_lists_lobby() -> void:
 	var row: Variant = await _until(
 		func() -> Variant:
 			for child in _children(home.get("_lobbies") as Node):
-				var label := child.get_child(0) as Label if child.get_child_count() > 0 else null
-				if label != null and label.text.begins_with(name_):
+				if _texts(child).any(func(text: String) -> bool: return text.begins_with(name_)):
 					return child
 			return null
 	)
 	if not _check(row != null, "le lobby figure dans la liste « Lobbies »", name_):
 		return
-	var text := ((row as Node).get_child(0) as Label).text
+	var text := "\n".join(_texts(row as Node))
 	_check(text.contains("terminé"), "état « terminé » affiché", text)
 	_check(not text.contains("code ["), "plus de code d'accès une fois terminé", text)
 	tabs.current_tab = 0
@@ -1814,8 +1813,7 @@ func _next_row(home: Control, after: Node, title: String) -> Variant:
 		if row == after:
 			seen = true
 		elif seen:
-			var label := row.get_child(0) as Label if row.get_child_count() > 0 else null
-			if label != null and label.text.begins_with(title + "  ["):
+			if _row_has_title(row, title):
 				return row
 	return null
 
@@ -1823,10 +1821,19 @@ func _next_row(home: Control, after: Node, title: String) -> Variant:
 func _game_row(home: Control, title: String) -> Variant:
 	(home.find_children("*", "TabContainer", true, false)[0] as TabContainer).current_tab = 1  # onglet « Mes jeux »
 	for row in _children(home.get("_games") as Node):
-		var label := row.get_child(0) as Label if row.get_child_count() > 0 else null
-		if label != null and label.text.begins_with(title + "  ["):
+		if _row_has_title(row, title):
 			return row
 	return null
+
+
+func _row_has_title(row: Node, title: String) -> bool:
+	if row.get_meta("game_title", "") == title:
+		return true
+	for label: Node in row.find_children("*", "Label", true, false):
+		var text := (label as Label).text
+		if text == title or text.begins_with(title + "  ["):
+			return true
+	return false
 
 
 # --- vue Sims ----------------------------------------------------------------------------------------------------
