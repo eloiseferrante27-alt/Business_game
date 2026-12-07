@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from gmix.api.auth import CurrentUser, Session, Staff, create_presence_ticket
-from gmix.api.deps import publish
+from gmix.api.deps import LLM, publish
 from gmix.api.routes.games import owned_game
 from gmix.api.ws import WebSocketHub
 from gmix.db.models import (
@@ -505,7 +505,7 @@ async def module_action(
 
 @router.post("/{lobby_id}/npcs/{npc_id}/talk")
 async def talk_to_agent(
-    lobby_id: uuid.UUID, npc_id: str, body: TalkRequest, user: CurrentUser, session: Session, request: Request
+    lobby_id: uuid.UUID, npc_id: str, body: TalkRequest, user: CurrentUser, session: Session, request: Request, llm: LLM
 ) -> dict[str, Any]:
     """Réplique d'un agent : ses informations essentielles de la semaine, son caractère et la mémoire des
     derniers échanges du lobby avec lui. L'échange est enregistré (npc_memories) sauf si le moteur de dialogue le
@@ -524,7 +524,7 @@ async def talk_to_agent(
     view = engine.public_state(lobby.spec, lobby.state)
     try:
         result = await agent_reply(
-            request.app.state.llm, session, spec=lobby.spec, view=view, agent=agent, message=body.message,
+            llm, session, spec=lobby.spec, view=view, agent=agent, message=body.message,
             speaker=user.display_name, memory=memory,
         )  # fmt: skip
     except (ModelUnavailable, OllamaError, httpx.HTTPError) as exc:

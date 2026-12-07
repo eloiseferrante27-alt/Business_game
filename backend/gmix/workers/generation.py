@@ -169,18 +169,24 @@ async def recover(producer: Any) -> None:
 
 
 async def main() -> None:
-    llm = LLMService.from_settings()
     producer = EventProducer()
     await producer.start()
+
+    async def handle(event: Envelope) -> None:
+        llm = LLMService.from_settings()
+        try:
+            await process(event, llm, producer)
+        finally:
+            await llm.aclose()
+
     try:
         await recover(producer)
         await consume(
-            [GENERATION_COMMANDS], lambda e: process(e, llm, producer), group_id="worker-generation", dlq=producer,
+            [GENERATION_COMMANDS], handle, group_id="worker-generation", dlq=producer,
             max_poll_interval_ms=15 * 60_000,
         )  # fmt: skip
     finally:
         await producer.stop()
-        await llm.aclose()
 
 
 if __name__ == "__main__":

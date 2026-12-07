@@ -68,8 +68,10 @@ async def table(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[SimpleNamespac
             app.router.lifespan_context(app),
             httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client,
         ):
-            real_llm, llm = app.state.llm, ScriptedLLM()
-            app.state.llm = llm
+            from gmix.api.deps import llm_dependency
+
+            llm = ScriptedLLM()
+            app.dependency_overrides[llm_dependency] = lambda: llm
             try:
                 params = {"theme": "industrie", "modules": ["approvisionnement", "production"], "weeks": 4,
                           "products": 2, "events": "aucun", "seed": 3}  # fmt: skip
@@ -99,7 +101,7 @@ async def table(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[SimpleNamespac
                     talk=talk, stored=stored, published=published, headers=_auth,
                 )  # fmt: skip
             finally:
-                app.state.llm = real_llm
+                app.dependency_overrides.pop(llm_dependency, None)
     finally:
         async with get_sessionmaker()() as session:
             await session.execute(delete(Lobby).where(Lobby.trainer_id == trainer.id))  # cascade : membres, mémoire

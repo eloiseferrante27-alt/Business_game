@@ -89,7 +89,13 @@ func _run() -> void:
 	for text in str(_args.get("sizes", SIZES)).split(","):
 		var parts := text.split("x")
 		await _resize(Vector2i(int(parts[0]), int(parts[1])))
-		await _tour()
+		if _args.has("only-ai"):
+			await _become("admin")
+			await _show("home")
+			await _wait_lists(_screen())
+			await _ai_settings_screens(_screen())
+		else:
+			await _tour()
 	_finish("")
 
 
@@ -97,6 +103,8 @@ func _finish(reason: String) -> void:
 	if _done:
 		return
 	_done = true
+	for error: String in _catcher.take():
+		_failures.append("erreur de script : " + error)
 	if not reason.is_empty():
 		_failures.append(reason)
 	print("TOUR %s : %d écran(s) contrôlé(s), %d défaut(s)" % ["OK" if _failures.is_empty() else "KO", _screens, _failures.size()])
@@ -162,6 +170,7 @@ func _tour() -> void:
 	await _look("08-accueil-formateur-sessions")
 	tabs.current_tab = 3
 	await _look("09-accueil-formateur-comptes")
+	await _ai_settings_screens(home)
 	tabs.current_tab = 0
 	await home.call("_show_game", _data["game_a"])
 	await _look("10-relecture-business-game")
@@ -171,7 +180,6 @@ func _tour() -> void:
 	await _look("11-nom-du-lobby")
 	await _close_dialogs(home)
 	await _draft_screen()
-
 	await _open_lobby(_data["lobby_wait"])
 	await _look("12-salle-formateur-en-attente")
 	await _open_lobby(_data["lobby_run"])
@@ -189,6 +197,34 @@ func _tour() -> void:
 	await _become("admin")
 	await _open_lobby(_data["lobby_run"])
 	await _hud_tour()
+
+
+func _ai_settings_screens(home: Control) -> void:
+	var tabs := home.get("_tabs") as TabContainer
+	tabs.current_tab = 4
+	var ai := tabs.get_child(4).get_child(0) as GmixAISettings
+	await _wait(func() -> bool: return ai.get("_loaded"), 15.0)
+	var provider_select := ai.get("_provider") as OptionButton
+	provider_select.get_popup().hide()
+	await _look("09b-reglages-ia")
+	var scroll := ai.find_children("*", "ScrollContainer", true, false)[0] as ScrollContainer
+	for provider: int in [0, 1]:
+		provider_select.selected = provider
+		ai.call("_show_provider")
+		scroll.scroll_vertical = 0
+		await _look("09c-reglages-ia-%s" % ["ollama", "api"][provider])
+		provider_select.show_popup()
+		await _look("09d-reglages-ia-fournisseurs-%d" % provider)
+		provider_select.get_popup().hide()
+		scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
+		await _look("09e-reglages-ia-modele-%d" % provider)
+	var service := ai.get("_api_service") as OptionButton
+	service.selected = 1
+	ai.call("_choose_api_service", 1)
+	if (ai.get("_api_url") as LineEdit).text != GmixAISettings.API_SERVICES[1][1]:
+		_failures.append("Le service choisi doit remplir l'endpoint")
+	if not (ai.get("_api_key") as LineEdit).text.is_empty():
+		_failures.append("Changer de service doit vider la clé saisie")
 
 
 ## Formulaire de génération avec chaque autre pack de GET /games/options (choix du pack, options propres au pack) : lisible
@@ -430,6 +466,8 @@ func _prepare() -> bool:
 			return false
 		_users[kind] = me["data"]
 	_set_account("admin")
+	if _args.has("only-ai"):
+		return true
 	var options: Variant = await _call("GET", "/api/v1/games/options")
 	if options == null:
 		return false

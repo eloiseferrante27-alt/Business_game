@@ -22,6 +22,14 @@ backend\.venv\Scripts\python -m gmix.tools.create_user --username admin --role a
 Ollama, API et jeu ; au premier lancement, crée le compte `admin` et affiche son mot de passe provisoire.
 Arrêt : `stop.cmd` (ou `.\scripts\stop.ps1 -KeepInfra` pour garder les conteneurs).
 
+L'administrateur dispose d'un onglet **IA**, à côté de **Comptes** : choisir **Ollama** ou une
+**API compatible OpenAI**, renseigner l'endpoint et la clé, actualiser la liste des modèles (ou saisir leur nom),
+puis tester la connexion et enregistrer. Le test appelle réellement le modèle et signale notamment les clés
+suspendues ou les quotas épuisés. Les réglages s'appliquent dès les prochaines demandes, y compris dans le worker
+de conception, sans redémarrage ; les demandes déjà en cours gardent leurs réglages. Les clés ne sont jamais
+réaffichées. Les réglages sont conservés dans `ai-settings.local.json`, ignoré par Git ; sans ce fichier,
+les valeurs de `.env` s'appliquent. Les embeddings et modèles de décision spécialisés restent sur Ollama.
+
 Séance à la main : `.\scripts\api.ps1` (ou `-Lan` en salle), puis `.\scripts\godot.ps1 -Run`. L'admin crée
 les formateurs dans l'onglet Comptes ; un formateur génère un business game par paramètres (ou importe une
 spec), crée le lobby, donne le code aux joueurs, lance la partie et simule les semaines. Les joueurs agissent

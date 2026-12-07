@@ -15,10 +15,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from gmix import __version__
 from gmix.api import ws
 from gmix.api.deps import ensure_producer
-from gmix.api.routes import accounts, catalog, games, groups, lobbies, system
+from gmix.api.routes import accounts, ai, catalog, games, groups, lobbies, system
 from gmix.db import get_engine
 from gmix.game.servers import GameServers
-from gmix.llm.service import LLMService
 from gmix.logging_setup import setup_logging
 from gmix.settings import get_settings
 
@@ -29,7 +28,6 @@ log = logging.getLogger("gmix.api")
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     setup_logging(get_settings().log_level)
     app.state.hub = ws.WebSocketHub()
-    app.state.llm = LLMService.from_settings()
     app.state.game_servers = GameServers()
     app.state.producer = None
     if await ensure_producer(app) is None:
@@ -42,7 +40,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.game_servers.stop_all()
     if app.state.producer is not None:
         await app.state.producer.stop()
-    await app.state.llm.aclose()
     await get_engine().dispose()
 
 
@@ -59,4 +56,5 @@ app.include_router(games.router)
 app.include_router(lobbies.router)
 app.include_router(groups.router)
 app.include_router(catalog.router)
+app.include_router(ai.router)
 app.include_router(ws.router)

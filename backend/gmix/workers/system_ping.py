@@ -67,16 +67,19 @@ async def _decision(llm: LLMService) -> dict[str, Any]:
 
 
 async def main() -> None:
-    llm = LLMService.from_settings()
     producer = EventProducer()
     await producer.start()
 
     async def handle(event: Envelope) -> None:
-        checks = {
-            "chat": await _check(_chat(llm)),
-            "embedding": await _check(_embedding(llm)),
-            "decision": await _check(_decision(llm)),
-        }
+        llm = LLMService.from_settings()
+        try:
+            checks = {
+                "chat": await _check(_chat(llm)),
+                "embedding": await _check(_embedding(llm)),
+                "decision": await _check(_decision(llm)),
+            }
+        finally:
+            await llm.aclose()
         log.info("ping %s traité : %s", event.id, {name: c["ok"] for name, c in checks.items()})
         reply = event.reply("system.pong", SOURCE, {"echo": event.payload.get("message"), "checks": checks})
         await producer.publish(SYSTEM_PONG, reply)
@@ -85,7 +88,6 @@ async def main() -> None:
         await consume([SYSTEM_PING], handle, group_id="worker-system", dlq=producer)
     finally:
         await producer.stop()
-        await llm.aclose()
 
 
 if __name__ == "__main__":

@@ -1,10 +1,10 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from gmix.api.auth import Staff
-from gmix.api.deps import producer_dependency
+from gmix.api.deps import LLM, producer_dependency
 from gmix.health import full_health
 from gmix.messaging.envelope import Envelope
 from gmix.messaging.kafka import EventProducer
@@ -14,9 +14,9 @@ router = APIRouter(tags=["système"])
 
 
 @router.get("/health")
-async def health(request: Request) -> dict[str, Any]:
+async def health(llm: LLM) -> dict[str, Any]:
     """État de chaque dépendance (toujours 200 ; `status` vaut ok ou degraded)."""
-    return await full_health(request.app.state.llm)
+    return await full_health(llm)
 
 
 class PingRequest(BaseModel):
