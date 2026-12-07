@@ -166,6 +166,11 @@ func _build_staff(column: VBoxContainer) -> void:
 	var users_box := Ui.vbox(users_panel)
 	users_box.add_child(Ui.label("Comptes que vous avez créés" if Api.role() == "trainer" else "Tous les comptes", 22))
 	_users = Ui.scroll_list(users_box)
+	if Api.role() == "admin":
+		var ai_tab := PanelContainer.new()
+		ai_tab.name = "IA"
+		tabs.add_child(ai_tab)
+		ai_tab.add_child(GmixAISettings.new())
 
 
 ## Pack choisi dans le formulaire (GET /games/options, `packs[]`) ; un ancien serveur sans `packs` : les clés de premier
@@ -308,7 +313,7 @@ func _build_account_form(panel: PanelContainer) -> void:
 	_form_row(box, "Identifiant", _new_username)
 	_new_name = Ui.field("Prénom Nom")
 	_form_row(box, "Nom affiché", _new_name)
-	_new_password = Ui.field("8 caractères minimum")
+	_new_password = Ui.field("mot de passe")
 	_form_row(box, "Mot de passe provisoire", _new_password)
 	_roles_offered = [["player", "Joueur"]]
 	if Api.role() == "admin":

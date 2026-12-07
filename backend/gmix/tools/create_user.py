@@ -71,7 +71,7 @@ def main() -> int:
         parser.error("identifiant : 3 à 64 caractères parmi lettres, chiffres, point, tiret, tiret bas")
     password = secrets.token_urlsafe(9) if args.provisional else args.password or getpass.getpass("Mot de passe : ")
     if len(password) < MIN_PASSWORD_LENGTH:
-        parser.error(f"mot de passe trop court ({MIN_PASSWORD_LENGTH} caractères minimum)")
+        parser.error("mot de passe obligatoire")
     try:
         user = asyncio.run(_run(args, password))
     except UserExists as exc:

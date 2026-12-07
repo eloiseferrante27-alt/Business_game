@@ -20,10 +20,10 @@ from sqlalchemy.dialects.postgresql import insert
 from gmix.db import get_sessionmaker
 from gmix.db.models import LLMCache
 from gmix.llm.catalog import AICatalog, ModelSpec, TaskProfile, load_catalog
+from gmix.llm.configuration import read_configuration
 from gmix.llm.ollama import ChatResult, OllamaClient, Usage
 from gmix.llm.openai_compat import OpenAIClient
 from gmix.llm.tokens import estimate_messages
-from gmix.settings import get_settings
 
 log = logging.getLogger("gmix.llm")
 
@@ -82,18 +82,32 @@ class LLMService:
         self.client = client
         self.cache = cache
         self._installed: set[str] | None = None
+        self._configuration_key = ""
 
     @classmethod
     def from_settings(cls, *, with_cache: bool = True) -> "LLMService":
-        settings = get_settings()
-        catalog = load_catalog()
-        client: OllamaClient | OpenAIClient = OllamaClient(settings.ollama_base_url, api_key=settings.ollama_api_key)
-        if settings.llm_provider == "openai":
+        settings = read_configuration()
+        catalog = load_catalog().model_copy(deep=True)
+        if settings.provider == "ollama" and settings.ollama_model:
+            context = max(m.num_ctx or 0 for m in catalog.models.values() if m.kind == "chat")
+            for model in catalog.models.values():
+                if model.kind == "chat":
+                    model.name, model.num_ctx, model.thinking = settings.ollama_model, context, False
+        client: OllamaClient | OpenAIClient = OllamaClient(
+            settings.ollama_url, api_key=settings.ollama_key.get_secret_value()
+        )
+        if settings.provider == "openai":
             chat_tags = {m.tag for m in catalog.models.values() if m.kind == "chat"}
             client = OpenAIClient(
-                settings.openai_base_url, settings.openai_api_key, settings.openai_model, local=client, serves=chat_tags
+                settings.api_url,
+                settings.api_key.get_secret_value(),
+                settings.api_model,
+                local=client,
+                serves=chat_tags,
             )
-        return cls(catalog, client, LLMCacheStore() if with_cache else None)
+        service = cls(catalog, client, LLMCacheStore() if with_cache else None)
+        service._configuration_key = settings.fingerprint()
+        return service
 
     async def aclose(self) -> None:
         await self.client.aclose()
@@ -319,7 +333,9 @@ class LLMService:
             return None
         served = getattr(self.client, "model", None) if model.kind == "chat" else None  # passerelle : son modèle
         payload = json.dumps(
-            [task_name, served or model.name, messages, task.options, extra], sort_keys=True, ensure_ascii=False
+            [self._configuration_key, task_name, served or model.name, messages, task.options, extra],
+            sort_keys=True,
+            ensure_ascii=False,
         )
         return hashlib.sha256(payload.encode()).hexdigest()
 

@@ -1,15 +1,30 @@
 import asyncio
 import contextlib
 import logging
+from collections.abc import AsyncIterator
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 
+from gmix.llm.service import LLMService
 from gmix.messaging.envelope import Envelope
 from gmix.messaging.kafka import EventProducer
 from gmix.messaging.topics import Topic
 
 log = logging.getLogger("gmix.api")
 _producer_lock = asyncio.Lock()
+
+
+async def llm_dependency() -> AsyncIterator[LLMService]:
+    # Une configuration stable pour toute la requête ; les suivantes lisent les derniers réglages.
+    llm = LLMService.from_settings()
+    try:
+        yield llm
+    finally:
+        await llm.aclose()
+
+
+LLM = Annotated[LLMService, Depends(llm_dependency)]
 
 
 async def ensure_producer(app: FastAPI) -> EventProducer | None:
