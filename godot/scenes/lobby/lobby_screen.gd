@@ -36,7 +36,9 @@ func _ready() -> void:
 	header.add_child(Ui.button("Actualiser", func() -> void: Session.reload()))
 	header.add_child(Ui.button("Retour à l'accueil", func() -> void: navigate.emit("home")))
 	_pitch = Ui.label("", 0, Ui.MUTED, true)
+	_pitch.visible = false
 	column.add_child(_pitch)
+	header.add_child(Ui.button("Scénario", func() -> void: Ui.show_text(self, _subtitle.text, GameText.esc(_pitch.text))))
 	_status = Ui.label("", 0, Ui.ACCENT, true)
 	column.add_child(_status)
 	var body := Ui.hbox(column, 16)
@@ -48,7 +50,7 @@ func _ready() -> void:
 	left.size_flags_stretch_ratio = 3.0
 	var left_box := Ui.vbox(left, 14)
 	var code_row := Ui.hbox(left_box)
-	_code = Ui.label("", 30, Ui.ACCENT, true)
+	_code = Ui.label("", 26, Ui.ACCENT, true)
 	code_row.add_child(_code)
 	_copy_button = Ui.button("Copier le code", func() -> void: DisplayServer.clipboard_set(str(Session.lobby.get("join_code", ""))), false, "copy")
 	code_row.add_child(_copy_button)
@@ -75,6 +77,7 @@ func _ready() -> void:
 	_role_box = Ui.vbox(right_box)
 	_role_box.add_child(Ui.label("Mon rôle", 22))
 	_welcome = Ui.label("", 0, Ui.MUTED, true)
+	_welcome.visible = false
 	_role_box.add_child(_welcome)
 	_roles = Ui.scroll_list(_role_box, 40)
 	_role_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -108,7 +111,8 @@ func _render() -> void:
 	var week := int(state.get("week", 1))
 	var last_week := week >= int(state.get("weeks", 1))
 	_advance_button.text = "Simuler la dernière semaine" if last_week else "Simuler la semaine %d" % week
-	_debrief_button.visible = manager or game_status == "finished"
+	_debrief_button.visible = game_status == "finished" or (manager and game_status == "running")
+	_enter_button.theme_type_variation = "Button" if manager and game_status == "waiting" else "PrimaryButton"
 	_enter_button.text = ("Observer %s 3D" if manager else "Entrer dans %s 3D") % GameText.world_noun(spec)
 	_enter_button.visible = game_status != "finished"
 
@@ -125,25 +129,27 @@ func _render() -> void:
 			if member.get("game_role") == role["id"]:
 				holders.append(str(member["display_name"]))
 		var mine: bool = role["id"] == my_role
-		var card := Ui.vbox(Ui.panel(_roles), 2)
+		var card := Ui.vbox(Ui.panel(_roles), 4)
 		var top := Ui.hbox(card, 8)  # titre, état et bouton sur une ligne : les cartes restent basses
 		var role_title := Ui.label(str(role["title"]), 18, Ui.ACCENT if mine else Color.WHITE, true)
 		role_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top.add_child(role_title)
 		if mine:
-			top.add_child(Ui.label("Votre rôle", 0, Ui.OK))
+			top.add_child(Ui.badge("Votre rôle", Ui.OK))
 		else:
 			var take := Ui.button("Prendre ce rôle", _choose_role.bind(role["id"]))
 			take.disabled = locked
 			top.add_child(take)
 		var holder_text := "Tenu par %s" % ", ".join(holders) if not holders.is_empty() else "Vacant"
-		card.add_child(Ui.label("Module %s. %s%s" % [GameText.module_title(spec, role["module_id"]).to_lower(), role["mission"], "" if mine else " (%s)" % holder_text], 15, Ui.MUTED, true))
+		card.add_child(Ui.label(str(role["mission"]), 16, Ui.MUTED, true))
+		if not mine:
+			card.add_child(Ui.label(holder_text, 15, Ui.MUTED, true))
 	_role_mission.visible = false  # place gagnée pour les cartes ; leur texte dit déjà qui tient quoi
 
 	Ui.clear(_members)
 	var members: Array = lobby.get("members", [])
 	if members.is_empty():
-		_members.add_child(Ui.label("Personne pour l'instant : donnez le code aux joueurs.", 0, Ui.MUTED, true))
+		_members.add_child(Ui.label("Aucun participant", 0, Ui.MUTED, true))
 	for member: Dictionary in members:
 		var role_text := GameText.role_title(spec, member.get("game_role"))
 		_members.add_child(Ui.label("%s  ·  %s" % [member["display_name"], role_text], 0, Color.WHITE, true))
@@ -164,7 +170,7 @@ func _start() -> void:
 	if not res["ok"]:
 		_status.text = res["error"]
 		return
-	_status.text = "Partie lancée : semaine 1 ouverte, les joueurs peuvent agir."
+	_status.text = "Partie lancée · Semaine 1"
 	Session.apply_state(res["data"]["state"])
 
 

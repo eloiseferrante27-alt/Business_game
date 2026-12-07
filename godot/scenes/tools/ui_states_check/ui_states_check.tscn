@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/tools/ui_states_check/ui_states_check.gd" id="1"]
+
+[node name="UIStatesCheck" type="Node"]
+script = ExtResource("1")

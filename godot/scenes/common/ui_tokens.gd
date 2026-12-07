@@ -96,17 +96,17 @@ const PALETTES := {
 		"WARN": "#8a5a00",
 		"ERROR": "#a13d3d",
 		"INFO": "#1f6a8a",
-		"BACKDROP": "#dfe5ec",
-		"PANEL": "#f1f4f8",
-		"FIELD": "#fafbfd",
-		"EDGE": "#b7c2cf",
-		"BUTTON": "#dde4ec",
-		"BUTTON_HOVER": "#d0d9e4",
-		"BUTTON_PRESSED": "#c3cedb",
+		"BACKDROP": "#e8edf3",
+		"PANEL": "#ffffff",
+		"FIELD": "#f6f8fb",
+		"EDGE": "#c6d0dc",
+		"BUTTON": "#f6f8fb",
+		"BUTTON_HOVER": "#e5ebf3",
+		"BUTTON_PRESSED": "#d8e2ef",
 		"BUTTON_OFF": "#e6ebf1",
 		"TEXT_OFF": "#5a6672",
 		"PLACEHOLDER": "#667380",
-		"TAB_OFF": "#e5eaf0",
+		"TAB_OFF": "#e8edf3",
 		"MENU_HOVER": "#d0d9e4",
 		"BEZEL": "#dfe5ec",
 	},
@@ -145,14 +145,14 @@ const GLASS_ALPHA := 0.86
 
 
 # --- Rayons, espacements ---
-const RADIUS_CONTROL := 10
-const RADIUS_PANEL := 14
-const RADIUS_MODAL := 18
-const PANEL_PAD := Vector2i(16, 14)
-const CONTROL_PAD := Vector2i(14, 7)
-const FIELD_PAD := Vector2i(10, 7)
-const TAB_PAD := Vector2i(20, 9)
-const GAP := 10
+const RADIUS_CONTROL := 6
+const RADIUS_PANEL := 10
+const RADIUS_MODAL := 12
+const PANEL_PAD := Vector2i(16, 16)
+const CONTROL_PAD := Vector2i(14, 8)
+const FIELD_PAD := Vector2i(10, 8)
+const TAB_PAD := Vector2i(20, 10)
+const GAP := 8
 
 # --- Polices (fichiers déposés par assets-3d ; absents : police par défaut de Godot) ---
 const FONT_DISPLAY := "res://assets/fonts/ManropeBold.tres"  # titres
@@ -162,7 +162,7 @@ const FONT_MONO := "res://assets/fonts/DMMono.ttf"  # étiquettes et chiffres
 const BODY_SIZE := 18
 const MIN_SIZE := 15
 const HEADING_FROM := 20  # `Ui.label` pose la police des titres à partir de cette taille
-const TAB_SIZE := 20
+const TAB_SIZE := 18
 const TIP_SIZE := 16
 const WINDOW_TITLE_SIZE := 18
 
@@ -262,6 +262,7 @@ static func text_pairs() -> Array:
 	for pair: Array in [["texte", INK], ["légende", MUTED], ["accent", LIME], ["ok", OK], ["alerte", WARN], ["erreur", ERROR], ["info", INFO]]:
 		pairs.append(["%s sur verre (monde clair derrière)" % pair[0], pair[1], glass])
 		pairs.append(["%s sur panneau" % pair[0], pair[1], PANEL])
+		pairs.append(["%s sur badge" % pair[0], pair[1], PANEL.lerp(pair[1], 0.08)])
 	return pairs
 
 

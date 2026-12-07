@@ -26,9 +26,9 @@ func _ready() -> void:
 	scroll.add_child(center)
 	var panel := Ui.panel(center)
 	panel.custom_minimum_size.x = 540
-	var box := Ui.vbox(panel, 12)
+	var box := Ui.vbox(panel, 16)
 	box.add_child(Ui.label("G-mix Open World", 34))
-	box.add_child(Ui.label("Business games en monde ouvert", 0, Ui.MUTED, true))
+	box.add_child(Ui.label("Connexion", 22, Ui.ACCENT))
 	_server = _row(box, "Serveur", Ui.field("http://192.168.1.20:8000"))
 	_server.text = AppConfig.api_base_url
 	_username = _row(box, "Identifiant", Ui.field("identifiant"))
@@ -48,15 +48,15 @@ func _ready() -> void:
 
 	_status = Ui.label("", 0, Ui.ERROR, true)
 	box.add_child(_status)
-	box.add_child(Ui.button("Diagnostic du serveur", func() -> void: navigate.emit("diagnostic")))
+	var diagnostic := Ui.button("Diagnostic du serveur", func() -> void: navigate.emit("diagnostic"))
+	diagnostic.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	box.add_child(diagnostic)
 	(_password if not _username.text.is_empty() else _username).grab_focus.call_deferred()
 
 
 func _row(parent: Node, caption: String, field: LineEdit) -> LineEdit:
-	var row := Ui.hbox(parent)
-	var title := Ui.label(caption)
-	title.custom_minimum_size.x = 150
-	row.add_child(title)
+	var row := Ui.vbox(parent, 4)
+	row.add_child(Ui.label(caption, 16, Ui.MUTED))
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(field)
 	return field

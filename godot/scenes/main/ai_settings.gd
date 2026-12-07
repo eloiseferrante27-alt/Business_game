@@ -2,6 +2,8 @@ class_name GmixAISettings
 extends VBoxContainer
 ## Réglages globaux du serveur, accessibles uniquement à l'administrateur.
 
+const CUSTOM_MODEL := "__custom__"
+
 const API_SERVICES := [
 	["Endpoint personnalisé", ""],
 	["OpenAI", "https://api.openai.com/v1"],
@@ -35,43 +37,45 @@ var _busy := false
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 12)
+	add_theme_constant_override("separation", 8)
 	add_child(Ui.label("Gestion des IA", 26))
-	add_child(Ui.label("Choisissez l'IA utilisée pour concevoir vos jeux et faire parler les personnages. Ces réglages s'appliquent à tout le serveur, dès la prochaine demande.", 0, Ui.MUTED, true))
 	_summary = Ui.label("Chargement des réglages…", 0, Ui.ACCENT, true)
 	add_child(_summary)
 	var content := Ui.scroll_list(self)
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	content.add_child(Ui.label("Fournisseur", 0))
+	var provider_row := Ui.hbox(content)
+	var provider_label := Ui.label("Fournisseur", 16, Ui.MUTED)
+	provider_label.custom_minimum_size.x = 190
+	provider_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	provider_row.add_child(provider_label)
 	_provider = Ui.select(["Ollama", "API compatible OpenAI"])
 	_provider.name = "AIProvider"
 	_provider.item_selected.connect(func(_index: int) -> void: _show_provider())
+	_provider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var provider_margin := MarginContainer.new()
-	for side: String in ["left", "right"]:
-		provider_margin.add_theme_constant_override("margin_" + side, 8)
-	content.add_child(provider_margin)
+	provider_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	provider_margin.add_theme_constant_override("margin_left", 8)
+	provider_margin.add_theme_constant_override("margin_right", 8)
+	provider_row.add_child(provider_margin)
 	provider_margin.add_child(_provider)
 	_controls.append(_provider)
 
 	_ollama = Ui.vbox(Ui.panel(content), 10)
-	_ollama.add_child(Ui.label("Ollama", 22))
-	_ollama.add_child(Ui.label("Utilisez un modèle de texte installé sur votre serveur Ollama. Laissez le modèle vide pour garder la sélection automatique du catalogue.", 0, Ui.MUTED, true))
 	_ollama_url = _field(_ollama, "Adresse du serveur", "http://localhost:11434")
 	_ollama_key = _field(_ollama, "Clé API (facultative)", "Laisser vide pour conserver la clé", true)
 	_ollama_key_hint = Ui.label("", 0, Ui.MUTED, true)
 	_ollama.add_child(_ollama_key_hint)
 	_clear_ollama = _clear_key(_ollama, _ollama_key)
 	_ollama_models = _model_select(_ollama, "Modèle de texte")
-	_ollama_model = _field(_ollama, "Nom du modèle (modifiable)", "Automatique si vide")
-	_ollama_models.item_selected.connect(func(index: int) -> void: _ollama_model.text = str(_ollama_models.get_item_metadata(index)))
+	_ollama_model = _field(_ollama, "Nom du modèle", "Automatique si vide")
+	_ollama_models.item_selected.connect(func(index: int) -> void: _choose_model(_ollama_models, _ollama_model, index))
 
 	_remote = Ui.vbox(Ui.panel(content), 10)
-	_remote.add_child(Ui.label("API compatible OpenAI", 22))
-	_remote.add_child(Ui.label("Renseignez l'endpoint fourni par votre service et sa clé API. Ex. : https://api.openai.com/v1. Le service doit prendre en charge Chat Completions.", 0, Ui.MUTED, true))
-	_remote.add_child(Ui.label("Service"))
+	var service_row := _setting_row(_remote, "Service")
 	_api_service = Ui.select(API_SERVICES.map(func(service: Array) -> String: return service[0]))
 	_api_service.item_selected.connect(_choose_api_service)
-	_remote.add_child(_api_service)
+	_api_service.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	service_row.add_child(_api_service)
 	_controls.append(_api_service)
 	_api_url = _field(_remote, "Endpoint de l'API", "https://votre-fournisseur.example/v1")
 	_api_url.text_changed.connect(func(_text: String) -> void: _match_api_service())
@@ -80,9 +84,8 @@ func _ready() -> void:
 	_remote.add_child(_api_key_hint)
 	_clear_api = _clear_key(_remote, _api_key)
 	_api_models = _model_select(_remote, "Modèle")
-	_api_model = _field(_remote, "Nom du modèle (modifiable)", "Nom exact fourni par le service")
-	_api_models.item_selected.connect(func(index: int) -> void: _api_model.text = str(_api_models.get_item_metadata(index)))
-	content.add_child(Ui.label("Les clés restent sur le serveur et ne sont jamais réaffichées. Si vous changez d'endpoint, saisissez sa clé. Les fonctions de recherche documentaire utilisent toujours Ollama.", 0, Ui.MUTED, true))
+	_api_model = _field(_remote, "Nom du modèle", "Nom exact fourni par le service")
+	_api_models.item_selected.connect(func(index: int) -> void: _choose_model(_api_models, _api_model, index))
 	var actions := Ui.flow(self)
 	for entry: Array in [["Actualiser les modèles", _load_models], ["Tester l'IA", _test], ["Enregistrer", _save]]:
 		var button := Ui.button(entry[0], entry[1], entry[0] == "Enregistrer")
@@ -98,12 +101,23 @@ func _ready() -> void:
 
 
 func _field(parent: Node, caption: String, placeholder: String, secret := false) -> LineEdit:
-	parent.add_child(Ui.label(caption))
+	var row := _setting_row(parent, caption)
 	var field := Ui.field(placeholder, secret)
 	field.max_length = 4096 if secret else 1024
-	parent.add_child(field)
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(field)
 	_controls.append(field)
 	return field
+
+
+func _setting_row(parent: Node, caption: String) -> HBoxContainer:
+	var row := Ui.hbox(parent)
+	var title := Ui.label(caption, 16, Ui.MUTED, true)
+	title.custom_minimum_size.x = 190
+	title.size_flags_horizontal = Control.SIZE_FILL
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(title)
+	return row
 
 
 func _clear_key(parent: Node, field: LineEdit) -> CheckBox:
@@ -120,10 +134,11 @@ func _clear_key(parent: Node, field: LineEdit) -> CheckBox:
 
 
 func _model_select(parent: Node, caption: String) -> OptionButton:
-	parent.add_child(Ui.label(caption))
-	var select := Ui.select(["Actualisez la liste ou saisissez un nom ci-dessous"])
+	var row := _setting_row(parent, caption)
+	var select := Ui.select(["Choisir un modèle"])
 	select.set_item_metadata(0, "")
-	parent.add_child(select)
+	select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(select)
 	_controls.append(select)
 	return select
 
@@ -186,8 +201,8 @@ func _apply(data: Dictionary) -> void:
 	_api_key.clear()
 	_clear_ollama.button_pressed = false
 	_clear_api.button_pressed = false
-	_ollama_key_hint.text = "Une clé est enregistrée." if data["has_ollama_key"] else "Aucune clé enregistrée (inutile pour Ollama local)."
-	_api_key_hint.text = "Une clé est enregistrée." if data["has_api_key"] else "Aucune clé enregistrée."
+	_ollama_key_hint.text = "Clé enregistrée" if data["has_ollama_key"] else "Aucune clé enregistrée"
+	_api_key_hint.text = "Clé enregistrée" if data["has_api_key"] else "Aucune clé enregistrée"
 	_summary.text = "IA active : %s · %s" % ["Ollama" if _provider.selected == 0 else "API compatible OpenAI", (_ollama_model.text if not _ollama_model.text.is_empty() else "catalogue automatique") if _provider.selected == 0 else _api_model.text]
 	_set_models(_ollama_models, [], _ollama_model.text)
 	_set_models(_api_models, [], _api_model.text)
@@ -196,8 +211,9 @@ func _apply(data: Dictionary) -> void:
 
 func _set_models(select: OptionButton, models: Array, current: String) -> void:
 	select.clear()
-	select.add_item("Automatique (catalogue)" if select == _ollama_models else "Saisir un modèle ci-dessous")
-	select.set_item_metadata(0, "")
+	if select == _ollama_models:
+		select.add_item("Automatique (catalogue)")
+		select.set_item_metadata(0, "")
 	var names := models.duplicate()
 	if not current.is_empty() and current not in names:
 		names.push_front(current)
@@ -206,6 +222,19 @@ func _set_models(select: OptionButton, models: Array, current: String) -> void:
 		select.set_item_metadata(select.item_count - 1, model)
 		if model == current:
 			select.selected = select.item_count - 1
+	select.add_item("Nom personnalisé…")
+	select.set_item_metadata(select.item_count - 1, CUSTOM_MODEL)
+	if current.is_empty():
+		select.selected = 0 if select == _ollama_models else select.item_count - 1
+	_choose_model(select, _ollama_model if select == _ollama_models else _api_model, select.selected)
+
+
+func _choose_model(select: OptionButton, edit: LineEdit, index: int) -> void:
+	var chosen := str(select.get_item_metadata(index))
+	var custom := chosen == CUSTOM_MODEL
+	edit.get_parent().visible = custom
+	if not custom:
+		edit.text = chosen
 
 
 func _load() -> void:
@@ -259,7 +288,7 @@ func _save() -> void:
 	var result: Dictionary = await Api.put_json("/api/v1/ai/settings", _payload())
 	if result["ok"]:
 		_apply(result["data"])
-		_message("Réglages enregistrés. Ils seront utilisés dès la prochaine demande IA.")
+		_message("Réglages enregistrés")
 	else:
 		_message(result["error"], true)
 	_set_busy(false)

@@ -138,8 +138,12 @@ services:
         required: false
     environment:
       <<: *app-env
+      GMIX_AMINE_SOURCE_DIR: /app/integrations/amine/source/backend/app
+      GMIX_AMINE_DATA_DIR: /data/amine
     volumes:
       - ./ai:/app/ai:ro
+      - ./integrations/amine/source:/app/integrations/amine/source:ro
+      - amine_data:/data/amine
     ports:
       - "${API_BIND_ADDRESS:-127.0.0.1}:8000:8000"
     command: ["uvicorn", "gmix.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
@@ -166,6 +170,7 @@ services:
     depends_on: *infra-ready
 
 volumes:
+  amine_data:
   kafka_data:
   pg_data:
   storage_data:

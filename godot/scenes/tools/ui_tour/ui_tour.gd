@@ -151,7 +151,7 @@ func _tour() -> void:
 	await _show("home")
 	home = _screen()
 	await _wait_lists(home)
-	(home.get("_status") as Label).text = LONG_MESSAGE
+	home.call("_message", LONG_MESSAGE, true)
 	await _look("07-accueil-formateur-jeux")
 	var sector := home.get("_theme_select") as OptionButton
 	sector.show_popup()

@@ -102,7 +102,7 @@ func _ready() -> void:
 	_help = Ui.label("", Ui.MIN_FONT, Ui.MUTED, true)  # aide complète : visible dans l'outil « Aide » de la tablette
 	_help.visible = false
 	help_box.add_child(_help)
-	help_box.add_child(Ui.label(HINT, Ui.MIN_FONT, Ui.MUTED, true))
+	_view_label.tooltip_text = HINT
 
 	_hover = _glass(Ui.panel(_root))
 	_hover.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -303,16 +303,17 @@ func _render() -> void:
 	var alert_count: int = (state.get("alerts", []) as Array).size()
 	if alert_count > 0:
 		_kpis.text += "  |  Alertes (%d)" % alert_count
+	_role.tooltip_text = ""
 	if Session.is_manager():
-		_role.text = "Vous pilotez la partie : vous pouvez agir sur tous les modules."
+		_role.text = "Formateur · accès complet"
 	elif Session.lobby.get("my_role") == null:
-		_role.text = "Aucun rôle : vous aidez sur les modules sans titulaire (Échap, Retour à la salle pour en choisir un)."
+		_role.text = "Aucun rôle"
 	else:
 		var role_id: String = Session.lobby["my_role"]
 		_role.text = "Votre rôle : %s" % GameText.role_title(spec, role_id)
 		for role: Dictionary in spec.get("roles", []):
 			if role["id"] == role_id:
-				_role.text += " · %s" % role["mission"]
+				_role.tooltip_text = str(role["mission"])
 	if _panels.has("station") and _panels["station"].visible:
 		_render_station()
 	if _panels.has("dashboard") and _panels["dashboard"].visible:
@@ -329,7 +330,7 @@ func _render_station() -> void:
 	var module_ids: Array = _station.get("modules", [])
 	if module_ids.is_empty():
 		if _station["kind"] != "ecran_kpi" and _station["kind"] != "rack_produit":
-			_station_actions.add_child(Ui.label("Aucun module de ce poste n'a été retenu pour cette partie : il est géré automatiquement.", 0, Ui.MUTED, true))
+			_station_actions.add_child(Ui.label("Poste géré automatiquement.", 0, Ui.MUTED, true))
 		return
 	var running: bool = state.get("status") == "running"
 	for module: Dictionary in spec.get("modules", []):
@@ -337,7 +338,7 @@ func _render_station() -> void:
 			continue
 		var box := Ui.vbox(Ui.panel(_station_actions), 6)
 		box.add_child(Ui.label(module["title"], 20, Ui.ACCENT))
-		box.add_child(Ui.label(module["description"], 0, Ui.MUTED, true))
+		box.tooltip_text = str(module["description"])
 		var blocked := _blocked_reason(module)
 		if not running:
 			blocked = "Les actions s'ouvrent quand le formateur lance la partie." if state.get("status") == "waiting" else "Partie terminée."
@@ -637,7 +638,6 @@ func _build_dialogue() -> void:
 	row.add_child(_dialogue_input)
 	_dialogue_send = Ui.button("Envoyer", _send_message)
 	row.add_child(_dialogue_send)
-	box.add_child(Ui.label("L'agent répond avec les chiffres de la semaine, se souvient de vos échanges et ne décide pas à votre place.", 14, Ui.MUTED, true))
 
 
 func _build_dashboard() -> void:

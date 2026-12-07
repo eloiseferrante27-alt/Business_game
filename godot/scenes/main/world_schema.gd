@@ -23,12 +23,14 @@ var _diagram: VBoxContainer
 ## Construit le schéma pour un pack de GET /games/options (sans `world.blocks` : rien à montrer).
 func setup(pack: Dictionary) -> void:
 	Ui.clear(self)
+	_preview = null
+	_edit_panel = null
 	locks = {}
 	_pack = pack
 	_spec = {}
 	add_theme_constant_override("separation", 8)
 	add_child(Ui.label("Schéma du monde", 22, Ui.ACCENT))
-	add_child(Ui.label("Les lieux, les blocs opérationnels (un bloc reçoit des entrées et donne des sorties) et leurs agents. L'IA les préremplit d'après votre description ; modifiez ce que vous voulez imposer.", 16, Ui.MUTED, true))
+
 	var limits: Dictionary = pack.get("limits", {})
 	var lines_param: Array = (pack.get("params", []) as Array).filter(func(p: Dictionary) -> bool: return p["id"] == "lines")
 	_values = {
@@ -76,38 +78,87 @@ func _change(key: String, value: Variant) -> void:
 	_render.call_deferred()
 
 
+var _preview: GmixAminePreview
+var _edit_panel: VBoxContainer
+var _selected := "production"
+
+
 func _render() -> void:
 	if _diagram == null:
 		return
-	Ui.clear(_diagram)
-	var top := Ui.flow(_diagram, 16)
-	top.add_child(Ui.label("Caractère des agents", 0, Color.WHITE))
-	var tones: Array = _pack["tones"]
-	var tone := _select(tones, "label", tones.map(func(t: Dictionary) -> String: return t["id"]).find(_values["agent_tone"]))
-	tone.item_selected.connect(func(i: int) -> void: _change("agent_tone", tones[i]["id"]))
-	top.add_child(tone)
-	var limits: Dictionary = _pack.get("limits", {})
-	if limits.has("buildings") and int(limits["buildings"][1]) > int(limits["buildings"][0]):
-		top.add_child(Ui.label("Bâtiments", 0, Color.WHITE))
-		top.add_child(_spin(limits["buildings"][0], limits["buildings"][1], _values["buildings"], func(v: float) -> void: _change("buildings", int(v))))
-
-	var map := Ui.hbox(_diagram, 8)
-	var suppliers := _column(map, "Fournisseurs", 260)
-	map.add_child(_arrow())
-	var plant := _column(map, "Usine", 0)
-	map.add_child(_arrow())
-	var customers := _column(map, "Client", 260)
+	if _preview == null or not is_instance_valid(_preview):
+		var toolbar := Ui.flow(_diagram, 8)
+		toolbar.add_child(Ui.label("Maquette 3D", 20, Ui.ACCENT))
+		toolbar.add_child(Ui.button("Vue d'ensemble", func() -> void: _preview.reset_view()))
+		toolbar.add_child(Ui.button("Atelier Amine", func() -> void: OS.shell_open(AppConfig.api_base_url + "/amine/")))
+		toolbar.add_child(Ui.label("Glisser : tourner · molette : zoom · clic : sélectionner", 14, Ui.MUTED))
+		_preview = GmixAminePreview.new()
+		_diagram.add_child(_preview)
+		_preview.zone_selected.connect(func(id: String) -> void:
+			_selected = id
+			_render())
+		_edit_panel = Ui.vbox(_diagram, 6)
+	_preview.configure(_spec, int(_values.get("options", {}).get("lines", 2)), _values["modules"])
+	_preview.select_zone(_selected)
+	Ui.clear(_edit_panel)
+	var navigation := Ui.flow(_edit_panel, 6)
 	var blocks: Dictionary = {}
 	for block: Dictionary in _pack["world"]["blocks"]:
 		blocks[block["id"]] = block
+		if not block["external"]:
+			var id: String = block["id"]
+			navigation.add_child(Ui.button(("● " if id == _selected else "") + str(block["label"]), func() -> void:
+				_selected = id
+				_preview.focus_zone(id)
+				_render()))
+	var controls := Ui.flow(_edit_panel, 12)
+	if blocks.has(_selected):
+		var block: Dictionary = blocks[_selected]
+		controls.add_child(Ui.label(str(block["label"]), 18, Color.WHITE))
+		var modules: Array = _pack.get("modules", [])
+		if modules.any(func(m: Dictionary) -> bool: return m["id"] == _selected):
+			var played := CheckBox.new()
+			played.text = "Joué"
+			played.button_pressed = (_values["modules"] as Array).has(_selected)
+			var selected := _selected
+			played.toggled.connect(func(on: bool) -> void: _toggle("modules", selected, on))
+			controls.add_child(played)
+		if _selected == "production" and (_values["options"] as Dictionary).has("lines"):
+			var param: Dictionary = (_pack["params"] as Array).filter(func(p: Dictionary) -> bool: return p["id"] == "lines")[0]
+			controls.add_child(Ui.label("Lignes", 15, Ui.MUTED))
+			controls.add_child(_spin(param["min"], param["max"], _values["options"]["lines"], func(v: float) -> void:
+				var options: Dictionary = _values["options"].duplicate()
+				options["lines"] = int(v)
+				_change("options", options)))
+		for extra: Dictionary in _pack.get("extra_agents", []):
+			if block.get("extra_agent") is Dictionary and block["extra_agent"]["id"] == extra["id"]:
+				var check := CheckBox.new()
+				check.text = extra["title"]
+				check.button_pressed = (_values["extra_agents"] as Array).has(extra["id"])
+				check.toggled.connect(func(on: bool) -> void: _toggle("extra_agents", extra["id"], on))
+				controls.add_child(check)
+	var settings := Ui.flow(_edit_panel, 10)
+	settings.add_child(Ui.label("Bâtiments", 15, Ui.MUTED))
+	var limits: Dictionary = _pack.get("limits", {})
+	if limits.has("buildings"):
+		settings.add_child(_spin(limits["buildings"][0], limits["buildings"][1], _values["buildings"], func(v: float) -> void: _change("buildings", int(v))))
+	settings.add_child(Ui.label("Agents", 15, Ui.MUTED))
+	var tones: Array = _pack["tones"]
+	var tone := _select(tones, "label", tones.map(func(t: Dictionary) -> String: return t["id"]).find(_values["agent_tone"]))
+	tone.item_selected.connect(func(i: int) -> void: _change("agent_tone", tones[i]["id"]))
+	settings.add_child(tone)
 	for site: Dictionary in _pack["world"]["sites"]:
-		_site_card(suppliers if site["kind"] == "fournisseur" else customers, site, blocks)
-	for building: Array in _buildings(blocks):
-		var box := Ui.vbox(Ui.panel(plant), 6)
-		box.add_child(Ui.label(building[0], 18, Ui.ACCENT, true))
-		var cards := Ui.flow(box, 8)  # cartes de largeur fixe, qui passent à la ligne
-		for block_id: String in building[1]:
-			_block_card(cards, blocks[block_id])
+		if (site["distances"] as Array).size() < 2: continue
+		settings.add_child(Ui.label(str(site["label"]), 15, Ui.MUTED))
+		var choices: Array = site["distances"]
+		var classes: Dictionary = _pack["world"]["distance_classes"]
+		var select := Ui.select(choices.map(func(c: String) -> String: return classes.get(c, c)))
+		select.selected = choices.find(_values["network"].get(site["id"], site["default"]))
+		select.item_selected.connect(func(i: int) -> void:
+			var network: Dictionary = _values["network"].duplicate()
+			network[site["id"]] = choices[i]
+			_change("network", network))
+		settings.add_child(select)
 
 
 ## [[titre, ids des blocs]] : les bâtiments de la spec s'ils correspondent au nombre choisi, sinon un seul bloc « Usine ».

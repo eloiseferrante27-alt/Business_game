@@ -54,10 +54,13 @@ func _ready() -> void:
 func _load() -> void:
 	var res: Dictionary = await Api.get_json("/api/v1/games/%s" % current_id)
 	if not res["ok"]:
-		_status.text = res["error"]
+		_message(res["error"], Ui.ERROR)
 		return
 	_game = res["data"]
+	var resume: bool = _game.get("status") == "generating" and not _busy
 	_show_game()
+	if resume:
+		_follow("en cours")
 
 
 func _show_game() -> void:
@@ -65,11 +68,12 @@ func _show_game() -> void:
 	var params: Dictionary = spec.get("params", {})
 	var meta: Dictionary = spec.get("meta", {})
 	var status := str(_game.get("status", ""))
+	_busy = _busy or status == "generating"
 	_title.text = "Brouillon : %s" % _game.get("title", "") if status != "ready" else "Jeu publié : %s" % _game.get("title", "")
-	_publish.disabled = status != "draft"
+	_publish.disabled = _busy or status != "draft"
 	Ui.clear(_cards)
 	if spec.is_empty():
-		_status.text = "Le jeu n'a pas encore de spec : actualisez dans un instant."
+		_message("Le jeu n'a pas encore de spec : actualisez dans un instant.", Ui.ERROR)
 		return
 	var company := str(params.get("company_name", meta.get("company", "")))
 	_card("entreprise", "Entreprise", [
@@ -85,7 +89,7 @@ func _show_game() -> void:
 		goals.append("%s %s %s" % [criterion["label"], str(criterion["op"]), GameText.number(criterion["target"])])
 	_card("objectifs", "Objectifs et aléas", [
 		"Niveau : %s · %d semaines · aléas : %s" % [meta.get("difficulty_label", ""), int(meta.get("weeks", 0)), params.get("events", "")],
-		"Aléas imposés : %s" % ", ".join(plan) if not plan.is_empty() else "Aucun aléa imposé à une semaine précise.",
+		"Aléas imposés : %s" % ", ".join(plan) if not plan.is_empty() else "Aléas libres",
 		"Critères : %s" % "; ".join(goals)], true)
 	var people := PackedStringArray()
 	for agent: Dictionary in spec.get("agents", []):
@@ -98,8 +102,7 @@ func _show_game() -> void:
 	for module: Dictionary in spec.get("modules", []):
 		modules.append(str(module["title"]))
 	_card("", "Produits, fournisseurs et rôles", [
-		"Produits : %s" % ", ".join(products), "Postes joués : %s" % ", ".join(modules),
-		"Cette partie se règle dans les paramètres du jeu, pas par régénération."], false)
+		"Produits : %s" % ", ".join(products), "Postes joués : %s" % ", ".join(modules)], false)
 	_show_dropped()
 
 
@@ -133,7 +136,10 @@ func _card(section: String, caption: String, lines: Array, can_regenerate: bool)
 	var card := Ui.panel(_cards)
 	card.name = "Card_%s" % (section if not section.is_empty() else "parametres")
 	var box := Ui.vbox(card, 8)
-	box.add_child(Ui.label(caption, 22, Ui.ACCENT, true))
+	var heading := Ui.hbox(box)
+	heading.add_child(Ui.label(caption, 22, Color.WHITE, true))
+	if not can_regenerate:
+		heading.add_child(Ui.badge("Paramètres", Ui.MUTED))
 	for line: Variant in lines:
 		if not str(line).is_empty():
 			box.add_child(Ui.label(str(line), 0, Color.WHITE, true))
@@ -146,6 +152,7 @@ func _card(section: String, caption: String, lines: Array, can_regenerate: bool)
 	row.add_child(note)
 	var button := Ui.button("Régénérer", func() -> void: _regenerate(section, note.text.strip_edges()), false, "refresh")
 	button.name = "Regenerate_%s" % section
+	button.disabled = _busy
 	row.add_child(button)
 
 
@@ -155,46 +162,49 @@ func _regenerate(section: String, note: String) -> void:
 	var body := {"section": section}
 	if not note.is_empty():
 		body["note"] = note
-	_status.text = ""
-	_busy = true  # avant le POST : un double clic donnerait un 409
+	_message("", Ui.ACCENT)
+	_set_busy(true)  # avant le POST : un double clic donnerait un 409
 	var res: Dictionary = await Api.post_json("/api/v1/games/%s/design/regenerate" % current_id, body)
 	if not res["ok"]:
-		_busy = false
-		_status.text = res["error"]  # 409 : jeu non conçu par l'IA, session en cours ou conception active ; 503 : bus indisponible
+		_set_busy(false)
+		_message(res["error"], Ui.ERROR)  # 409 : jeu non conçu par l'IA, session en cours ou conception active ; 503 : bus indisponible
 		return
 	await _follow(section)
 
 
 ## Interroge le job toutes les 2 s (étape, pourcentage, temps écoulé), puis annonce le résultat.
 func _follow(section: String) -> void:
-	_busy = true
+	_set_busy(true)
 	var started := Time.get_ticks_msec()
 	var job: Dictionary = {}
 	while is_inside_tree():
 		var res: Dictionary = await Api.get_json("/api/v1/games/%s/job" % current_id)
 		if not res["ok"]:
-			_status.text = "Suivi de la régénération impossible : %s" % res["error"]
-			break
+			_message("Suivi de la régénération impossible : %s" % res["error"], Ui.ERROR)
+			Ui.clear(_progress)
+			_progress.add_child(Ui.button("Réessayer le suivi", func() -> void: _follow(section)))
+			return  # le job peut toujours tourner : publication et régénération restent bloquées
 		job = res["data"]
 		if job["status"] == "succeeded" or job["status"] == "failed":
 			break
 		_show_progress(job, (Time.get_ticks_msec() - started) / 1000)
 		await get_tree().create_timer(POLL_S).timeout
-	_busy = false
+	_set_busy(false)
 	Ui.clear(_progress)
 	if job.is_empty() or not is_inside_tree():
 		return
 	await _load()
 	var usage: Dictionary = job["usage"].get("design", {}) if job.get("usage") is Dictionary and job["usage"].get("design") is Dictionary else {}
 	if job["status"] == "failed":
-		_status.text = "La régénération n'a pas abouti : %s" % str(job.get("error", "")).strip_edges()
+		_message("La régénération n'a pas abouti : %s" % str(job.get("error", "")).strip_edges(), Ui.ERROR)
 	elif bool(usage.get("fallback", false)):
-		_status.text = FALLBACK_TEXT
+		_message(FALLBACK_TEXT, Ui.WARN)
 	else:
-		_status.text = "Section « %s » régénérée : le reste du jeu n'a pas changé. Le jeu est repassé en brouillon, republiez-le." % section
+		_message("Section « %s » régénérée · Brouillon à republier" % section, Ui.OK)
 
 
 func _show_progress(job: Dictionary, seconds: int) -> void:
+	_set_busy(true)
 	Ui.clear(_progress)
 	var percent := int(job.get("progress", 0))
 	_progress.add_child(Ui.label("Régénération en cours : %s (%d %%) · %s" % [STAGES.get(str(job.get("stage", "")), "en attente du service"), percent, elapsed(seconds)], 0, Ui.ACCENT, true))
@@ -207,12 +217,31 @@ func _show_progress(job: Dictionary, seconds: int) -> void:
 
 
 func _publish_game() -> void:
+	if _busy or _game.get("status") != "draft":
+		return
+	_set_busy(true)
 	var res: Dictionary = await Api.post_json("/api/v1/games/%s/publish" % current_id, {})
 	if not res["ok"]:
-		_status.text = res["error"]  # 409 : message + raisons
+		_message(res["error"], Ui.ERROR)  # 409 : message + raisons
+		_set_busy(false)
 		return
-	_status.text = "Jeu publié : vous pouvez lancer une session depuis « Mes jeux »."
+	_message("Jeu publié", Ui.OK)
 	await _load()
+	_set_busy(false)
+
+
+func _message(text: String, color: Color) -> void:
+	_status.text = text
+	_status.add_theme_color_override("font_color", color)
+
+
+func _set_busy(value: bool) -> void:
+	_busy = value
+	_publish.disabled = value or _game.get("status") != "draft"
+	for button: Button in find_children("Regenerate_*", "Button", true, false):
+		button.disabled = value
+	for note: LineEdit in find_children("Note_*", "LineEdit", true, false):
+		note.editable = not value
 
 
 func _read_all() -> void:
