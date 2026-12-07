@@ -1218,7 +1218,7 @@ func _generate_campus(home: Control, params: Dictionary) -> Dictionary:
 		_check(int(detail["spec"]["params"]["buildings"]) == _buildings, "paramètre buildings conservé dans la spec")
 	if _clients > 0:
 		_check(int(detail["spec"]["params"]["clients"]) == _clients, "paramètre clients conservé dans la spec")
-	_check_generated(detail, params)
+	await _check_generated(detail, params)
 	await home.call("_load_games")
 	await _frames(2)
 	return detail
@@ -1260,7 +1260,7 @@ func _generate(home: Control, params: Dictionary) -> Dictionary:
 		var label := (row as Node).get_child(0) as Label
 		_check(label.text.ends_with("[prêt]"), "état « prêt » affiché", label.text)
 		_check(_button(row as Node, "Lancer une session") != null, "bouton « Lancer une session » sur un jeu prêt")
-	_check_generated(detail, params)
+	await _check_generated(detail, params)
 	return detail
 
 
@@ -1293,9 +1293,12 @@ func _check_generated(detail: Dictionary, params: Dictionary) -> void:
 		for key: String in params.get("options", {}):
 			_check(applied["options"].get(key) == params["options"][key], "option du pack « %s » : %s" % [key, params["options"][key]])
 	if params.get("pack", "atelier") in FACTORY_PACKS:  # un agent parlant par département (10, 13 avec la finance) + les agents en plus, plus des figurants
+		var raw := await _raw(_trainer, HTTPClient.METHOD_GET, "/api/v1/games/options")  # gabarit attendu : minimum de limits.buildings du pack
+		var pack_entry: Array = (raw["data"]["packs"] as Array).filter(func(p: Dictionary) -> bool: return p["id"] == params["pack"])
+		var min_buildings := int(pack_entry[0]["limits"]["buildings"][0]) if not pack_entry.is_empty() and pack_entry[0]["limits"].has("buildings") else 0
 		var talking := 10 + (3 if _pack == "finance_entreprise" else 0)
 		_check((spec["agents"] as Array).size() == talking + agents.size(), "%d agents dans la spec (%d départements + en plus)" % [talking + agents.size(), talking])
-		_check((spec["factory"]["crew"] as Array).size() > 0 and spec["world"]["template"] == ("campus" if _buildings > 0 else "usine"), "spec usine : figurants et gabarit du monde")
+		_check((spec["factory"]["crew"] as Array).size() > 0 and spec["world"]["template"] == ("campus" if _buildings > 0 or min_buildings >= 2 else "usine"), "spec usine : figurants et gabarit du monde")
 		_check(maxi(int(spec["params"]["options"]["lines"]), n_products if _products > 0 else 0) == (spec["lines"] as Array).size(), "une ligne de la spec par ligne demandée (au moins une par produit)")
 	else:
 		_check((spec["agents"] as Array).size() == modules.size() + agents.size(), "%d agents dans la spec (modules + en plus)" % (modules.size() + agents.size()))

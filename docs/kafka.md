@@ -41,8 +41,8 @@ pures) : la réponse HTTP porte le nouvel état, `lobby.state` le diffuse aux au
 indisponible : l'action est enregistrée quand même et les clients se resynchronisent par
 `GET /api/v1/lobbies/{id}`. La conception d'un jeu par l'IA (`POST /games/designs`, `POST /games/{id}/design/regenerate`)
 passe par Kafka : le worker `generation` (`.\scripts\worker.ps1 generation`) consomme `gmix.generation.commands`, appelle
-aujourd'hui la tâche `factory.design` et publie sur `gmix.generation.events`.
-La progression se lit en base par `GET /games/{id}/job` (étapes : `concept`, `simulation`, `checks` ; cible T9 :
+`gmix.llm.design_team.run_design` (T9, 8 étapes sur le 3b, 60 s par étape, 600 s par job, puis repli ; `POST /games/designs` accepte tout pack factory, la finance reste réservée à l'admin avec `force`) et publie sur `gmix.generation.events`.
+La progression se lit en base par `GET /games/{id}/job` (étapes : `concept`, `simulation`, `checks` ; T9 :
 `spec.DesignStage`). T8 (fait le 28/11, sans topic nouveau, [annexe 0013 §5 bis](decisions/0013-annexe-contrats.md)) :
 `document.requested` (gmix.rag.commands, API -> worker `rag`, groupe `worker-rag`, `.\scripts\worker.ps1 rag`), `document.indexed` et `document.failed`
 (gmix.rag.events), et à l'audit `document.uploaded`, `document.deleted`, `excerpt.validated`. Si la commande ne part pas, l'API répond une erreur

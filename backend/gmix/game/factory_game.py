@@ -1078,14 +1078,18 @@ def debrief(spec: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
 
 def _replay_margins(spec: dict[str, Any], invest: tuple[str, int] | None) -> list[float]:
     """Marge (CA moins coûts, hors frais financiers) de chaque semaine d'une partie rejouée au pilote automatique, avec
-    ou sans l'investissement `(id, semaine)` ; aucune décision humaine, graine de la spec."""
+    ou sans l'investissement `(id, semaine)` ; aucune décision humaine, graine de la spec. Les achats de matière sont
+    corrigés de la variation de stock (marge sur coût des ventes) : sinon le rythme des commandes, qui change d'un rejeu
+    à l'autre, fausse l'écart."""
     state = engine.start(spec, engine.initial_state(spec))
     margins: list[float] = []
+    stock = _stock_value(spec, _plant(spec, state), state["fs"])
     while state["status"] == "running":
         if invest and state["week"] == invest[1]:
             state["finance"]["investments"].append({"id": invest[0], "week": invest[1]})
         state = advance(spec, state, set())
-        margins.append(state["last"]["revenue"] - sum(state["last"]["costs"].values()))
+        was, stock = stock, _stock_value(spec, _plant(spec, state), state["fs"])
+        margins.append(state["last"]["revenue"] - sum(state["last"]["costs"].values()) + stock - was)
     return margins
 
 
@@ -1119,7 +1123,9 @@ def _measured_investments(spec: dict[str, Any], state: dict[str, Any]) -> list[d
             measured = finance.npv(inv["capex"], flow, *args[2:])
             row |= {"annual_cash_flow_measured": round(flow), "npv_measured": round(measured)}
             row["text"] = (f"Mesuré sur {weeks} semaine(s), extrapolé à l'année : flux de {money(flow)} par an, "
-                           f"VAN de {money(measured)} (prévue : {money(row['npv_planned'])}).")  # fmt: skip
+                           f"VAN de {money(measured)} (prévue : {money(row['npv_planned'])}). "
+                           "Mesure sur quelques semaines seulement, sensible aux pannes tirées au sort : un écart "
+                           "avec la prévision ne dit pas que le dossier était faux.")  # fmt: skip
         else:
             row["text"] = "Investi trop tard pour être mesuré."
         out.append(row)
@@ -1508,7 +1514,7 @@ def _facts_direction(spec: dict[str, Any], state: dict[str, Any], view: dict[str
     if kpis.get("wcr_days") is not None:
         facts.append((False, f"BFR de {num(kpis['wcr_days'])} jours de CA, DSO de {num(kpis['dso'])} jours, "
                              f"DPO de {num(kpis['dpo'])} jours."))  # fmt: skip
-    facts.append((False, f"Frais financiers nets cumulés : {money(fin['finance_cost'])}."))
+    facts.append((False, f"Coût net du financement cumulé : {money(fin['finance_cost'])}."))
     rate = num(spec["finance"]["discount_rate_year"] * 100, 2)
     facts.append((False, " ; ".join(
         f"Dossier « {d['label']} » : {money(d['capex'])} à investir, VAN de {money(d['npv'])} à {rate} %"
@@ -1523,8 +1529,9 @@ def _facts_banque(spec: dict[str, Any], state: dict[str, Any], view: dict[str, A
     facts: list[Fact] = [(used > limit, f"Découvert autorisé de {money(limit)}, utilisé à hauteur de {money(used)}.")]
     facts.append((False, f"Agios cumulés : {money(fin['agios'])}."))
     facts.append((False, "Offres de crédit : " + " ; ".join(
-        f"{o['label']} à {num(o['rate_year'] * 100, 2)} % par an, jusqu'à {money(o['max_principal'])} "
-        f"sur {o['weeks']} semaines" for o in spec["finance"]["loan_offers"]) + "."))  # fmt: skip
+        f"{o['label']} à un taux nominal de {num(o['rate_year'] * 100, 2)} % par an, "
+        f"jusqu'à {money(o['max_principal'])} sur {o['weeks']} semaines"
+        for o in spec["finance"]["loan_offers"]) + "."))  # fmt: skip
     if fin["loans"]:
         facts.append((False, "Capital restant dû : " + " ; ".join(
             f"{ln['label']} {money(ln['principal'])}, {ln['weeks_left']} semaines restantes" for ln in fin["loans"])

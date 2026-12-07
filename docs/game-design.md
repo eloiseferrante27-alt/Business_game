@@ -22,7 +22,7 @@ comme des données de référence.
 
 | Étape | Usine | Atelier |
 |---|---|---|
-| Création | brief libre en français, conçu par l'IA (aujourd'hui un appel `factory.design`, worker `generation` ; cible ADR 0013, T9 : cinq étapes, domaine, mécaniques, monde, personnages, parcours, et un contrôle) ; en cas d'échec, repli sur les paramètres par défaut | paramètres choisis dans un menu, génération sans modèle |
+| Création | brief libre en français, conçu par l'IA (`run_design`, worker `generation`, ADR 0013 T9 : 8 étapes, domaine, mécaniques, monde, personnages, parcours, contrôles ; D17 : le critère `breakdowns_avoided` vise 50 %, partiel 10 %, et une partie que le passif gagne est refusée) ; en cas d'échec, repli sur les paramètres par défaut | paramètres choisis dans un menu, génération sans modèle |
 | Relecture | partie de référence du pilote automatique, plan 3D modifiable (retouches), régénération d'une section : `entreprise`, `objectifs` ou `personnages` | export, modification hors ligne, réimport validé |
 | Publication | `POST /games/{id}/publish` après contrôle de la spec et du placement | idem |
 | Lancement | groupe d'équipes (ADR 0011) : une équipe = un lobby = une entreprise ; débrief du groupe comparé | lobby |

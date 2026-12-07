@@ -368,7 +368,10 @@ def test_bank_facts_say_overdraft_agios_offers_and_loans(played_game) -> None:
     facts = _facts_of(spec, state, "finance_banque")
     _no_dotted_decimal(facts)
     assert facts[0].startswith(f"Découvert autorisé de {engine.money(spec['finance']['overdraft_limit'])}")
-    assert any(f"{ct['label']} à {engine.num(ct['rate_year'] * 100, 2)} % par an" in f for f in facts)
+    assert any(
+        f"{ct['label']} à {engine.num(ct['rate_year'] * 100, 2)} % par an" in f.replace("un taux nominal de ", "")
+        for f in facts
+    )
     assert any("Capital restant dû" in f and "5 000 €" in f for f in facts)
     agent = next(a for a in spec["agents"] if a.get("facts") == "finance_banque")
     assert engine.public_state(spec, state)["briefings"][agent["id"]]["urgent"] is False
@@ -418,3 +421,12 @@ def test_the_debrief_measures_the_npv_of_a_done_investment_from_two_replays() ->
     late["finance"]["investments"][0]["week"] = spec["meta"]["weeks"]  # investi la dernière semaine : rien à mesurer
     row = engine.debrief(spec, late)["investments"][0]
     assert row["npv_measured"] is None and row["text"] == "Investi trop tard pour être mesuré."
+
+
+def test_replayed_margins_ignore_the_order_rhythm_so_the_measured_flow_stays_near_the_dossier() -> None:
+    spec = spec_of()
+    base, with_ = (factory_game._replay_margins(spec, i) for i in (None, ("soudage", 4)))
+    assert base[:4] == with_[:4]
+    flow = sum(w - b for w, b in zip(with_[4:], base[4:], strict=True)) / 8 * 52
+    planned = next(i for i in spec["finance"]["investments"] if i["id"] == "soudage")["annual_cash_flow"]
+    assert abs(flow) < 3 * planned  # avant correction : 9 fois (achats de matière non lissés)

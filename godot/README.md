@@ -178,6 +178,8 @@ grandes crée des dépassements à 1024x600 (revérifier le tour après chaque c
 
 - F1, onglet « Concevoir avec l'IA » : Secteur, Durée, Niveau, chacun avec une case « Imposer » ; Aléas, Produits et Nom de
   l'entreprise sous « Options avancées ». Les champs imposés partent dans `fixed` ; joueurs min et max partent toujours.
+- T9 (07/12) : le formulaire affiche les étapes de `run_design` (`spec.DesignStage`) et propose le choix du domaine ; le
+  brouillon ajoute les cartes Monde et Parcours. T10 : champs « Clients » et « Bâtiments » (pack usine).
 - F2 : « Conception en cours (n %) · temps écoulé » ; « (n %) » dans « Mes jeux ».
 - Écran `godot/scenes/draft/draft_screen.gd` (« Relire » d'un jeu conçu par l'IA) : 3 cartes à régénérer (entreprise,
   objectifs et aléas, personnages) avec consigne facultative (300 caractères au plus) ; carte « Produits, fournisseurs et

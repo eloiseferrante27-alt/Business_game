@@ -27,6 +27,8 @@ static func show_window(parent: Node, title: String, entries: Array, group_id :=
 ## Débrief comparé d'un groupe ; renvoie le message d'erreur (vide si la fenêtre s'est ouverte).
 static func show_group(parent: Node, group_id: String) -> String:
 	var res: Dictionary = await Api.get_json("/api/v1/groups/%s/debrief" % group_id)
+	if not is_instance_valid(parent):
+		return ""
 	if not res["ok"]:
 		return "Le débrief comparé s'ouvre quand toutes les équipes ont fini leur partie." if res["status"] == 409 else str(res["error"])
 	var entries: Array = (res["data"]["teams"] as Array).map(func(team: Dictionary) -> Dictionary: return {"name": str(team["name"]), "report": team["debrief"]})

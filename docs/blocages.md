@@ -61,7 +61,11 @@ Restes de T8 et D2 (28/11) :
 
 | Reste | Détail |
 |---|---|
-| `update_params` perd les passages cités | à corriger |
+| `update_params` perd les passages cités | corrigé en T9 (`carry_over`) |
+| Régénération de section (07/12) | passe encore par l'ancien `design_factory`, pas par `run_design` |
+| `little` et `kingman` (RAG) | sans diagnostic |
+| Série FC (`design.fact_check`, désactivée par défaut : `gmix_design_fact_check`) | non mesurée |
+| Citation d'un passage validé | l'IA n'est pas tenue de le citer (garantie absente) |
 | Parcours D.6 | suppose que le premier module de la conception soit `pilotage` |
 | 7 objets orphelins sous `formateur/` (RustFS) | en attente de la décision de l'utilisateur |
 | Documents d'un jeu après sa conception | pas de route pour les changer |

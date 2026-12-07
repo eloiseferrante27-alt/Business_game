@@ -294,8 +294,8 @@ game_rules:
   #  11/12 en équilibré, 5/12 en expert ; passif en échec 12/12 ; OTIF 100.
   - id: pilote_automatique
     text: >-
-      L'usine tourne seule. Sans joueur, la finance suit le pilote : relance des retards, crédit de trésorerie calé
-      sur la pire semaine prévue, escompte si le manque est proche, aucun investissement.
+      L'usine tourne seule. Sans joueur, la finance relance les retards, prend un crédit de trésorerie calé sur la
+      pire semaine prévue, escompte ou affacture si le manque est proche, n'investit pas.
 
 # Alertes (remplacent celles de l'usine) : les quatre de la finance sont à émettre par moteur-jeu (étape 5) ;
 # `starved` est celle de l'usine, déjà émise par factory_game._alerts, sans module (le pilotage est au pilote).
@@ -516,13 +516,18 @@ values:
     note: >-
       Taux par défaut du 2e semestre 2026 : BCE 2,40 % au 1er juillet + 10 points = 12,40 % (service-public.fr
       F23211, vérifiée le 07/08/2026, consultée le 2026-11-26) ; plancher 3 x taux légal = 8,25 %. Base 365 :
-      convention (D1, § 1). Exemple : 33 800 € en retard de 14 jours portent 160,76 € de pénalités.
+      convention (D1, § 1). Exemple : 33 800 € en retard de 14 jours portent 160,76 € de pénalités. Relu le
+      2026-12-07 (audit D3) : F23211 toujours « vérifiée le 07 août 2026 », 2,40 % au 1er juillet, 12,40 % ; L441-10, II
+      relu sur codes.droit.org (reprise Légifrance, code mis à jour le 2026-11-29). Valable jusqu'au 31/12/2026 : le
+      taux du 1er semestre 2027 est celui de la BCE au 1er janvier 2027 (L441-10, II), à relire avant toute partie de 2027.
   finance.indemnite_recouvrement:
     value: 40
     unit: € par facture en retard
     status: source
     source: code-commerce-l441-10-d441-5-delais-paiement
-    note: "D441-5 : « fixé à 40 euros » (décret n° 2021-211), lu le 2026-11-24."
+    note: >-
+      D441-5 : « fixé à 40 euros » (décret n° 2021-211), lu le 2026-11-24 ; relu le 2026-12-07 sur codes.droit.org
+      (LEGIARTI000043197457, en vigueur, code mis à jour le 2026-11-29).
   # --- Investissement et VAN -----------------------------------------------------------------------------------
   finance.taux_actualisation:
     value: 0.08
@@ -564,6 +569,10 @@ values:
       soit environ 2 % de matière en moins (environ 100 € par semaine et par ligne en équilibré). VAN du dossier
       à 8 % sur 5 ans : -15 000 + 5 000 x 3,99271 = 4 963,55 €. Flux à remesurer par moteur-jeu (voir mesures).
       Chiffre de jeu, dérivé des effets du dossier sur l'usine simulée, pas d'une donnée réelle (30/11).
+      Mesure de l'audit D3 (07/12, débrief réel, équilibré, 2 lignes, investi en semaine 2, graines 5 à 8) : flux
+      mesuré 29 515 à 45 469 € par an pour 2 lignes, soit 3 à 4,5 fois le flux du dossier (10 000 €) ; VAN mesurée
+      87 846 à 151 544 € pour 9 927,10 € prévus. Le « 2 % de matière, 100 € par semaine » ci-dessus ne tient pas :
+      flux du dossier à recaler ou écart à expliquer au débrief (liste-a-signer-d3.md, point D3-4).
   finance.dossier_decoupe.capex:
     value: 12000
     unit: € par ligne
@@ -582,6 +591,9 @@ values:
       Flux annoncé par le dossier (« 30 % de capacité en plus sur la découpe ») : VAN de dossier
       -12 000 + 4 000 x 3,99271 = 3 970,84 €, positive. Piège voulu : m1 n'est pas le goulot et l'usine est
       limitée par la demande ; le flux mesuré attendu est nul (notion goulot du pack usine). Le débrief compare.
+      Mesure de l'audit D3 (07/12, mêmes conditions que dossier_soudage.flux) : flux mesuré 2 865 à 7 160 € par an
+      pour 2 lignes (8 000 € au dossier), non nul ; VAN mesurée -12 560 € à 3 graines sur 4, +4 589 € à la graine 8.
+      Le piège tient le plus souvent, pas toujours : « attendu nul » est à lire « bien plus faible que le dossier ».
   # --- Organisation, monde, partie -----------------------------------------------------------------------------
   finance.duree_partie:
     status: calibre
@@ -755,13 +767,17 @@ modules:
         label: Proposer un escompte au client
         fields:
           - {id: receivable, label: Facture client, type: choice, source: receivables}
-        autopilot: aucun escompte proposé
+        autopilot: >-
+          escompte proposé sur une facture à plus de 3 semaines de l'échéance quand la trésorerie prévue
+          manque
       - id: relancer_client
         label: Relancer une facture en retard
         fields:
           - {id: receivable, label: Facture en retard, type: choice, source: receivables}
         autopilot: relance de chaque facture client en retard
-    autopilot: aucun escompte proposé ; relance de chaque facture client en retard
+    autopilot: >-
+      relance de chaque facture client en retard ; escompte proposé sur une facture à plus de 3 semaines de
+      l'échéance quand la trésorerie prévue manque
     notions: [delais_de_paiement, dso_dpo, escompte, penalites_de_retard]
   fournisseurs:
     title: Comptabilité fournisseurs
@@ -795,16 +811,16 @@ modules:
           - {id: offer, label: Offre de crédit, type: choice, source: loan_offers}
           - {id: amount, label: Montant (€), type: int, min: 1000, max: 500000, step: 1000, default: 10000}
         autopilot: >-
-          crédit de trésorerie quand la trésorerie prévue dans deux semaines passe sous la moitié du découvert
-          autorisé, du montant manquant arrondi au millier
+          crédit de trésorerie dès la semaine 2, calé sur la pire semaine prévue plus une semaine de
+          décaissements, arrondi au millier, dans le plafond
       - id: affacturer
         label: Céder une facture à l'affactureur
         fields:
           - {id: receivable, label: Facture client, type: choice, source: receivables}
-        autopilot: aucune facture cédée
+        autopilot: affacturage des factures si le manque reste
     autopilot: >-
-      crédit de trésorerie quand la trésorerie prévue dans deux semaines passe sous la moitié du découvert autorisé ;
-      aucune facture cédée
+      crédit de trésorerie dès la semaine 2, calé sur la pire semaine prévue plus une semaine de décaissements,
+      arrondi au millier, dans le plafond ; affacturage des factures si le manque reste
     notions: [decouvert, credit_court_terme, affacturage, taux_nominal, tresorerie_nette]
   investissement:
     title: Investissement
