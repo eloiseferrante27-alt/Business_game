@@ -4,6 +4,18 @@ VS Code s'ouvre sur le dossier parent `G_mix-Generateur-Business_Games` (choix d
 hors git : `../CLAUDE.md` et `../.claude/` (agents, réglages, `ownership.json`), retirés du dépôt le 05/11 (ils restent
 dans l'historique). Commandes à lancer en `.\Business_game-contribution_Romain\scripts\...`.
 
+État des fonctions manquantes (08/12) : [docs/etat-des-fonctions.md](../etat-des-fonctions.md).
+
+## Point de reprise du 08/12
+
+- **Fait** : ADR 0014 à 0018 (0014 et 0015 acceptées ; 0017 thèmes et 0018 passage à l'échelle proposées), thème G-mix, corrections du moteur (PNJ, finance), Rejeu, création par paramètres, graine, outil et scripts de tournage (`godot.ps1 -Demo`, `record-demo.ps1`, `edit-demo.ps1`), état des fonctions.
+- **Reste à faire** :
+  - ADR 0014 : étapes 3a, 3c, 4 à 11 ;
+  - ADR 0015 : étapes 1, 3, 6 à 14, puis l'ADR 0016 ;
+  - implémentation de l'ADR 0017 ;
+  - questions U1 à U5 de l'ADR 0018 ;
+  - commit et push en cours.
+
 ## Pause du 07/12 : T9 et T10 en cours (remplace toute « Prochaine action » plus ancienne)
 
 T9 et T10 poussées en 6a88071 (08/12) ; le tableau ci-dessous date du 07/12.

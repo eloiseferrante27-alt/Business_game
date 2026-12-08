@@ -24,9 +24,11 @@ const SCREEN_MARGIN := 24  # écart entre la tablette et le bord de la fenêtre
 ## Outils que la tablette ne sait pas encore exécuter : affichés mais inactifs, avec la raison.
 const UNSUPPORTED := {
 	"camera": "La caméra se règle au clavier et à la souris (voir l'aide).",
-	"rejeu": "Le rejeu n'est pas encore dans la tablette.",
 	"memoire": "La mémoire d'un agent s'ouvre depuis son menu (clic sur l'agent).",
 }
+
+## Marge basse ajoutée sous la tablette (px) : l'outil de démonstration y place ses sous-titres sans masquer de contrôle.
+static var bottom_reserve := 0
 
 ## (parent, module, action) -> void : construit le formulaire d'une action de module (fourni par le HUD).
 var action_builder := Callable()
@@ -45,6 +47,7 @@ var _round_bar: GmixRoundBar
 var _stage: VBoxContainer
 var _week: Label
 var _tween: Tween
+var _replay_week := 0  # semaine du Rejeu (0 : la dernière jouée)
 var _basic_tool := "surexel"  # outil de base ouvert
 var _sheet: Array = []  # cellules SurExel, gardées tant que la tablette existe
 
@@ -68,6 +71,7 @@ func _ready() -> void:
 	add_child(_slide)
 	var margin := Ui.screen_margin(_slide, SCREEN_MARGIN)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_bottom", SCREEN_MARGIN + bottom_reserve)
 	var shell := PanelContainer.new()
 	var bezel := StyleBoxFlat.new()
 	bezel.bg_color = UiTokens.BEZEL
@@ -324,6 +328,8 @@ func _render_tools(state: Dictionary) -> void:
 	for tool: Dictionary in _tools():
 		if str(tool["id"]) == _tool_id and tool["kind"] == "action":
 			_action_card(tool)
+		elif str(tool["id"]) == _tool_id and tool["kind"] == "rejeu":
+			_replay_card(state)
 	var notes: Array = _tools().filter(func(tool: Dictionary) -> bool: return not _blocked(tool, state).is_empty())
 	for tool: Dictionary in notes:
 		_stage.add_child(Ui.label("%s : %s" % [tool["label"], _blocked(tool, state)], 0, Ui.MUTED, true))
@@ -350,7 +356,7 @@ func _use(tool: Dictionary) -> void:
 	match tool["kind"]:
 		"tableau_de_bord":
 			select_tab("supervision" if _tabs().any(func(tab: Array) -> bool: return tab[0] == "supervision") else "dashboard")
-		"action":
+		"action", "rejeu":
 			_tool_id = "" if _tool_id == str(tool["id"]) else str(tool["id"])
 			_render()
 		_:
@@ -370,6 +376,72 @@ func _action_card(tool: Dictionary) -> void:
 				action_builder.call(box, module, action)
 			return
 	_stage.add_child(Ui.label("Action « %s » absente de cette partie." % tool.get("action_id"), 0, Ui.WARN, true))
+
+
+## Rejeu : chronologie de la semaine choisie (GET /lobbies/{id}/weeks/{week}/timeline), en texte : le monde 3D montre l'état
+## de la semaine, pas son déroulement. Aucun calcul : seuls les événements du moteur sont listés.
+func _replay_card(state: Dictionary) -> void:
+	var box := Ui.vbox(Ui.panel(_stage), 8)
+	box.add_child(Ui.label("Rejeu d'une semaine jouée", 20, Ui.ACCENT, true))
+	var played := (state.get("history", []) as Array).size()
+	if played == 0:
+		box.add_child(Ui.label("Aucune semaine n'a encore été simulée.", 0, Ui.MUTED, true))
+		return
+	if _replay_week < 1 or _replay_week > played:
+		_replay_week = played
+	var picker := Ui.select(range(1, played + 1).map(func(w: int) -> String: return "Semaine %d" % w))
+	picker.name = "ReplayWeek"
+	picker.select(_replay_week - 1)
+	picker.item_selected.connect(func(index: int) -> void:
+		_replay_week = index + 1
+		_render()
+	)
+	box.add_child(picker)
+	var text := Ui.rich()
+	text.name = "ReplayText"
+	text.text = "[color=#%s]Chargement…[/color]" % Ui.MUTED.to_html(false)
+	box.add_child(text)
+	var res: Dictionary = await Api.get_json(Session.url("/weeks/%d/timeline" % _replay_week))
+	if not is_instance_valid(text):
+		return
+	text.text = GameText.esc(str(res["error"])) if not res["ok"] else _replay_text(res["data"])
+
+
+## Résumé puis liste datée des faits marquants (livraisons, camions, pannes, commandes, expéditions) d'une chronologie.
+@warning_ignore("integer_division")
+func _replay_text(timeline: Dictionary) -> String:
+	var per_day := int(timeline["minutes_per_day"])
+	var kinds := {
+		"camion_arrive": "Camion arrivé", "camion_part": "Camion reparti", "livraison_mp": "Livraison de matière",
+		"non_conforme": "Matière non conforme", "panne": "Panne", "attente_piece": "Attente d'une pièce",
+		"preventif": "Maintenance préventive", "commande_client": "Commande du client", "expedition": "Expédition",
+	}
+	var labels := {"quantity": "quantité", "duration_min": "durée (min)", "due_day": "échéance (jour)", "by": "par", "component_id": "composant"}
+	var lines: Array[String] = []
+	var counts := {}
+	for event: Array in timeline["events"]:
+		var kind := str(event[1])
+		if not kinds.has(kind):
+			continue
+		counts[kind] = int(counts.get(kind, 0)) + 1
+		var minute := int(float(event[0]))
+		var data: Dictionary = event[3]
+		var detail: Array[String] = []
+		for key: String in data:
+			if key == "on_time":
+				detail.append("à l'heure" if data[key] else "en retard")
+			elif key != "site_id":
+				var value := GameText.number(data[key]) if (data[key] is float or data[key] is int) else GameText.esc(str(data[key]))
+				detail.append("%s %s" % [labels.get(key, key), value])
+		var clock := int(timeline["day_start_h"]) * 60 + minute % per_day
+		lines.append("[b]Jour %d, %02d h %02d[/b] : %s, %s (%s)" % [minute / per_day + 1, clock / 60, clock % 60, kinds[kind], GameText.esc(str(event[2])), ", ".join(detail)])
+	var summary: Array[String] = []
+	for kind: String in kinds:
+		if counts.has(kind):
+			summary.append("%d × %s" % [counts[kind], str(kinds[kind]).to_lower()])
+	if lines.is_empty():
+		return "Aucun fait marquant dans cette semaine."
+	return "[b]Semaine %d[/b] : %s.\n%s" % [int(timeline["week"]), ", ".join(summary), "\n".join(lines)]
 
 
 ## Rôle de la spec qui tient ce module : {role, holder} ; `holder` : nom du joueur qui l'a pris ("" : personne).

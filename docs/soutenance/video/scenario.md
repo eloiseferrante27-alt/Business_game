@@ -100,6 +100,15 @@ en fin de partie, soit presque aucun stock inutile. Le TRS est 0,5 point sous ce
 
 ## 2. Tournage : déroulé chronologique (durée cible totale : 9 min 40)
 
+**Tournage et montage (08/12/2026).** Outil : `godot/scenes/tools/demo_run/` ; scripts `scripts/record-demo.ps1` (tournage) et `scripts/edit-demo.ps1 -Dir <dossier>` (montage).
+
+| Étape | Fonctionnement |
+|---|---|
+| Tournage | Chaque client Godot enregistre sa propre image (Movie Maker, AVI 1920x1080, 30 images/s). Les fenêtres s'ouvrent hors écran : le PC reste utilisable. |
+| Conversion | Les AVI deviennent des mp4 h264 dans `build\video\<horodatage>\`, avec `timeline.json` et les fichiers de synchronisation `sync_*.json`. |
+| Montage | Mises en page `focus` (écran principal) et `grid` (2 écrans côte à côte, nom du rôle dessous) ; fondus de 0,5 s ; plans figés raccourcis (`-FreezeSeconds`, 3 s par défaut) ; sous-titres incrustés au montage. |
+| Résultat | La vidéo est dans `build\video\20261208-211903\`. |
+
 Préparation : partie créée par l'API avec les paramètres de `config.params` du YAML (graine 33, voir 4), lobby en mode
 manuel, quatre postes connectés (J1 à J4) et le poste du formateur. **J1 saisit ses commandes dans l'ordre exact du
 YAML** : le retard des camions est tiré par numéro de commande ; une commande en plus ou dans un autre ordre change

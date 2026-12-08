@@ -114,7 +114,8 @@ func _render() -> void:
 	_advance_button.text = "Simuler la dernière semaine" if last_week else "Simuler la semaine %d" % week
 	_debrief_button.visible = manager or game_status == "finished"
 	_enter_button.text = ("Observer %s 3D" if manager else "Entrer dans %s 3D") % GameText.world_noun(spec)
-	_enter_button.visible = game_status != "finished"
+	if game_status == "finished":
+		_enter_button.text = "Revenir au monde 3D"
 
 	var my_role: Variant = lobby.get("my_role")
 	var seats: Dictionary = Session.seats()  # plan de rôles à n joueurs (annexe 0013 §3 ter) ; {} : tous les rôles de la spec
@@ -223,4 +224,9 @@ func _debrief() -> void:
 		_status.text = res["error"]
 		return
 	var group_id: Variant = Session.lobby.get("group_id")
-	GmixDebrief.show_window(self, "Débrief", [{"name": "", "report": res["data"]}], str(group_id) if group_id != null else "")
+	var dialog := GmixDebrief.show_window(self, "Débrief", [{"name": "", "report": res["data"]}], str(group_id) if group_id != null else "")
+	dialog.add_button("Revenir au monde", false, "world").name = "DebriefWorldButton"
+	dialog.custom_action.connect(func(_action: StringName) -> void:
+		dialog.queue_free()
+		navigate.emit("world")
+	)

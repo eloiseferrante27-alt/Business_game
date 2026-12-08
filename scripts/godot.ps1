@@ -4,6 +4,7 @@
   .\scripts\godot.ps1 -Run     lance le jeu
   .\scripts\godot.ps1 -Export   exporte le client Windows (build\windows\G-mix.exe) ; modèles d'export 4.7.2 requis
   .\scripts\godot.ps1 -Check   vérification headless : import + chargement de tous les scripts et scènes (code 0/1)
+  .\scripts\godot.ps1 -Demo [-Speed 12] [-NoLlm] [-Shots] [-RemotePlayer <rôle> -RemoteLauncher '<cmd>' -RemoteApi <url>]  tournage de la partie de référence (run_demo.ps1) ; pile lancée (start.ps1 -NoGame)
   .\scripts\godot.ps1 -Smoke   liaison headless avec le backend (API + worker system_ping démarrés)
   .\scripts\godot.ps1 -Tour [-Snapshot]  contrôle de lisibilité des écrans avant-jeu et des panneaux du HUD (code 0/1)
   .\scripts\godot.ps1 -Flow [-NoLlm] [-Design | -Roles] [-Products <n>] [-Clients <m>]  parcours formateur de bout en bout : génération, lobby, monde, semaines, débrief
@@ -24,7 +25,8 @@
 #>
 param(
     [switch]$Run, [switch]$Check, [switch]$Smoke, [switch]$Tour, [switch]$Flow, [switch]$Snapshot, [switch]$NoLlm,
-    [switch]$Full, [switch]$Design, [switch]$Roles, [switch]$Export, [string]$Api = '', [ValidatePattern('^[a-z][a-z0-9_]*$')][string]$Pack = '', [int]$Buildings = 0, [int]$Products = 0, [int]$Clients = 0
+    [switch]$Full, [switch]$Design, [switch]$Roles, [switch]$Export, [string]$Api = '', [ValidatePattern('^[a-z][a-z0-9_]*$')][string]$Pack = '', [int]$Buildings = 0, [int]$Products = 0, [int]$Clients = 0,
+    [switch]$Demo, [switch]$Shots, [double]$Speed = 0, [string]$RemotePlayer = '', [string]$RemoteLauncher = '', [string]$RemoteApi = ''
 )
 . "$PSScriptRoot\_common.ps1"
 $console = Get-GodotExe -Console
@@ -40,16 +42,16 @@ function Test-ApiUp([string]$Url) {
 
 ## Bilan d'un contrôle -Tour ou -Flow : verdict et nombre de vérifications, défauts et premières erreurs si échec.
 ## Le verdict et le code de sortie viennent de Godot, inchangés ; -Full affiche toute la sortie.
-function Show-UiReport($Run, [string]$Label, [int]$Code, [string]$Journal) {
-    if ($Full) { Write-Raw $Run }
-    $verdict = @($Run.Out | Where-Object { $_ -match '^(TOUR|FLOW) (OK|KO) : ' }) | Select-Object -Last 1
+function Show-UiReport($Result, [string]$Label, [int]$Code, [string]$Journal) {
+    if ($Full) { Write-Raw $Result }
+    $verdict = @($Result.Out | Where-Object { $_ -match '^(TOUR|FLOW) (OK|KO) : ' }) | Select-Object -Last 1
     $text = 'pas de bilan Godot (voir le journal)'
     if ($null -ne $verdict) { $text = $verdict -replace '^(TOUR|FLOW) (OK|KO) : ', '' }
     if ($Code -eq 0) { Write-Ok "$Label : $text" } else { Write-Ko "$Label : $text (code $Code)" }
-    $fails = @($Run.Out + $Run.Err | Where-Object { $_ -match '^TOUR DEFAUT |^FLOW ECHEC |^  KO  ' })
-    $scriptErrors = @($Run.Out + $Run.Err | Where-Object { $_ -match 'SCRIPT ERROR' })
+    $fails = @($Result.Out + $Result.Err | Where-Object { $_ -match '^TOUR DEFAUT |^FLOW ECHEC |^  KO  ' })
+    $scriptErrors = @($Result.Out + $Result.Err | Where-Object { $_ -match 'SCRIPT ERROR' })
     if ($Code -ne 0) {
-        if ($fails.Count -gt 0) { Write-Capped $fails 40 } else { Write-Capped @($Run.Out + $Run.Err | Select-Object -Last 20) 20 }
+        if ($fails.Count -gt 0) { Write-Capped $fails 40 } else { Write-Capped @($Result.Out + $Result.Err | Select-Object -Last 20) 20 }
     }
     if ($scriptErrors.Count -gt 0) {
         Write-Warn "$($scriptErrors.Count) erreur(s) de script dans la sortie Godot"
@@ -143,9 +145,10 @@ function Invoke-UiCheck {
             & $godot @godotArgs | Out-Host
             $code = $LASTEXITCODE
         } else {
-            $run = Invoke-Captured $godot $godotArgs $journal $label
-            $code = $run.Code
-            Show-UiReport $run $label $code $journal
+            # Pas de variable « $run » : elle désigne le switch -Run au niveau du script (MetadataError à l'affectation).
+            $uiResult = Invoke-Captured $godot $godotArgs $journal $label
+            $code = $uiResult.Code
+            Show-UiReport $uiResult $label $code $journal
         }
     } finally {
         if ($accounts) {
@@ -175,10 +178,10 @@ function Invoke-Export {
     if (Test-Path -LiteralPath $exe) { Remove-Item -LiteralPath $exe -Force }
     $journal = New-LogPath 'export'
     Write-Step "Export Windows (release) vers $exe"
-    $run = Invoke-Captured $console @('--headless', '--path', $GodotDir, '--export-release', 'Windows Desktop', $exe) $journal 'export'
-    if ($run.Code -ne 0 -or -not (Test-Path -LiteralPath $exe)) {
-        Write-Ko "export en échec (code $($run.Code))"
-        Write-Capped @($run.Out + $run.Err | Where-Object { $_ -match 'ERROR|error' } | Select-Object -Last 10) 10
+    $exportResult = Invoke-Captured $console @('--headless', '--path', $GodotDir, '--export-release', 'Windows Desktop', $exe) $journal 'export'
+    if ($exportResult.Code -ne 0 -or -not (Test-Path -LiteralPath $exe)) {
+        Write-Ko "export en échec (code $($exportResult.Code))"
+        Write-Capped @($exportResult.Out + $exportResult.Err | Where-Object { $_ -match 'ERROR|error' } | Select-Object -Last 10) 10
         Write-Host "  Journal complet : $journal"
         exit 1
     }
@@ -187,7 +190,25 @@ function Invoke-Export {
     exit 0
 }
 
-if ($Export) { Invoke-Export }if ($Design -and -not $Flow) { throw '-Design se lance avec -Flow' }
+## -Demo : tournage de la partie de référence (godot\scenes\tools\demo_run\run_demo.ps1). Ses paramètres ne sont
+## transmis que s'ils sont donnés ; l'API locale doit répondre (run_demo.ps1 le vérifie et le signale).
+function Invoke-Demo {
+    if ($Check -or $Tour -or $Flow -or $Smoke -or $Run -or $Export) { throw '-Demo se lance seul (pas avec -Check, -Tour, -Flow, -Smoke, -Run ni -Export)' }
+    if ($Api) { throw '-Demo utilise l''API locale ; pour le second poste, -RemoteApi' }
+    if ($Design -or $Roles -or $Pack -or $Snapshot) { throw '-Demo ne prend pas -Design, -Roles, -Pack ni -Snapshot' }
+    $demoArgs = @{}
+    if ($Speed -gt 0) { $demoArgs['Speed'] = $Speed }
+    if ($NoLlm) { $demoArgs['NoLlm'] = $true }
+    if ($Shots) { $demoArgs['Shots'] = $true }
+    if ($RemotePlayer) { $demoArgs['RemotePlayer'] = $RemotePlayer }
+    if ($RemoteLauncher) { $demoArgs['RemoteLauncher'] = $RemoteLauncher }
+    if ($RemoteApi) { $demoArgs['RemoteApi'] = $RemoteApi }
+    & (Join-Path $GodotDir 'scenes\tools\demo_run\run_demo.ps1') @demoArgs
+    exit $LASTEXITCODE
+}
+if ($Export) { Invoke-Export }
+if ($Demo) { Invoke-Demo }
+if ($Design -and -not $Flow) { throw '-Design se lance avec -Flow' }
 if ($Roles -and -not $Flow) { throw '-Roles se lance avec -Flow' }
 if ($Tour -or $Flow) { Invoke-UiCheck }
 if ($Check) {
@@ -199,10 +220,24 @@ if ($Check) {
     $load = Invoke-Captured $console @('--headless', '--path', $GodotDir, '--script', 'res://tools/check_project.gd') $journal 'check_project'
     Write-StepFull 'Formules du tableur SurExel'
     $surexel = Invoke-Captured $console @('--headless', '--path', $GodotDir, '--script', 'res://tools/check_surexel.gd') $journal 'check_surexel'
-    $loadLines = @($load.Out + $load.Err + $surexel.Out + $surexel.Err | Where-Object { $_ -cmatch 'ÉCHEC|ERROR|Parse Error|Fichiers vérifiés|SurExel :' })
+    # ADR 0014 (F10) : spec_check par spec de référence ; sortie « SPEC_CHECK {json} », code 0 si ok, 1 sinon.
+    Write-StepFull 'Specs de partie (spec_check, ADR 0014)'
+    $specNames = @('campus2', 'campus3', 'usine')
+    $specFails = @()
+    foreach ($name in $specNames) {
+        $fx = Join-Path $GodotDir "scenes/tools/fixtures/${name}_"
+        $sc = Invoke-Captured $console @('--headless', '--path', $GodotDir, 'res://scenes/tools/spec_check/spec_check.tscn', '--', "--spec=${fx}spec.json", "--state=${fx}state.json") $journal "spec_check_$name"
+        if ($sc.Code -ne 0) {
+            $detail = (@($sc.Out | Where-Object { $_ -match '^SPEC_CHECK ' }) -join ' ')
+            if ($detail -eq '') { $detail = 'pas de sortie SPEC_CHECK (code ' + $sc.Code + ')' }
+            $specFails += "ÉCHEC spec_check $name : " + $detail
+        }
+    }
+    $specOk = ($specFails.Count -eq 0)
+    $loadLines = @(@($specFails) + @($load.Out + $load.Err + $surexel.Out + $surexel.Err) | Where-Object { $_ -cmatch 'ÉCHEC|ERROR|Parse Error|Fichiers vérifiés|SurExel :' })
     $summary = [string](@($loadLines | Where-Object { $_ -match 'Fichiers vérifiés' }) | Select-Object -Last 1)
     $surexelSummary = [string](@($loadLines | Where-Object { $_ -match 'SurExel :' }) | Select-Object -Last 1)
-    $ok = ($import.Code -eq 0 -and $load.Code -eq 0 -and $surexel.Code -eq 0 -and $importErrors.Count -eq 0)
+    $ok = ($import.Code -eq 0 -and $load.Code -eq 0 -and $surexel.Code -eq 0 -and $importErrors.Count -eq 0 -and $specOk)
     if ($Full) {
         foreach ($line in $loadLines) { Write-Host "  $line" }
         foreach ($line in $importErrors) { Write-Ko $line.Trim() }
@@ -212,6 +247,7 @@ if ($Check) {
         if ($summary.Trim() -ne '') { $okText += ' (' + $summary.Trim() + ')' }
         Write-Ok $okText
         if ($surexelSummary.Trim() -ne '') { Write-Ok $surexelSummary.Trim() }
+        Write-Ok ('spec_check : ' + $specNames.Count + ' specs OK (' + ($specNames -join ', ') + ')')
     } else {
         if (-not $Full) {
             if ($summary.Trim() -ne '') { Write-Host "  $($summary.Trim())" }

@@ -127,11 +127,10 @@ func _build_staff(column: VBoxContainer) -> void:
 	var form_box := Ui.vbox(form_panel)
 	var mode := Ui.hbox(form_box)
 	_mode_row = mode
-	mode.add_child(Ui.label("Mode de création : Concevoir avec l'IA", 0, Color.WHITE))
-	# shortcut: « Choisir les paramètres » retiré de l'écran ; le formulaire reste pour flow_test (qui choisit l'index 0)
+	mode.add_child(Ui.label("Mode de création", 0, Color.WHITE))
 	_mode_select = Ui.select(["Choisir les paramètres", "Concevoir avec l'IA"])
 	_mode_select.selected = 1
-	_mode_select.visible = false
+	_mode_select.custom_minimum_size.x = 260
 	_mode_select.item_selected.connect(func(_index: int) -> void: _apply_mode())
 	mode.add_child(_mode_select)
 	_form = Ui.scroll_list(form_box)
@@ -363,7 +362,7 @@ func _spin(low: float, high: float, value: float, step: float) -> SpinBox:
 # --- conception par l'IA (pack usine) ---------------------------------------------------------------------
 
 
-## L'écran ne propose que la conception par l'IA (usine) ; l'index 0 (paramètres) ne sert qu'aux contrôles automatiques.
+## Index 0 : génération sans IA par paramètres (graine comprise) ; index 1 : conception par l'IA.
 func _apply_mode() -> void:
 	var designing := _mode_select.selected == 1
 	_form.get_parent().visible = not designing

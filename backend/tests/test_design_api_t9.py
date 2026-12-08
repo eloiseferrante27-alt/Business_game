@@ -42,7 +42,7 @@ async def test_regenerate_monde_needs_a_pack_with_several_buildings(
         assert event.payload["sections"] == ["monde"]
 
 
-async def test_design_packs_admin_with_force_includes_finance_trainer_does_not(
+async def test_design_packs_include_finance_for_trainer_and_admin(
     sent: list[tuple[str, Any]],  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,  # noqa: F811
 ) -> None:
@@ -59,9 +59,10 @@ async def test_design_packs_admin_with_force_includes_finance_trainer_does_not(
                 await session.commit()
             return next(e for t, e in sent if t == "gmix.generation.commands").payload["packs"]
 
-        assert await packs("trainer", "") == ["usine"]
-        assert await packs("admin", "") == ["usine"]  # finance : audit a_signer, 422 sans force
-        assert await packs("admin", "?force=true") == ["usine", "finance_entreprise"]
+        both = ["usine", "finance_entreprise"]  # D3 signé : finance ouverte aux formateurs
+        assert await packs("trainer", "") == both
+        assert await packs("admin", "") == both
+        assert await packs("admin", "?force=true") == both
 
 
 async def test_params_carry_over_keeps_excerpts_cast_and_objectives(monkeypatch: pytest.MonkeyPatch) -> None:

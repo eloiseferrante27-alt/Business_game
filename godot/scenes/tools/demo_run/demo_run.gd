@@ -14,10 +14,13 @@ extends Node
 const MAIN := "res://scenes/main/main.tscn"
 const WORLD := "res://scenes/world/world.tscn"
 const HOME_SCRIPT := "res://scenes/main/home_screen.gd"
+const LOGIN_SCRIPT := "res://scenes/main/login_screen.gd"
 const LOBBY_SCRIPT := "res://scenes/lobby/lobby_screen.gd"
 const WAIT_S := 30.0
 const WS_WAIT_S := 45.0
 const TALK_WAIT_S := 240.0
+const BAND_RESERVE := 150  # px réservés en bas pour le bandeau de sous-titres (écrans 2D et tablette)
+const WALK_MAX_S := 16.0  # marche d'un poste à l'autre : au plus ce temps réel (4,5 m/s), jamais accélérée
 const KPI_TOLERANCE := 0.051  # les pourcentages du YAML ont une décimale
 const SEQUENCES := ["1_introduction", "2_lancement", "3_deroulement", "4_imprevus", "5_resultats", "6_conclusion"]
 
@@ -67,6 +70,7 @@ var _kpi_checks: Array = []
 var _dialogues: Array = []
 var _started_unix := 0.0
 var _started_ms := 0
+var _started_video := 0.0  # secondes de la vidéo du client principal au départ du script
 var _failures: Array[String] = []
 var _catcher := ErrorCatcher.new()
 var _done := false
@@ -83,6 +87,17 @@ var _remote_role := ""  # --remote-player : rôle tenu depuis un second poste (c
 var _remote_index := -1
 var _remote_cmd := ""
 var _remote_api := ""
+var _walk_shot := false  # une seule capture en marche
+var _overlay := false  # --overlay=on : bandeau et cartons incrustés (répétitions) ; off (défaut) : image propre, textes ajoutés au montage
+var _open_caption := {}
+var _highlight := false  # temps fort : posé explicitement par chaque séquence (le reste est accéléré au montage)
+var _segments: Array = []
+var _sequence := 0
+var _local_roles: Array[String] = []  # --local-players : rôles tenus par d'autres instances locales du client (décisions par l'API)
+var _local_cmd := ""
+var _external: Array[String] = []  # rôles joués depuis un autre client (distant + locaux) : jamais filmés par cette fenêtre
+var _shots := false # --shots : une capture à la fin de chaque séquence et semaine (%TEMP%\gmix_imgs\demo)
+var _shots_dir := OS.get_environment("TEMP").path_join("gmix_imgs/demo")
 
 
 func _ready() -> void:
@@ -102,9 +117,16 @@ func _run() -> void:
 	var args := _arguments()
 	_speed = maxf(float(args.get("speed", "1")), 0.05)
 	_no_llm = args.has("no-llm")
+	_shots = args.has("shots")
 	_remote_role = str(args.get("remote-player", ""))
 	_remote_cmd = str(args.get("remote-launcher", ""))
 	_remote_api = str(args.get("remote-api", AppConfig.api_base_url))
+	for role in str(args.get("local-players", "")).split(",", false):
+		_local_roles.append(role)
+	_local_cmd = str(args.get("local-launcher", ""))
+	_external = _local_roles.duplicate()
+	if not _remote_role.is_empty():
+		_external.append(_remote_role)
 	_out_dir = str(args.get("out", OS.get_environment("TEMP").path_join("gmix_demo")))
 	DirAccess.make_dir_recursive_absolute(_out_dir)
 	_ref = _read_json(str(args.get("reference", "")))
@@ -114,16 +136,21 @@ func _run() -> void:
 		return
 	_rhythm = _caps["rhythm"]
 	_roles = _ref["config"]["role_plan"]
+	_overlay = str(args.get("overlay", "off")) == "on"
+	if _overlay:
+		GmixTablet.bottom_reserve = BAND_RESERVE
 	OS.add_logger(_catcher)
-	if _remote_role.is_empty():
+	if _external.is_empty():
 		_stub_presence()  # avec un second poste, la vraie présence réseau montre les avatars des deux côtés
 	_build_overlay()
 	_started_unix = Time.get_unix_time_from_system()
 	_started_ms = Time.get_ticks_msec()
+	_started_video = GmixDemoSync.video_s()
+	add_child(GmixDemoSync.new("main", _out_dir))
 	var watchdog := get_tree().create_timer(7200.0)
 	watchdog.timeout.connect(func() -> void: _finish("délai global dépassé"))
 	print("DEMO api=%s vitesse=%s llm=%s" % [AppConfig.api_base_url, _speed, "non" if _no_llm else "oui"])
-	var steps: Array[Callable] = [_preflight, _seq_intro, _seq_launch, _seq_weeks, _seq_results, _seq_conclusion]
+	var steps: Array[Callable] = [_preflight, _seq_intro, _seq_tour, _seq_launch, _seq_weeks, _seq_results, _seq_conclusion]
 	for step in steps:
 		if not await step.call() or _done:
 			break
@@ -134,6 +161,15 @@ func _finish(reason: String) -> void:
 	if _done:
 		return
 	_done = true
+	_caption_end()
+	var shown := 0.0
+	var total := snappedf(_elapsed(), 0.01)
+	if not _segments.is_empty():
+		_segments.back()["t_end"] = total
+	for segment: Dictionary in _segments:
+		if segment["highlight"]:
+			shown += float(segment["t_end"]) - float(segment["t_start"])
+	print("DEMO temps forts : %.0f s sur %.0f s (à vitesse %s)" % [shown, total, _speed])
 	if not reason.is_empty():
 		_failures.append(reason)
 	for entry in _catcher.take():
@@ -142,6 +178,8 @@ func _finish(reason: String) -> void:
 	print("DEMO %s : %d semaine(s) contrôlée(s), %d séquence(s) journalisée(s)" % ["OK" if _failures.is_empty() else "KO", _kpi_checks.size(), _events.size() >> 1])
 	for failure in _failures:
 		print("DEMO ECHEC %s" % failure)
+	if not _external.is_empty():  # les clients lancés tiennent la sortie du script ouverte : on les ferme ici
+		OS.execute("powershell.exe", ["-NoProfile", "-Command", "Get-CimInstance Win32_Process | Where-Object { [string]$_.CommandLine -match '--demo-token=ey' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"])
 	get_tree().quit(0 if _failures.is_empty() else 1)
 
 
@@ -172,6 +210,9 @@ func _preflight() -> bool:
 		_remote_index = _roles.find(_remote_role)
 		if not _need(_remote_index >= 1 and not _remote_cmd.is_empty(), "--remote-player : rôle du plan autre que le premier, avec --remote-launcher"):
 			return false
+	if not _local_roles.is_empty():
+		if not _need(not _local_cmd.is_empty() and _local_roles.all(func(r: String) -> bool: return _roles.find(r) >= 1), "--local-players : rôles du plan autres que le premier, avec --local-launcher"):
+			return false
 	var cfg: Dictionary = _ref["config"]
 	var generated: Dictionary = cfg["generated"]
 	var offers: Array = []
@@ -193,14 +234,52 @@ func _preflight() -> bool:
 
 func _seq_intro() -> bool:
 	_mark("start", "1_introduction")
+	_set_highlight(true, "Introduction")
 	await _curtain_to(1.0, 0.01)
+	await _mark_ready()
 	await _card_show("intro")
-	await _card_show("pitch")
-	_card.visible = false
-	await _say(_caps["lines"]["s1_suppliers"])
-	await _say(_caps["lines"]["s1_bottleneck"])
-	await _say(_caps["lines"]["s1_goals"])
+	_card.visible = false  # le pitch et les objectifs sont dits sur de vraies images (connexion, puis semaine 1)
 	_mark("end", "1_introduction")
+	return true
+
+
+# --- tour de l'application : ce qui marche, montré une fois ----------------------------------------------------------
+
+
+## Connexion saisie caractère par caractère dans l'écran du jeu, accueil du formateur et ses onglets (rien de grisé).
+func _seq_tour() -> bool:
+	_mark("start", "1b_tour")
+	_set_highlight(true, "Tour de l'application")
+	Api.token = ""
+	Api.user = {}
+	await _goto(MAIN)
+	var login := await _wait_screen(LOGIN_SCRIPT)
+	if not _need(login != null, "écran de connexion absent"):
+		return false
+	await _curtain_to(0.0)
+	await _say(_caps["lines"]["s1_pitch"], false)  # lu pendant la saisie de la connexion
+	await _wait(1.0)
+	await _type(login.get("_username") as LineEdit, OS.get_environment("GMIX_DEMO_TRAINER_USER"))
+	await _type(login.get("_password") as LineEdit, OS.get_environment("GMIX_DEMO_TRAINER_PASSWORD"))
+	await _action_pause()
+	(login.get("_login_button") as Button).pressed.emit()
+	var home := await _wait_screen(HOME_SCRIPT)
+	if not _need(home != null, "connexion refusée : l'accueil n'apparaît pas"):
+		return false
+	await _until(func() -> bool: return not ((home.get("_options") as Dictionary).is_empty()))
+	await _say(_caps["lines"]["tour_home"])
+	var tabs := home.find_children("*", "TabContainer", true, false)[0] as TabContainer
+	var mode := home.get("_mode_select") as OptionButton
+	_pick(mode, 1)
+	tabs.current_tab = 0
+	await _say(_caps["lines"]["tour_design"])
+	_pick(mode, 0)
+	await _say(_caps["lines"]["tour_params"])
+	for step: Array in [[1, "tour_games"], [2, "tour_sessions"], [3, "tour_accounts"]]:
+		tabs.current_tab = step[0]
+		await _say(_caps["lines"][step[1]])
+	await _curtain_to(1.0)
+	_mark("end", "1b_tour")
 	return true
 
 
@@ -209,16 +288,19 @@ func _seq_intro() -> bool:
 
 func _seq_launch() -> bool:
 	_mark("start", "2_lancement")
+	_set_highlight(false, "Lancement")
 	await _sign_in(_trainer_token)
 	var home := await _wait_screen(HOME_SCRIPT)
 	if not _need(home != null, "écran d'accueil du formateur absent"):
 		return false
 	await _until(func() -> bool: return not ((home.get("_options") as Dictionary).is_empty()))
 	await _curtain_to(0.0)
+	_set_highlight(true, "Formulaire de création")
 	if not await _create_game(home):
 		return false
 	if not await _create_lobby(home):
 		return false
+	_set_highlight(false, "Rejoindre et lancer")
 	if not await _join_players():
 		return false
 	if not await _start_game():
@@ -229,7 +311,6 @@ func _seq_launch() -> bool:
 ## Formulaire de création par paramètres (POST /games) rempli champ par champ avec les valeurs du YAML, graine comprise.
 func _create_game(home: Control) -> bool:
 	var params: Dictionary = _ref["config"]["params"]
-	(home.get("_mode_row") as Control).visible = false  # l'écran propose la conception par l'IA ; le formulaire par paramètres reste dans le code
 	_pick(home.get("_mode_select") as OptionButton, 0)
 	await _frames(3)
 	await _say(_caps["lines"]["s2_form"])
@@ -369,13 +450,16 @@ func _join_players() -> bool:
 		return false
 	await _wait(_reading(_caps["lines"]["s2_join"]) * 0.5)
 	for i in range(1, _tokens.size()):
-		if i == _remote_index:
+		if _roles[i] in _external:
 			continue
 		var joined := await _raw(_tokens[i], HTTPClient.METHOD_POST, "/api/v1/lobbies/join", {"code": _join_code})
 		if not _need(joined["ok"], "le joueur %d ne rejoint pas : %s" % [i + 1, joined["error"]]):
 			return false
 		await _wait(1.0)
-	if _remote_index >= 0 and not await _launch_remote():
+	for k in _local_roles.size():  # instances locales : chacune enregistre sa propre image
+		if not await _launch_client(_local_roles[k], _local_cmd, _api_here(), "local_player_%d.json" % (k + 1), "local_join"):
+			return false
+	if _remote_index >= 0 and not await _launch_client(_remote_role, _remote_cmd, _remote_api, "remote_player.json", "remote_join"):
 		return false
 	await Session.reload()
 	var seated: Variant = await _until(func() -> bool: return (Session.lobby.get("members", []) as Array).size() == _tokens.size() and (Session.seats().get("roles", []) as Array).size() == _roles.size(), WS_WAIT_S)
@@ -409,19 +493,19 @@ func _join_players() -> bool:
 
 ## Second poste (VM ou seconde instance locale) : jeton et code écrits dans remote_player.json, commande de lancement
 ## exécutée (`{api}`, `{token}`, `{code}`, `{role}` remplacés), puis attente de son entrée dans le lobby.
-func _launch_remote() -> bool:
-	var token := _tokens[_remote_index]
-	var info := {"api": _remote_api, "token": token, "lobby_code": _join_code, "role": _remote_role}
-	var file := FileAccess.open(_out_dir.path_join("remote_player.json"), FileAccess.WRITE)
-	if not _need(file != null, "remote_player.json non écrit dans %s" % _out_dir):
+func _launch_client(role: String, template: String, api: String, file_name: String, line: String) -> bool:
+	var token := _tokens[_roles.find(role)]
+	var info := {"api": api, "token": token, "lobby_code": _join_code, "role": role}
+	var file := FileAccess.open(_out_dir.path_join(file_name), FileAccess.WRITE)
+	if not _need(file != null, "%s non écrit dans %s" % [file_name, _out_dir]):
 		return false
 	file.store_string(JSON.stringify(info, "\t"))
 	file.close()
-	var command := _remote_cmd.format({"api": _remote_api, "token": token, "code": _join_code, "role": _remote_role})
+	var command := template.format({"api": api, "token": token, "code": _join_code, "role": role, "out": _out_dir.path_join("local_%s" % role)})
 	var pid := OS.create_process("powershell.exe", ["-NoProfile", "-Command", command])
-	if not _need(pid > 0, "commande de lancement du second poste impossible : %s" % _remote_cmd):
+	if not _need(pid > 0, "commande de lancement d'un autre client impossible : %s" % template):
 		return false
-	await _say(str(_caps["lines"]["remote_join"]).format({"role": GameText.role_title(Session.spec(), _remote_role)}), false)
+	await _say(str(_caps["lines"][line]).format({"role": GameText.role_title(Session.spec(), role)}), false)
 	var me := await _raw(token, HTTPClient.METHOD_GET, "/api/v1/auth/me")
 	var member: Variant = await _until(
 		func() -> Variant:
@@ -431,8 +515,18 @@ func _launch_remote() -> bool:
 			return null,
 		120.0
 	)
-	return _need(member != null, "le second poste n'a pas rejoint le lobby en 120 s (commande : %s ; client démo lancé ? réseau %s joignable ?)" % [_remote_cmd, _remote_api])
+	return _need(member != null, "le client du rôle %s n'a pas rejoint le lobby en 120 s (commande : %s ; réseau %s joignable ?)" % [role, template, api])
 
+
+func _api_here() -> String:
+	return AppConfig.api_base_url
+
+
+## Repère de mise en page pour le montage (grid = les deux vidéos côte à côte, focus = la fenêtre `target` seule).
+## Aucune fenêtre ne bouge : le montage compose les deux captures.
+func _layout(kind: String, target := "main") -> void:
+	await _frames(2)
+	_mark("layout", kind, {"window": target})
 
 func _start_game() -> bool:
 	await _curtain_to(1.0)
@@ -457,6 +551,8 @@ func _start_game() -> bool:
 
 func _seq_weeks() -> bool:
 	var weeks: Array = _ref["weeks"]
+	for key: String in ["s1_suppliers", "s1_bottleneck", "s1_goals"]:
+		await _say(_caps["lines"][key])
 	for entry: Dictionary in weeks:
 		var week := int(entry["week"])
 		if week == 2:
@@ -470,20 +566,35 @@ func _seq_weeks() -> bool:
 
 func _play_week(entry: Dictionary) -> bool:
 	var week := int(entry["week"])
+	var detailed := week in (_caps["highlight_weeks"] as Array)  # semaine 1 : tout en détail ; les autres : seulement vue grid et Rejeu
+	_set_highlight(detailed, "semaine %d" % week)
 	_mark("start", "week_%d" % week, {"event": entry["event"]})
 	_vars["week"] = week
 	await _say(_caps["weeks"][str(week)])
 	var plan: Dictionary = (_caps["ui_plan"] as Dictionary).get(str(week), {})
-	var ui_roles: Array = (plan.get("before", []) as Array).filter(func(turn: Dictionary) -> bool: return turn["role"] != _remote_role).map(func(turn: Dictionary) -> Variant: return turn["role"])
+	var ui_roles: Array = (plan.get("before", []) as Array).filter(func(turn: Dictionary) -> bool: return turn["role"] not in _external).map(func(turn: Dictionary) -> Variant: return turn["role"])
 	var by_role := _decisions_by_role(entry)
+	var grid: String = str((_caps.get("layouts", {}) as Dictionary).get(str(week), ""))
+	if not grid.is_empty() and not _external.is_empty():  # vue « 4 écrans » le temps que les autres rôles transmettent leurs décisions
+		_vars["roles"] = ", ".join(_roles.map(func(r: String) -> String: return GameText.role_title(Session.spec(), r)))
+		_set_highlight(true, "vue grid semaine %d" % week)
+		await _layout("grid")
+		await _wait(1.5)
+		_shot("layout_grid_w%d" % week)
+		await _say(_caps["lines"][grid], false)
 	# 1. rôles joués par l'API (hors écran), 2. rôles filmés par l'interface (tablette), dans l'ordre du plan.
 	for role: String in by_role:
 		if role not in ui_roles and not await _api_turn(role, by_role[role]):
 			return false
+	if not grid.is_empty() and not _external.is_empty():
+		await _layout("focus")
+		await _wait(1.0)
+		_shot("layout_focus_w%d" % week)
+		_set_highlight(detailed, "semaine %d" % week)
 	if entry.has("no_action") and entry["no_action"] != null:
 		await _say(str(_caps["lines"]["no_action"]).format({"text": entry["no_action"]}))
 	for turn: Dictionary in plan.get("before", []):
-		if turn["role"] == _remote_role:
+		if turn["role"] in _external:
 			continue
 		if not await _ui_turn(turn, by_role.get(turn["role"], []), true):
 			return false
@@ -499,7 +610,7 @@ func _play_week(entry: Dictionary) -> bool:
 		return false
 	_mark("end", "week_%d" % week, {"event": entry["event"]})
 	for turn: Dictionary in plan.get("after", []):
-		if turn["role"] == _remote_role:
+		if turn["role"] in _external:
 			continue
 		if not await _ui_turn(turn, [], false):
 			return false
@@ -519,7 +630,7 @@ func _decisions_by_role(entry: Dictionary) -> Dictionary:
 func _api_turn(role: String, decisions: Array) -> bool:
 	var token := _tokens[_roles.find(role)]
 	var title := GameText.role_title(Session.spec(), role)
-	await _say(str(_caps["lines"]["api_turn_remote" if role == _remote_role else "api_turn"]).format({"role": title, "why": decisions[0]["why"]}))
+	await _say(str(_caps["lines"]["api_turn_remote" if role in _external else "api_turn"]).format({"role": title, "why": decisions[0]["why"]}))
 	for d: Dictionary in decisions:
 		var res := await _raw(token, HTTPClient.METHOD_POST, "/api/v1/lobbies/%s/actions" % _lobby_id, {"module": d["module"], "action": d["action"], "values": d["values"]})
 		if not _need(res["ok"], "action %s/%s de %s refusée : %s" % [d["module"], d["action"], role, res["error"]]):
@@ -549,13 +660,21 @@ func _ui_turn(turn: Dictionary, decisions: Array, ready: bool) -> bool:
 	await _say(str(_caps["lines"]["turn_switch"]).format({"name": _names[index], "role": title}), false)
 	await _wait(1.2)
 	for ask: Dictionary in turn.get("ask", []):
-		if not await _ask(hud, ask):
+		if not await _ask(world, ask):
 			return false
 	var shown_why := ""
+	var at := ""
 	for d: Dictionary in decisions:
 		if str(d["why"]) != shown_why:
 			shown_why = str(d["why"])
 			await _say(str(_caps["lines"]["decision"]).format({"role": title, "why": shown_why}), false)
+		var station := _station_for(str(d["module"]), str(d["action"]))
+		if int(_vars["week"]) == 1 and not station.is_empty() and str(station["id"]) != at:  # marche montrée une fois (semaine 1)
+			at = str(station["id"])
+			hud.close_panels()
+			_vars["station"] = str(station["label"])
+			await _say(_caps["lines"]["walk_station"], false)
+			await _walk_to_station(world, station)
 		if not await _decide(hud, d):
 			return false
 	if shown_why != "":
@@ -567,7 +686,8 @@ func _ui_turn(turn: Dictionary, decisions: Array, ready: bool) -> bool:
 
 
 ## Question réelle à un personnage : le modèle de dialogue répond à partir des faits du moteur.
-func _ask(hud: GmixHud, ask: Dictionary) -> bool:
+func _ask(world: Node, ask: Dictionary) -> bool:
+	var hud := world.get("_hud") as GmixHud
 	var agent := {}
 	for candidate: Dictionary in Session.spec()["agents"]:
 		if str(candidate["name"]).begins_with(str(ask["npc"])):
@@ -575,6 +695,11 @@ func _ask(hud: GmixHud, ask: Dictionary) -> bool:
 	if not _need(not agent.is_empty(), "personnage introuvable : %s" % ask["npc"]):
 		return false
 	hud.close_panels()
+	for npc: GmixNpc in world.get("_agents"):  # il va voir le personnage avant de lui parler (montré en semaine 1 seulement)
+		if npc.data["id"] == agent["id"] and int(_vars["week"]) == 1:
+			_vars["npc"] = str(agent["name"])
+			await _say(_caps["lines"]["walk_npc"], false)
+			await _walk(world, func() -> void: world.call("_go_to_agent", npc, false))
 	await hud.open_dialogue(agent)
 	await _wait(1.5)
 	var input := hud.get("_dialogue_input") as LineEdit
@@ -672,9 +797,15 @@ func _click_ready(hud: GmixHud) -> bool:
 	var ready: Variant = await _until(func() -> Variant: return _button(tablet, "Prêt pour la semaine suivante"))
 	if not _need(ready != null, "bouton « Prêt pour la semaine suivante » absent de la tablette"):
 		return false
-	await _say(str(_caps["lines"]["turn_ready"]).format({"name": str(Api.user["display_name"])}), false)
-	_reveal(ready as Control)
+	if int(_vars["week"]) == 1:  # chaque geste n'est montré qu'une fois
+		await _say(str(_caps["lines"]["turn_ready"]).format({"name": str(Api.user["display_name"])}), false)
+	await _reveal(ready as Control)
 	await _action_pause()
+	# La tablette se reconstruit sur chaque changement d'état (décision, WebSocket) : pendant les pauses le bouton a pu être
+	# libéré. On le cherche de nouveau à l'instant du clic ; s'il manque vraiment, l'échec est signalé.
+	ready = _button(tablet, "Prêt pour la semaine suivante")
+	if not _need(ready != null, "bouton « Prêt pour la semaine suivante » disparu de la tablette avant le clic"):
+		return false
 	(ready as Button).pressed.emit()
 	var me := str(Api.user["id"])
 	if not _need(await _until(func() -> bool: return me in Session.round_view().get("ready", [])) != null, "le joueur n'est pas passé « prêt » : tour %s, notices %s" % [str(Session.round_view()), ", ".join((hud.get("_notices") as Node).get_children().map(func(n: Node) -> String: return (n.get_child(0) as Label).text))]):
@@ -692,11 +823,12 @@ func _advance_week(entry: Dictionary) -> bool:
 	await _curtain_to(0.0)
 	if lobby == null:
 		return false
-	await _say(_caps["lines"]["s3_advance"], false)
 	var rnd := await _raw(_trainer_token, HTTPClient.METHOD_GET, "/api/v1/lobbies/%s" % _lobby_id)
 	if rnd["ok"]:
 		print("  semaine %d : prêts %s" % [week, str((rnd["data"].get("round", {}) as Dictionary).get("ready_count", "?"))])
-	await _wait(_reading(_caps["lines"]["s3_advance"]) * 0.6)
+	if week == 1:
+		await _say(_caps["lines"]["s3_advance"], false)
+		await _wait(_reading(_caps["lines"]["s3_advance"]) * 0.6)
 	var advance := lobby.get("_advance_button") as Button
 	if not _need(advance != null and advance.visible and not advance.disabled, "bouton « Simuler la semaine %d » absent" % week):
 		return false
@@ -730,6 +862,13 @@ func _advance_week(entry: Dictionary) -> bool:
 				hud.open_tablet("")
 				await _wait(3.0)
 				hud.close_panels()
+				await _cross_site(world)
+			elif week == 3:
+				_set_highlight(true, "Rejeu semaine 3")
+				var replayed := await _show_replay(world, 3, "s4_replay_late")
+				_set_highlight(false, "semaine 3")
+				if not replayed:
+					return false
 			else:
 				await _wait(3.0)
 	return true
@@ -760,6 +899,7 @@ func _check_kpis(entry: Dictionary) -> bool:
 
 func _seq_results() -> bool:
 	_mark("start", "5_resultats")
+	_set_highlight(true, "Résultats et débrief")
 	var lobby := get_tree().current_scene.get("_screen") as Control
 	if not _need(lobby != null and lobby.get_script().resource_path == LOBBY_SCRIPT, "salle du formateur absente après la dernière semaine"):
 		return false
@@ -779,16 +919,17 @@ func _seq_results() -> bool:
 		return false
 	_vars["cash"] = GameText.number(Session.state()["cash"])
 	await _scroll_through(window as Node, [_caps["lines"]["s5_scroll"], _caps["lines"]["s5_hasard"], _caps["lines"]["s5_compare"]])
-	(window as AcceptDialog).get_ok_button().pressed.emit()
 	await _frames(3)
-	_mark("end", "5_resultats")
+	_mark("end", "5_resultats")  # la fenêtre du débrief reste ouverte : la séquence 6 en sort par « Revenir au monde »
 	return true
 
 
 ## Verdict et critères finaux de l'API == YAML (final.verdict, final.criteria).
 func _check_final(report: Dictionary) -> bool:
 	var final: Dictionary = _ref["final"]
-	if not _need(str(report.get("verdict")) == str(final["verdict"]), "verdict final « %s » au lieu de « %s »" % [report.get("verdict"), final["verdict"]]):
+	# L'API n'a pas de champ « verdict » : « gagnant » = tous les critères atteints (règle du YAML de référence).
+	var verdict := "gagnant" if (report.get("criteria", []) as Array).all(func(c: Dictionary) -> bool: return c["verdict"] == "atteint") else "autre"
+	if not _need(verdict == str(final["verdict"]), "verdict final « %s » au lieu de « %s »" % [verdict, final["verdict"]]):
 		return false
 	var got := {}
 	for criterion: Dictionary in report.get("criteria", []):
@@ -799,7 +940,7 @@ func _check_final(report: Dictionary) -> bool:
 			return false
 		if not _need(absf(float(real["final"]) - float(expected["final"])) <= KPI_TOLERANCE and str(real["verdict"]) == str(expected["verdict"]), "critère %s : %s (%s) au lieu de %s (%s)" % [expected["id"], real["final"], real["verdict"], expected["final"], expected["verdict"]]):
 			return false
-	print("  verdict final : %s ; critères : %s" % [report["verdict"], ", ".join(final["criteria"].map(func(c: Dictionary) -> String: return "%s=%s" % [c["id"], c["final"]]))])
+	print("  verdict final : %s ; critères : %s" % [verdict, ", ".join(final["criteria"].map(func(c: Dictionary) -> String: return "%s=%s" % [c["id"], c["final"]]))])
 	return true
 
 
@@ -826,12 +967,80 @@ func _scroll_through(window: Node, captions: Array) -> void:
 
 func _seq_conclusion() -> bool:
 	_mark("start", "6_conclusion")
-	await _say(_caps["lines"]["s6_world"], false)
+	_set_highlight(true, "Retour au monde et conclusion")
 	var lobby := get_tree().current_scene.get("_screen") as Control
+	var back := lobby.find_child("DebriefWorldButton", true, false) as Button if lobby != null else null
+	if not _need(back != null, "bouton « Revenir au monde » absent du débrief"):
+		return false
+	await _say(_caps["lines"]["s6_back"], false)
+	await _wait(1.5)
+	await _curtain_to(1.0)
+	back.pressed.emit()
+	var world: Variant = await _until(
+		func() -> Variant:
+			var scene := get_tree().current_scene
+			return scene if scene != null and scene.scene_file_path == WORLD and (scene as GmixWorld).is_navigation_ready() else null,
+		60.0
+	)
+	if not _need(world != null, "le monde 3D ne se rouvre pas après le débrief"):
+		return false
+	await _frames(3)
+	await _curtain_to(0.0)
+	await _wait(_reading(_caps["lines"]["s6_back"]) * 0.5)
+	_shot("world_back")
+	if not await _show_replay(world as Node, int(Session.state()["weeks"]), "s6_replay"):
+		return false
+	var sims := (world as GmixWorld).sims_view()
+	sims.set("_distance_goal", sims.distance_max)  # vue d'ensemble du site
+	await _say(_caps["lines"]["s6_world"])
 	await _hush()
 	await _card_show("conclusion")
 	_mark("end", "6_conclusion")
-	return _need(lobby != null, "salle absente à la fin")
+	return true
+
+
+## Rejeu de la tablette (outil « rejeu » du formateur) sur une semaine jouée ; le sous-titre reprend le résumé affiché.
+func _show_replay(world: Node, week: int, caption: String) -> bool:
+	var hud := world.get("_hud") as GmixHud
+	var tablet := hud.get("_tablet") as GmixTablet
+	hud.close_panels()
+	tablet.set("_replay_week", week)
+	hud.open_tablet("tools")
+	await _wait(0.8)
+	for tool: Dictionary in tablet.call("_tools"):
+		if tool["kind"] == "rejeu":
+			tablet.call("_use", tool)
+	var text: Variant = await _until(
+		func() -> Variant:
+			var node := tablet.find_child("ReplayText", true, false) as RichTextLabel
+			return node if node != null and not node.text.contains("Chargement") else null
+	)
+	if not _need(text != null and (text as RichTextLabel).text.begins_with("[b]Semaine %d" % week), "Rejeu de la semaine %d absent ou vide : %s" % [week, (text as RichTextLabel).text if text != null else "?"]):
+		return false
+	_vars["replay"] = (text as RichTextLabel).text.split("\n")[0].replace("[b]", "").replace("[/b]", "")
+	await _say(_caps["lines"][caption])
+	_shot("replay_w%d" % week)
+	hud.close_panels()
+	await _wait(0.5)
+	return true
+
+
+## Le formateur traverse le site à pied entre les deux postes les plus éloignés.
+func _cross_site(world: Node) -> void:
+	var stations: Array = Session.spec().get("stations", [])
+	if stations.size() < 2:
+		return
+	var a: Dictionary = stations[0]
+	var b: Dictionary = a
+	for s: Dictionary in stations:
+		if Vector2(s["position"][0], s["position"][1]).distance_to(Vector2(a["position"][0], a["position"][1])) > Vector2(b["position"][0], b["position"][1]).distance_to(Vector2(a["position"][0], a["position"][1])):
+			b = s
+	_vars["from"] = str(a["label"])
+	_vars["to"] = str(b["label"])
+	await _say(_caps["lines"]["s3_cross"], false)
+	await _walk_to_station(world, a)
+	await _walk_to_station(world, b)
+	await _wait(1.0)
 
 
 # --- sous-titres, cartons, rideau ------------------------------------------------------------------------------------------
@@ -903,13 +1112,39 @@ func _fmt(text: String) -> String:
 func _say(text: String, hold := true) -> void:
 	var shown := _fmt(text)
 	_band_label.text = shown
-	_spoken.append({"t": snappedf(_elapsed(), 0.01), "text": shown})
-	create_tween().tween_property(_band, "modulate:a", 1.0, 0.25 / _speed if _speed < 1.0 else 0.25)
+	_caption_log("caption", shown)
+	if _overlay:
+		create_tween().tween_property(_band, "modulate:a", 1.0, 0.25 / _speed if _speed < 1.0 else 0.25)
 	if hold:
 		await _wait(_reading(shown))
 
 
+## Segment « temps fort » ou « à accélérer » pour le montage (timeline.json, segments) ; deux segments voisins de même sorte fusionnent.
+func _set_highlight(on: bool, label := "") -> void:
+	var now := snappedf(_elapsed(), 0.01)
+	if not _segments.is_empty():
+		if _segments.back()["highlight"] == on:
+			return
+		_segments.back()["t_end"] = now
+	_highlight = on
+	_segments.append({"highlight": on, "t_start": now, "t_end": now, "label": label})
+
+
+## Journal des sous-titres et cartons (timeline.json) : le montage les incruste ; `read_s` = temps de lecture minimal.
+func _caption_log(type: String, text: String) -> void:
+	_caption_end()
+	_open_caption = {"type": type, "text": text, "t_start": snappedf(_elapsed(), 0.01), "t_end": 0.0, "read_s": snappedf(_reading(text) / _speed, 0.01), "sequence": _sequence, "highlight": _highlight}
+	_spoken.append(_open_caption)
+
+
+func _caption_end() -> void:
+	if not _open_caption.is_empty():
+		_open_caption["t_end"] = snappedf(_elapsed(), 0.01)
+		_open_caption = {}
+
+
 func _hush() -> void:
+	_caption_end()
 	create_tween().tween_property(_band, "modulate:a", 0.0, 0.25)
 	await _wait(0.3)
 
@@ -919,24 +1154,33 @@ func _card_show(key: String) -> void:
 	_card_kicker.text = _fmt(str(card["kicker"]))
 	_card_title.text = _fmt(str(card["title"]))
 	_card_text.text = _fmt(str(card["text"]))
+	_caption_log("card", "%s : %s : %s" % [_card_kicker.text, _card_title.text, _card_text.text])
+	if not _overlay:  # plan propre pendant la durée du carton ; le montage l'ajoute
+		await _wait(float(_rhythm["card_hold"]))  # 4 s au plus : introduction et conclusion seulement
+		_caption_end()
+		return
 	_card.modulate.a = 0.0
 	_card.visible = true
-	_spoken.append({"t": snappedf(_elapsed(), 0.01), "text": "[carton] %s : %s" % [_card_title.text, _card_text.text]})
 	var tween := create_tween()
 	tween.tween_property(_card, "modulate:a", 1.0, 0.6)
 	await tween.finished
-	await _wait(maxf(float(_rhythm["card_hold"]), _reading(_card_text.text)))
+	await _wait(float(_rhythm["card_hold"]))
 	if key == "conclusion":
 		return  # le dernier carton reste affiché
 	var out := create_tween()
 	out.tween_property(_card, "modulate:a", 0.0, 0.6)
 	await out.finished
+	_caption_end()
 
 
 ## Rideau uni (couleur du thème) pendant un changement de compte : jamais de coupe franche ni d'écran vide.
 func _curtain_to(alpha: float, seconds := 0.45) -> void:
 	if _fade != null:
 		_fade.kill()
+	if not _overlay:  # image propre : coupe franche, aucun fondu qui voile un écran montré (le montage ajoute ses transitions)
+		_curtain.modulate.a = alpha
+		await _frames(2)
+		return
 	_fade = create_tween()
 	_fade.tween_property(_curtain, "modulate:a", alpha, maxf(seconds / _speed, 0.01))
 	await _fade.finished
@@ -973,14 +1217,23 @@ func _reveal(control: Control) -> void:
 		node = node.get_parent()
 	if node != null:
 		await _frames(1)
-		(node as ScrollContainer).ensure_control_visible(control)
+		if is_instance_valid(control) and is_instance_valid(node):  # l'écran a pu se reconstruire pendant l'image
+			(node as ScrollContainer).ensure_control_visible(control)
 
 
 # --- journal de montage ----------------------------------------------------------------------------------------------------
 
 
 func _elapsed() -> float:
-	return (Time.get_ticks_msec() - _started_ms) / 1000.0
+	return GmixDemoSync.video_s() - _started_video
+
+
+## Marqueur de début du montage : premier écran utile affiché ; tout ce qui précède est coupé.
+func _mark_ready() -> void:
+	await _frames(10)
+	_events.append({"type": "ready", "kind": "ready", "id": "ready", "t": snappedf(_elapsed(), 0.01)})
+	print("DEMO ready t=%.1fs" % _elapsed())
+	_flush_timeline()
 
 
 func _mark(kind: String, id: String, extra := {}) -> void:
@@ -988,16 +1241,28 @@ func _mark(kind: String, id: String, extra := {}) -> void:
 	if kind == "start" and _caps["sequences"].has(id):
 		entry["title"] = _caps["sequences"][id]
 	entry.merge(extra)
+	if kind == "start" and SEQUENCES.has(id):
+		_sequence = SEQUENCES.find(id) + 1
+	entry["highlight"] = _highlight
 	_events.append(entry)
+	if kind == "end" or id == "1_introduction":
+		_shot("%s_%s" % [kind, id])
 	print("DEMO %s %s t=%.1fs" % [kind, id, entry["t"]])
 	_flush_timeline()
+
+
+## Capture de la fenêtre (seulement avec --shots), rangée dans %TEMP%\gmix_imgs\demo.
+func _shot(name: String) -> void:
+	if _shots:
+		DirAccess.make_dir_recursive_absolute(_shots_dir)
+		get_viewport().get_texture().get_image().save_png(_shots_dir.path_join("demo_%s.png" % name))
 
 
 func _flush_timeline() -> void:
 	var data := {
 		"reference": _ref.get("id"), "seed": _ref["config"]["params"]["seed"] if _ref.has("config") else null, "speed": _speed, "api": AppConfig.api_base_url,
-		"started_unix": _started_unix, "duration_s": snappedf(_elapsed(), 0.01), "result": "OK" if _failures.is_empty() and _done else ("KO" if not _failures.is_empty() else "en cours"),
-		"failures": _failures, "events": _events, "kpi_checks": _kpi_checks, "dialogues": _dialogues, "captions": _spoken,
+		"started_unix": _started_unix, "t0_unix": _started_unix, "started_at": Time.get_datetime_string_from_system(false, true), "overlay": _overlay,"duration_s": snappedf(_elapsed(), 0.01), "result": "OK" if _failures.is_empty() and _done else ("KO" if not _failures.is_empty() else "en cours"),
+		"failures": _failures, "segments": _segments, "events": _events, "kpi_checks": _kpi_checks, "dialogues": _dialogues, "captions": _spoken,
 	}
 	var file := FileAccess.open(_out_dir.path_join("timeline.json"), FileAccess.WRITE)
 	if file != null:
@@ -1152,6 +1417,8 @@ func _sign_in(token: String) -> bool:
 		return false
 	Api.user = me["data"]
 	await _goto(MAIN)
+	if _overlay:
+		(get_tree().current_scene as Control).offset_bottom = -BAND_RESERVE  # les écrans 2D s'arrêtent au-dessus du bandeau de sous-titres
 	return true
 
 
@@ -1194,6 +1461,47 @@ func _open_lobby_as(token: String) -> Control:
 	if not _need(lobby != null, "salle du lobby absente"):
 		return null
 	return lobby
+
+
+## Poste où l'on utilise une action : celui que la barre d'outils de la spec lui donne (menu « station:<type> »), sinon un
+## poste de son module ; vide si le monde n'en a pas.
+func _station_for(module_id: String, action_id: String) -> Dictionary:
+	var kinds: Array[String] = []
+	for tool: Dictionary in Session.spec().get("tools", []):
+		if tool.get("action_id") == action_id:
+			for selector: String in tool.get("menu", []):
+				if selector.begins_with("station:") and selector != "station:machine":
+					kinds.append(selector.trim_prefix("station:"))
+	var stations: Array = Session.spec().get("stations", [])
+	for kind in kinds:
+		for station: Dictionary in stations:
+			if station["kind"] == kind:
+				return station
+	for station: Dictionary in stations:
+		if module_id in station.get("modules", []):
+			return station
+	return {}
+
+
+func _walk_to_station(world: Node, station: Dictionary) -> void:
+	var node: Node3D = (world.get("_station_nodes") as Dictionary).get(str(station["id"]))
+	await _walk(world, func() -> void: world.call("_go_to_station", station, node, false))
+
+
+## Le joueur marche (navigation du monde, clic « S'y rendre » sans la souris) ; la durée est bornée, la caméra le suit.
+func _walk(world: Node, order: Callable) -> void:
+	var player := world.get("_player") as GmixPlayer
+	world.sims_view().set_follow(true)
+	order.call()
+	var started := Time.get_ticks_msec()
+	while player.is_walking() and Time.get_ticks_msec() - started < int(WALK_MAX_S * 1000.0):
+		if not _walk_shot and Time.get_ticks_msec() - started > 2500:
+			_walk_shot = true
+			_shot("walk")
+		await get_tree().process_frame
+	if player.is_walking():
+		world.call("_stop_order")  # trop long : on s'arrête là (jamais de téléportation)
+	await _frames(2)
 
 
 func _enter_world(lobby: Control) -> Node:

@@ -295,7 +295,6 @@ static func use(id: String) -> void:
 	GameText.ORANGE = WARN_HEX
 	GameText.GREY = MUTED_HEX
 	GmixPanelView.CHART_COLORS = [LIME, INFO, WARN, OK]
-	GmixDebrief.VERDICT_COLORS = {"atteint": OK, "partiel": WARN, "non_atteint": ERROR, "sans_objet": MUTED}
 
 
 ## Rapport de contraste WCAG entre deux couleurs opaques (1 à 21).

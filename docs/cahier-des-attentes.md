@@ -14,7 +14,7 @@ G-mix génère des business games en mini open world 3D, dans la direction artis
 ce qu'il veut (paramètres, brief, documents) ; une IA locale conçoit le jeu ; un moteur déterministe calcule la
 partie. Les joueurs jouent en équipe dans le monde du jeu (une usine de 1 à 3 bâtiments depuis T5, 27/11 : hall, entrepôt, atelier de maintenance ; bureaux : à venir), avec des personnages (PNJ) qui disent les faits calculés.
 
-**Exigence n° 1 : les connaissances transmises sont vraies et sourcées.** Conséquences : chaque valeur du jeu porte une
+**Exigence n° 1 : les jeux générés sont fonctionnels (ADR 0014, F1 à F10) et leurs textes disent la vérité du moteur ; les connaissances sont sourcées quand une source existe, sinon marquées non sourcées, sans bloquer (ADR 0017 d.10, 08/12).** Conséquences : chaque valeur du jeu porte une
 provenance (`source`, `calibre` ou `exemple`) ; aucune source n'est inventée ; ce qui n'est pas sourcé est affiché au
 formateur et au débrief. Décisions prises : domaine prioritaire supply chain, plus un second domaine jouable avant la Première version (finance d'entreprise, ADR 0013 §6) ; comptes locaux (ADR 0004) ;
 parties en réseau local et à distance (ADR 0005) ; tout est local, aucun LLM externe ; référence de jeu : le

@@ -22,8 +22,9 @@ de façon intelligente, mais il conçoit : le moteur calcule.
 | Interfaces | Les interfaces joueur et formateur changent et sont modulaires : elles offrent les outils adaptés au domaine |
 
 Exemple de référence : en supply chain, les fournisseurs sont externalisés et reliés par des routes et des transports.
-Rôles : joueur, formateur (crée et gère ses lobbies), admin (accès total). Exigence n° 1 : les connaissances
-transmises sont vraies et sourcées.
+Rôles : joueur, formateur (crée et gère ses lobbies), admin (accès total). Exigence n° 1 : les jeux générés sont
+fonctionnels (ADR 0014, F1 à F10) et leurs textes disent la vérité du moteur ; les connaissances sont sourcées quand
+une source existe, sinon marquées non sourcées (provenance affichée), sans bloquer (ADR 0017 d.10).
 
 Décisions de l'utilisateur (2026-10-29) :
 

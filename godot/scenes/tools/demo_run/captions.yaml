@@ -11,17 +11,13 @@ rhythm:
   reading_base: 1.6
   reading_per_char: 0.042
   action_pause: 1.1
-  card_hold: 5.5
+  card_hold: 3.8
 
 cards:
   intro:
     kicker: "G-mix"
     title: "Un business game, une partie complète"
     text: "Un formateur choisit des paramètres, le générateur assemble sans modèle une simulation de chaîne logistique, et quatre joueurs la jouent dans une usine en 3D. Tout ce qui suit est joué pour de vrai : même graine, même partie."
-  pitch:
-    kicker: "{company}"
-    title: "La partie de démonstration"
-    text: "{pitch}"
   conclusion:
     kicker: "Ce que la partie a fait pratiquer"
     title: "Une partie, reproductible"
@@ -29,6 +25,7 @@ cards:
 
 sequences:
   "1_introduction": "Introduction"
+  "1b_tour": "Tour de l'application"
   "2_lancement": "Lancement"
   "3_deroulement": "Déroulement"
   "4_imprevus": "Situations et décisions"
@@ -36,22 +33,30 @@ sequences:
   "6_conclusion": "Conclusion"
 
 lines:
+  s1_pitch: "{company} : {pitch}"
   s1_suppliers: "Trois fournisseurs au choix : {suppliers}."
   s1_bottleneck: "Le goulot de l'usine : {bottleneck}."
   s1_goals: "Objectifs en 6 semaines : OTIF moyen d'au moins {otif_goal} %, TRS moyen d'au moins {trs_goal} %, aucune rupture de matière, trésorerie finale d'au moins {cash_goal} €."
-  s2_form: "Le formateur crée le jeu : pack usine, secteur industrie, trois modules (pilotage, production, maintenance), agent Direction."
-  s2_form_level: "Niveau équilibré, 6 semaines, aléas fréquents, un produit, deux lignes, de 2 à 6 joueurs."
-  s2_form_seed: "Option avancée : la graine. Avec la graine 33, la même partie sera générée à chaque fois."
-  s2_generated: "Jeu généré : {company}. Le moteur a déjà joué la partie en pilote automatique : c'est la référence à battre."
+  tour_login: "Connexion : identifiant et mot de passe du compte formateur."
+  tour_home: "Accueil du formateur : tout part d'ici."
+  tour_design: "Nouveau jeu : décrire l'usine à l'IA, qui prépare un brouillon."
+  tour_params: "Ou choisir les paramètres, sans IA, avec une graine."
+  tour_games: "Mes jeux : les business games générés, prêts à lancer."
+  tour_sessions: "Mes sessions : les parties ouvertes, avec leur code d'accès."
+  tour_accounts: "Comptes : le formateur crée les comptes de ses joueurs."
+  s2_form: "Le formateur crée le jeu : pack usine, trois modules, agent Direction."
+  s2_form_level: "Niveau équilibré, 6 semaines, aléas fréquents."
+  s2_form_seed: "La graine 33 redonne toujours la même partie."
+  s2_generated: "Jeu généré : {company}. Le pilote automatique fixe la référence à battre."
   s2_session: "Le formateur ouvre une session : un code d'accès à donner aux joueurs."
   s2_join: "Les joueurs rejoignent la salle avec le code {code}."
-  s2_roles: "Quatre joueurs : le plan à quatre rôles s'affiche, chacun prend le sien. Un rôle tenu n'a plus de pilote automatique."
-  s2_start: "Le formateur lance la partie : semaine 1, avec ses alertes."
-  s3_advance: "Les quatre joueurs sont prêts : le formateur fait avancer la semaine (cinq jours simulés)."
+  s2_roles: "Quatre rôles : chacun prend le sien."
+  s2_start: "Le formateur lance la partie : semaine 1."
+  s3_advance: "Tous sont prêts : le formateur simule la semaine."
   s3_result: "Semaine {week} simulée : OTIF {otif} %, TRS {trs} %, {stockouts} rupture, trésorerie {cash} € (départ {cash0} €)."
-  s3_loop: "La boucle d'une semaine : aléa annoncé, décisions des joueurs, simulation, indicateurs."
-  s3_world: "Le monde se met à jour avec l'état de la semaine : stocks, lignes, machines et personnages."
-  s5_open: "Le débrief du moteur : indicateurs finaux et verdicts, courbes par semaine, aléas, journal des décisions, notions et sources."
+  s3_loop: "Une semaine : aléa, décisions, simulation, indicateurs."
+  s3_world: "Le monde reflète l'état de la semaine : stocks, lignes, machines."
+  s5_open: "Débrief du moteur : verdicts, courbes, aléas, décisions, sources."
   s5_scroll: "Les cinq critères sont atteints. Trésorerie de {cash0} € à {cash} €."
   s5_hasard: "La leçon du moteur est lue telle quelle : l'écart sur les pannes du goulot reste dans les variations du hasard."
   s5_compare: "Pour comparaison, le pilote automatique finit à 124 128 € ; des joueurs passifs ratent tous les objectifs."
@@ -59,10 +64,29 @@ lines:
   turn_switch: "Poste de {name} ({role})"
   turn_ready: "{name} se déclare prêt."
   api_turn: "{role} joue depuis son poste : {why}"
-  api_turn_remote: "{role}, sur un second PC (décision transmise au serveur de la partie) : {why}"
-  remote_join: "Un joueur rejoint la partie depuis un second PC : {role}."
+  api_turn_remote: "{role}, connecté à la même partie (décision transmise au serveur de la partie) : {why}"
+  remote_join: "Un coéquipier rejoint la partie : {role}."
+  local_join: "Un coéquipier rejoint la partie : {role}."
+  walk_station: "Le personnage marche jusqu'au poste : {station}."
+  walk_npc: "Il va voir {npc} pour lui parler."
+  s3_cross: "Le site est ouvert : on le traverse à pied, de « {from} » à « {to} »."
+  s4_replay_late: "Rejeu de la tablette, semaine 3 : {replay}."
+  s6_replay: "Rejeu de la semaine 6, vague de chaleur : {replay}."
+  s6_back: "Depuis le débrief, « Revenir au monde » ramène dans l'usine."
+  grid_start: "Quatre postes, quatre rôles : {roles}."
+  grid_react: "Perturbations routières : les quatre rôles réagissent."
   decision: "{role} : {why}"
   no_action: "Sans action cette semaine : {text}"
+
+# Semaines montrées en détail (temps forts du montage) ; les autres sont jouées en bref (accélérées) : ni marche, ni geste
+# déjà montré. Hors semaine 1, seuls la vue « grid » et le Rejeu (semaines 3 et 6) sont des temps forts.
+highlight_weeks: [1]
+
+# Vue « 4 écrans » (fenêtre principale en quart d'écran puis plein écran) : semaine -> sous-titre ; seulement si d'autres
+# clients tiennent des rôles (--local-players, --remote-player). Aucune promesse que quelqu'un clique : décisions par l'API.
+layouts:
+  "1": grid_start
+  "3": grid_react
 
 # Introduction de chaque semaine (4 à 7 : situations et décisions)
 weeks:
@@ -104,14 +128,9 @@ ui_plan:
   "4":
     before:
       - role: acheteur
-        ask:
-          - {npc: Paul, q: "Que se passe-t-il avec les prix de l'acier ?"}
   "5":
     before:
       - role: acheteur
   "6":
     before:
-      - role: responsable_maintenance
-        ask:
-          - {npc: Karim, q: "Combien de pannes attendre cette semaine ?"}
       - role: ordonnanceur

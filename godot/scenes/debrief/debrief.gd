@@ -11,7 +11,7 @@ const CAUSES := [["decision", "Vos décisions"], ["auto", "Pilote automatique"],
 
 
 ## Fenêtre de lecture défilante, dimensionnée sur la zone visible.
-static func show_window(parent: Node, title: String, entries: Array, group_id := "") -> void:
+static func show_window(parent: Node, title: String, entries: Array, group_id := "") -> AcceptDialog:
 	var dialog := AcceptDialog.new()
 	dialog.title = title
 	dialog.ok_button_text = "Fermer"
@@ -22,6 +22,7 @@ static func show_window(parent: Node, title: String, entries: Array, group_id :=
 	dialog.canceled.connect(dialog.queue_free)
 	parent.add_child(dialog)
 	dialog.popup_centered_clamped(Vector2i(1100, 720), Ui.DIALOG_RATIO)
+	return dialog
 
 
 ## Débrief comparé d'un groupe ; renvoie le message d'erreur (vide si la fenêtre s'est ouverte).

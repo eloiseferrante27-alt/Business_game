@@ -9,7 +9,8 @@ comme des données de référence.
 
 ## Ce qu'un business game garantit
 
-1. **Vrai** : chaque notion transmise porte sa source (fiche du corpus ou norme citée) ; les agents ne disent
+1. **Vrai** (exigence n° 1, ADR 0017 d.10 : les textes disent la vérité du moteur ; une notion est sourcée quand une
+   source existe, sinon marquée non sourcée, sans bloquer) : une notion sourcée porte sa source (fiche du corpus ou norme citée) ; les agents ne disent
    que les chiffres calculés par le moteur et, pour une question de fond, les extraits du corpus.
 2. **Cohérent** : la spec est validée (`gmix.game.spec.SimSpec`, références croisées), le plan respecte les règles
    de placement du pack (`check_placement`), puis la partie est jouée en pilote automatique avant d'être proposée.

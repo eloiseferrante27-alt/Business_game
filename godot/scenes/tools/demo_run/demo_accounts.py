@@ -26,9 +26,12 @@ async def create() -> dict:
     tag = secrets.token_hex(3)
     ids, env = [], {}
     for variable, suffix, role, name in ACCOUNTS:
-        user = await create_user(f"flowtest_demo{suffix}_{tag}", secrets.token_urlsafe(18), role, name)
+        username, password = f"flowtest_demo{suffix}_{tag}", secrets.token_urlsafe(18)
+        user = await create_user(username, password, role, name)
         ids.append(str(user.id))
         env[variable] = create_access_token(user)
+        if role == UserRole.TRAINER:  # saisis à l'écran de connexion par la séquence « Tour de l'application »
+            env["GMIX_DEMO_TRAINER_USER"], env["GMIX_DEMO_TRAINER_PASSWORD"] = username, password
     return {"ids": ids, "env": env}
 
 

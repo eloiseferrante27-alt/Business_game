@@ -280,7 +280,7 @@ async def test_designs_only_for_factory_packs() -> None:
         admin = await w.client.post(designs, json={"pack": "atelier", "brief": brief}, headers=w.heads["a"])
         assert admin.status_code == 403  # un joueur n'a pas accès
         finance = await w.client.post(designs, json={"pack": "finance_entreprise", "brief": brief}, headers=trainer)
-        assert finance.status_code == 403  # audit a_signer : réservé à l'admin
+        assert finance.status_code == 202  # D3 signé : finance ouverte aux formateurs
         short = await w.client.post(designs, json={"pack": "usine", "brief": "trop court"}, headers=trainer)
         assert short.status_code == 422
 
