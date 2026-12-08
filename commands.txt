@@ -1,0 +1,74 @@
+G-MIX : COMMANDES À LANCER (macOS)
+Copiez uniquement les lignes de commande, pas les titres.
+Ouvrez Docker Desktop et Ollama avant de commencer.
+
+
+=== OPTION A : TOUT EN UNE COMMANDE (recommandé) ===
+
+/Users/Amine/Desktop/program/ie/G_MIX_finale/scripts/start.sh
+
+  Fait tout : installation, Docker, base, modèles, compte admin, API, workers, puis le jeu.
+  Variantes : ajouter --lan (joueurs sur d'autres machines), --no-game (sans le jeu).
+  Fermer le jeu ou Ctrl+C arrête tout. Journaux : /tmp/gmix_logs/
+
+
+=== OPTION B : À LA MAIN, UN TERMINAL PAR ÉTAPE ===
+
+--- Terminal 1 : infrastructure + préparation (une fois par session) ---
+
+cd /Users/Amine/Desktop/program/ie/G_MIX_finale && docker compose up -d
+cd /Users/Amine/Desktop/program/ie/G_MIX_finale/backend && .venv/bin/python -m gmix.bootstrap
+
+  Si bootstrap échoue juste après docker compose : attendre ~10 s (PostgreSQL démarre) et relancer.
+
+--- Terminal 1 (suite) : l'API, laisser tourner ---
+
+cd /Users/Amine/Desktop/program/ie/G_MIX_finale/backend && .venv/bin/python -m uvicorn gmix.api.main:app --host 127.0.0.1 --port 8000
+
+  Pour jouer en réseau : remplacer 127.0.0.1 par 0.0.0.0
+  Vérifier : ouvrir http://127.0.0.1:8000/docs
+
+--- Terminal 2 : worker génération, laisser tourner ---
+
+cd /Users/Amine/Desktop/program/ie/G_MIX_finale/backend && .venv/bin/python -m gmix.workers.generation
+
+--- Terminal 3 : worker RAG, laisser tourner ---
+
+cd /Users/Amine/Desktop/program/ie/G_MIX_finale/backend && .venv/bin/python -m gmix.workers.rag
+
+--- Terminal 4 : le jeu ---
+
+cd /Users/Amine/Desktop/program/ie/G_MIX_finale && godot --path godot -- --api=http://127.0.0.1:8000
+
+  Tout premier lancement seulement, avant la ligne ci-dessus :
+cd /Users/Amine/Desktop/program/ie/G_MIX_finale && godot --headless --path godot --import
+
+
+=== COMPTES ===
+
+Créer un admin (le mot de passe est demandé au clavier, rien ne s'affiche, c'est normal) :
+cd /Users/Amine/Desktop/program/ie/G_MIX_finale/backend && .venv/bin/python -m gmix.tools.create_user --username admin2 --role admin
+
+Mot de passe oublié ou refusé (compte déjà existant) : même commande avec --reset
+cd /Users/Amine/Desktop/program/ie/G_MIX_finale/backend && .venv/bin/python -m gmix.tools.create_user --username admin2 --role admin --reset
+
+Rôles possibles : player, trainer, admin
+
+
+=== MODÈLES OLLAMA (une fois, ou si un modèle manque) ===
+
+cd /Users/Amine/Desktop/program/ie/G_MIX_finale/backend && for t in $(.venv/bin/python -c "from gmix.llm.catalog import load_catalog; print('\n'.join(sorted({m.tag for m in load_catalog().models.values() if m.required})))"); do ollama pull "$t"; done
+
+
+=== ARRÊTER ===
+
+Ctrl+C dans chaque terminal, puis :
+cd /Users/Amine/Desktop/program/ie/G_MIX_finale && docker compose down
+
+  Les données sont conservées.
+
+
+=== ACCÈS TECHNIQUES (développement, local uniquement) ===
+
+PostgreSQL : gmix / gmix_dev        127.0.0.1:5433
+Stockage S3 : gmixadmin / gmix-dev-secret   console http://127.0.0.1:9001

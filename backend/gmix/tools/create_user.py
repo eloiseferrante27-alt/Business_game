@@ -32,10 +32,17 @@ async def create_user(
     display_name: str | None = None,
     *,
     must_change_password: bool = False,
+    reset: bool = False,
 ) -> User:
     async with get_sessionmaker()() as session:
-        if await session.scalar(select(User.id).where(func.lower(User.username) == username.lower())):
-            raise UserExists(f"Identifiant déjà utilisé : {username}")
+        existing = await session.scalar(select(User).where(func.lower(User.username) == username.lower()))
+        if existing and reset:  # mot de passe oublié : seul le mot de passe change, pas le rôle
+            existing.password_hash = hash_password(password)
+            existing.must_change_password = must_change_password
+            await session.commit()
+            return existing
+        if existing:
+            raise UserExists(f"Identifiant déjà utilisé : {username} (--reset pour changer son mot de passe)")
         user = User(
             username=username,
             display_name=display_name or username,
@@ -52,7 +59,7 @@ async def _run(args: argparse.Namespace, password: str) -> User:
     try:
         role = UserRole(args.role)
         return await create_user(
-            args.username, password, role, args.display_name, must_change_password=args.provisional
+            args.username, password, role, args.display_name, must_change_password=args.provisional, reset=args.reset
         )
     finally:
         await get_engine().dispose()
@@ -66,6 +73,7 @@ def main() -> int:
     secret = parser.add_mutually_exclusive_group()
     secret.add_argument("--password", help="sinon demandé au clavier, ce qui évite l'historique du terminal")
     secret.add_argument("--provisional", action="store_true", help="mot de passe aléatoire à changer à la connexion")
+    parser.add_argument("--reset", action="store_true", help="si le compte existe, remplace son mot de passe")
     args = parser.parse_args()
     if not re.fullmatch(USERNAME_PATTERN, args.username):
         parser.error("identifiant : 3 à 64 caractères parmi lettres, chiffres, point, tiret, tiret bas")
@@ -80,7 +88,7 @@ def main() -> int:
     except ValueError as exc:
         print(exc, file=sys.stderr)
         return 1
-    print(f"Compte créé : {user.username} ({user.role.value})")
+    print(f"Compte prêt : {user.username} ({user.role.value})")
     if args.provisional:
         print(f"Mot de passe provisoire : {password}  (à changer à la première connexion)")
     return 0

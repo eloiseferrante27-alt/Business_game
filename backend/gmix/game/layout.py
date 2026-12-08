@@ -1103,6 +1103,15 @@ def apply_edits(
     return out, rejections
 
 
+def themed_pack(pack: dict[str, Any], theme: str | None) -> dict[str, Any]:
+    """Pack dont les départements portent les libellés du secteur (`themes.<id>.department_labels`) ; le pack partagé
+    n'est pas modifié."""
+    labels = (pack.get("themes", {}).get(theme) or {}).get("department_labels")
+    if not labels:
+        return pack
+    return pack | {"departments": [d | {"label": labels.get(d["id"], d["label"])} for d in pack["departments"]]}
+
+
 def recompile_layout(
     spec: dict[str, Any], pack: dict[str, Any], edits: list[Any]
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -1113,6 +1122,7 @@ def recompile_layout(
 
     models = [e if isinstance(e, LayoutEdit) else LayoutEdit(**e) for e in edits]
     params = spec.get("params") or {}
+    pack = themed_pack(pack, params.get("theme"))
     seed = spec.get("seed", 0)
     plan = params.get("world_plan") or (
         default_plan(pack, params["buildings"], seed) if (params.get("buildings") or 1) >= 2 else []

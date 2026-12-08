@@ -374,3 +374,16 @@ def test_protected_path_rule_gives_three_control_messages() -> None:
     assert len(msg) == 1 and "« Poste test » à 1.0 m du chemin a -> b, sans barrière" in msg[0]
     fence = {"id": "g1", "position": [5.0, 1.2], "rotation": 0, "asset": "prop_safety_barrier", "role": "barriere"}
     assert layout.check_placement(_path_world([main], [desk, fence]), pack) == []
+
+
+def test_department_labels_follow_theme_and_survive_recompile() -> None:
+    from gmix.game.generation import generate
+    from gmix.game.spec import GameParams
+
+    pack = load_pack("usine")
+    spec = generate(GameParams(pack="usine", theme="laiterie", modules=["pilotage"], seed=3))
+    labels = {d["id"]: d["label"] for d in spec["departments"]}
+    assert labels["stock_mp"] == "Tanks de lait cru" and labels["pilotage"] == "Pilotage"  # absent : libellé commun
+    again, _ = layout.recompile_layout(spec, pack, [])  # retouche du plan : le pack partagé n'a pas de libellé laitier
+    assert {d["id"]: d["label"] for d in again["departments"]}["stock_mp"] == "Tanks de lait cru"
+    assert next(d for d in pack["departments"] if d["id"] == "stock_mp")["label"] == "Stock de matière première"

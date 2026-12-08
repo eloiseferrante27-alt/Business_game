@@ -1408,6 +1408,74 @@ themes:
           per_unit: 1
           units_per_pallet: 120
           suppliers: [[Forges de Bourgogne, Dijon], [Aciers de Franche-Comté, Besançon], [Bracket Parts Import, Le Havre]]
+  # Unité de produit = un colis (un cycle machine = un colis) pour garder les ordres de grandeur des autres secteurs ;
+  # MP en lots palettisés (le moteur compte en palettes). `department_labels` : libellés propres au secteur, appliqués
+  # par layout.themed_pack ; un département absent garde le libellé commun.
+  laiterie:
+    label: Produits laitiers
+    description: Une laiterie transforme le lait de coopératives locales en yaourts, fromage blanc, crème et lait UHT pour une enseigne de grande distribution.
+    companies: [Laiterie des Trois Vallées, Crèmerie du Bocage, Fromagerie Coopérative du Plateau]
+    client: Fraîcheur Distribution
+    extra_clients: [Restauration Collective de l'Ouest, Épiceries Fines Réunies, Cash & Frais Grossistes]
+    extra_suppliers:
+      - {name: Coopérative Laitière du Perche, city: Alençon, profile: standard}
+      - {name: Collecte des Prés Salés, city: Avranches, profile: rapide}
+      - {name: Lait Collecte Grand Ouest, city: Rennes, profile: economique}
+      - {name: Coopérative des Monts du Lyonnais, city: Saint-Symphorien-sur-Coise, profile: standard}
+      - {name: Lait des Plaines du Nord, city: Arras, profile: economique}
+    department_labels:
+      fournisseur: Coopérative de collecte du lait
+      reception: Réception du lait
+      stock_mp: Tanks de lait cru
+      production: Salle de fabrication
+      qualite: Laboratoire qualité
+      emballage: Conditionnement
+      entrepot_pf: Chambre froide produits finis
+    products:
+      - name: Yaourt nature, colis de 96 pots
+        category: Ultra-frais
+        price: 28
+        cost: 7
+        operations: [[Standardisation du lait, m1], [Pasteurisation, m2], [Ensemencement et étuvage, m3], [Conditionnement en pots, m4]]
+        mp:
+          name: Lait cru et ferments lactiques
+          cost: 8
+          per_unit: 1
+          units_per_pallet: 120
+          suppliers: [[Coopérative du Bocage Normand, Vire], [Laiterie Collecte de Bretagne, Vitré], [Milk Trade Import, Anvers]]
+      - name: Fromage blanc, carton de 12 seaux
+        category: Ultra-frais
+        price: 30
+        cost: 7
+        operations: [[Standardisation du lait, m1], [Pasteurisation, m2], [Caillage et égouttage, m3], [Lissage et conditionnement, m4]]
+        mp:
+          name: Lait cru et présure
+          cost: 9
+          per_unit: 1
+          units_per_pallet: 120
+          suppliers: [[Coopérative du Bocage Normand, Vire], [Collecte Laitière du Maine, Laval], [Curd Milk Import, Anvers]]
+      - name: Crème fraîche, carton de 24 pots
+        category: Crèmerie
+        price: 36
+        cost: 7.5
+        operations: [[Écrémage, m1], [Pasteurisation de la crème, m2], [Maturation, m3], [Conditionnement en pots, m4]]
+        mp:
+          name: Crème crue
+          cost: 11
+          per_unit: 1
+          units_per_pallet: 120
+          suppliers: [[Crèmerie Coopérative du Bessin, Bayeux], [Collecte Laitière du Maine, Laval], [Cream Trade Import, Rotterdam]]
+      - name: Lait UHT demi-écrémé, carton de 30 briques
+        category: Lait de consommation
+        price: 26
+        cost: 7
+        operations: [[Standardisation du lait, m1], [Homogénéisation, m2], [Stérilisation UHT, m3], [Conditionnement en briques, m4]]
+        mp:
+          name: Lait cru
+          cost: 7
+          per_unit: 1
+          units_per_pallet: 150
+          suppliers: [[Coopérative du Bocage Normand, Vire], [Laiterie Collecte de Bretagne, Vitré], [Raw Milk Import, Anvers]]
 
 # Départements (cahier §1 et image « Chaque département a ses agents ») : 8 dans l'usine, 2 externes, plus le quai
 # partagé, zone sans agent ni poste (annexe §5, 29/10). area = x_min, z_min, x_max, z_max (m).
