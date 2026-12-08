@@ -924,14 +924,14 @@ func _ask_lobby_name(game: Dictionary) -> void:
 	dialog.register_text_enter(edit)
 	dialog.confirmed.connect(func() -> void:
 		dialog.queue_free()
-		_create_lobby(game, edit.text.strip_edges(), int(teams.value)))
+		_create_lobby(game, edit.text.strip_edges(), int(teams.value), "manual" if mode.selected == 0 else "auto"))
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)
 	dialog.popup_centered_clamped(Vector2i(760, 0), Ui.DIALOG_RATIO)
 	edit.grab_focus()
 
 
-func _create_lobby(game: Dictionary, lobby_name: String, teams := 1) -> void:
+func _create_lobby(game: Dictionary, lobby_name: String, teams := 1, advance_mode := "manual") -> void:
 	if lobby_name.is_empty():
 		return
 	if teams > 1:
@@ -941,7 +941,7 @@ func _create_lobby(game: Dictionary, lobby_name: String, teams := 1) -> void:
 			return
 		_open_group(str(created["data"]["id"]))
 		return
-	var res: Dictionary = await Api.post_json("/api/v1/lobbies", {"name": lobby_name, "business_game_id": game["id"]})
+	var res: Dictionary = await Api.post_json("/api/v1/lobbies", {"name": lobby_name, "business_game_id": game["id"], "advance_mode": advance_mode})
 	if not res["ok"]:
 		_status.text = res["error"]
 		return
