@@ -11,7 +11,6 @@ from gmix.db.models import BusinessGame, GameStatus, GenerationJob, JobStatus, U
 from gmix.game.generation import generate
 from gmix.game.spec import GameParams, default_params, load_pack
 from gmix.llm.design_team import DesignResult
-from gmix.llm.factory_design import FactoryDesign
 from gmix.messaging.envelope import Envelope
 from gmix.rag.excerpts import ExcerptHit
 from gmix.workers import generation
@@ -129,47 +128,51 @@ async def _seed_regen(kind: str, section: str) -> tuple[uuid.UUID, uuid.UUID, uu
         return user.id, game.id, job.id, spec
 
 
-async def _regen_case(monkeypatch: pytest.MonkeyPatch, mode: str) -> None:
+def _fake_regen(seen: dict, mode: str, other: str):
+    async def fake(llm, spec, section, inp, *, progress=None, note=None, **kw):  # noqa: ANN001
+        seen.update(section=section, keep=inp.keep, seed=inp.seed)
+        if mode == "error":
+            raise ValueError("section inconnue")
+        params = default_params("usine") | {"agent_tone": other} | inp.keep
+        return DesignResult(spec=generate(GameParams(**params)), sections={section: "ia"}, stages_ms={}, unmet=[],
+                            reasons=["r"], warnings=[], attempts=1, model="fake", tokens=1, duration_ms=1,
+                            fallback=mode == "fallback")  # fmt: skip
+
+    return fake
+
+
+async def _cleanup(user_id, game_id) -> None:  # noqa: ANN001
+    async with get_sessionmaker()() as session:
+        await session.execute(delete(BusinessGame).where(BusinessGame.id == game_id))
+        await session.execute(delete(User).where(User.id == user_id))
+        await session.commit()
+    await get_engine().dispose()
+
+
+async def _regen_case(monkeypatch: pytest.MonkeyPatch, mode: str, api_section: str = "personnages") -> None:
     seen: dict = {}
     other = next(t for t in load_pack("usine")["agent_tones"] if t != default_params("usine")["agent_tone"])
+    monkeypatch.setattr(generation, "regenerate_section", _fake_regen(seen, mode, other))
 
-    async def fake_design(llm, brief, *, seed=0, pack_id="usine", keep=None, note=None, current=None):  # noqa: ANN001
-        seen.update(keep=keep, seed=seed, current=current)
-        if mode == "error":
-            raise RuntimeError("boom")
-        params = default_params(pack_id) | {"agent_tone": other} | keep
-        return FactoryDesign(params=params, fallback=mode == "fallback", reasons=["r"], attempts=1, model="fake")
+    async def no_excerpts(llm, game_id, brief):  # noqa: ANN001
+        return []
 
-    monkeypatch.setattr(generation, "design_factory", fake_design)
-    user_id, game_id, job_id, spec = await _seed_regen("regenerate_personnages", "personnages")
+    monkeypatch.setattr(generation, "_excerpts", no_excerpts)
+    user_id, game_id, job_id, spec = await _seed_regen(f"regenerate_{api_section}", api_section)
     try:
         await generation.process(_command(user_id, game_id, job_id), None, Bus())  # type: ignore[arg-type]
         async with get_sessionmaker()() as session:
             game, job = await session.get(BusinessGame, game_id), await session.get(GenerationJob, job_id)
-            assert game.status == GameStatus.DRAFT and game.brief == BRIEF and game.review["keepme"] == 1
-            assert (
-                seen["seed"] == 9 and "agent_tone" not in seen["keep"] and seen["keep"]["company_name"] == "Acme Vélos"
-            )
-            # current = valeurs actuelles de la section (hors keep), transmises au modèle
-            assert (
-                seen["current"]["agent_tone"] == spec["params"]["agent_tone"] and "company_name" not in seen["current"]
-            )
-            if mode == "ok":
-                assert (
-                    game.spec["params"]["agent_tone"] == other and game.spec["params"]["company_name"] == "Acme Vélos"
-                )
-                assert game.spec["params"]["seed"] == 5 and game.spec_version == 2 and game.review["dropped"] == []
-                assert job.status == JobStatus.SUCCEEDED
-            elif mode == "fallback":
-                assert game.spec == spec and game.review["fallback"] is True and job.status == JobStatus.SUCCEEDED
-            else:
+            assert seen.get("section") == generation.STEP_OF_SECTION[api_section] if mode != "error" else True
+            if mode == "error":
                 assert game.spec == spec and job.status == JobStatus.FAILED
+                return
+            assert game.status == GameStatus.DRAFT and game.brief == BRIEF and game.review["keepme"] == 1
+            assert seen["seed"] == 9 and job.status == JobStatus.SUCCEEDED
+            assert game.spec_version == 2 and game.review["dropped"] == []
+            assert game.review["fallback"] is (mode == "fallback")
     finally:
-        async with get_sessionmaker()() as session:
-            await session.execute(delete(BusinessGame).where(BusinessGame.id == game_id))
-            await session.execute(delete(User).where(User.id == user_id))
-            await session.commit()
-        await get_engine().dispose()
+        await _cleanup(user_id, game_id)
 
 
 @pytest.mark.integration
@@ -179,15 +182,27 @@ def test_regenerate_section(monkeypatch: pytest.MonkeyPatch, mode: str) -> None:
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize(
+    ("api", "step"),
+    [("entreprise", "concept"), ("objectifs", "concept"), ("personnages", "cast"), ("monde", "world")],
+)
+def test_regenerate_section_names(monkeypatch: pytest.MonkeyPatch, api: str, step: str) -> None:
+    assert generation.STEP_OF_SECTION[api] == step
+    asyncio.run(_regen_case(monkeypatch, "ok", api))
+
+
+@pytest.mark.integration
 def test_regenerate_drops_stale_layout_edits(monkeypatch: pytest.MonkeyPatch) -> None:
     """Une retouche qui ne passe plus après régénération est retirée de la spec et listée dans `review.dropped`."""
     stale = {"op": "remove", "object_id": "inconnu.0"}
 
-    async def fake_design(llm, brief, *, seed=0, pack_id="usine", keep=None, note=None, current=None):  # noqa: ANN001
-        return FactoryDesign(params=default_params(pack_id) | keep, fallback=False, attempts=1, model="fake")
-
     async def run() -> None:
-        monkeypatch.setattr(generation, "design_factory", fake_design)
+        monkeypatch.setattr(generation, "regenerate_section", _fake_regen({}, "ok", "exigeant"))
+
+        async def no_excerpts(llm, game_id, brief):  # noqa: ANN001
+            return []
+
+        monkeypatch.setattr(generation, "_excerpts", no_excerpts)
         user_id, game_id, job_id, spec = await _seed_regen("regenerate_personnages", "personnages")
         async with get_sessionmaker()() as session:
             game = await session.get(BusinessGame, game_id)
@@ -200,11 +215,7 @@ def test_regenerate_drops_stale_layout_edits(monkeypatch: pytest.MonkeyPatch) ->
                 assert game.status == GameStatus.DRAFT and game.spec["layout_edits"] == []
                 assert [r["index"] for r in game.review["dropped"]] == [0]
         finally:
-            async with get_sessionmaker()() as session:
-                await session.execute(delete(BusinessGame).where(BusinessGame.id == game_id))
-                await session.execute(delete(User).where(User.id == user_id))
-                await session.commit()
-            await get_engine().dispose()
+            await _cleanup(user_id, game_id)
 
     asyncio.run(run())
 

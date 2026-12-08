@@ -78,3 +78,10 @@ def test_trace_numbers_d8_no_coincidence() -> None:
     assert by == {"1800": "preventive_balance.cost", "30": "spec.rate"}
     assert {r["nombre"] for r in missing} == {"50", "77"}
     assert {r["nombre"] for r in small} == {"18", "7"}
+
+
+def test_trace_numbers_d3_12_sum_of_different_series_same_week() -> None:
+    sources = {"vue": {"factory": {"by_product": [{"quantity": 125}], "lines": [{"wip": 48}, {"wip": 50}]}}}
+    found, missing, _ = trace_numbers(["Stock fini et en-cours à 223.", "Écart de 224."], sources)
+    assert [r["nombre"] for r in found] == ["223"] and found[0]["chemin"].startswith("somme(vue.factory")
+    assert [r["nombre"] for r in missing] == ["224"]

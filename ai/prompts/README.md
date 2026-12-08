@@ -12,7 +12,7 @@ Chargés par `gmix.llm.prompts.load_prompt()`.
 | `design.world.md` | 1 | étape 4 : bâtiments et ambiance |
 | `design.cast.md` | 1 | étape 6 : noms, caractères, présentations des PNJ |
 | `design.journey.md` | 1 | étape 7 : titre, contexte, objectifs, questions de débrief |
-| `design.fact_check.md` | 1 | étape 8 (si la série FC passe) : le texte affirme-t-il autre chose que sa source ? |
+| `design.fact_check.md` | 2 | étape 8 (si la série FC passe) : le texte affirme-t-il autre chose que sa source ? |
 
 Les prompts `design.*` (anciens `game.design.*` : `history/`) ont une section `## repair` (variable `errors`, hors `variables`) : pour réparer, le code
 envoie `[system, user, assistant(sortie fautive), user(repair)]` (`PromptTemplate.render_repair`). Leurs variables

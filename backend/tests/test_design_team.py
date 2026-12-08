@@ -5,12 +5,15 @@ import json
 import uuid
 from typing import Any
 
+import pytest
+
 from gmix.game.spec import SimSpec
 from gmix.llm.catalog import load_catalog
-from gmix.llm.design_team import DesignInput, run_design
+from gmix.llm.design_team import DesignInput, regenerate_section, run_design
 from gmix.llm.ollama import Usage
 from gmix.llm.service import ModelUnavailable, StructuredResult
 from gmix.rag.excerpts import ExcerptHit
+from gmix.settings import Settings, get_settings
 
 from .test_design_pipeline import two_buildings
 from .test_factory_design import BRIEF, GOOD
@@ -73,6 +76,11 @@ def inp(**over: Any) -> DesignInput:
     keep = {"players_min": 2, "players_max": 6}
     return DesignInput(**({"brief": BRIEF, "audience": "licence", "keep": keep, "pack": "usine", "packs": ["usine"],
                            "excerpts": [], "seed": 5} | over))  # fmt: skip
+
+
+@pytest.fixture(autouse=True)
+def _no_fact_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(get_settings(), "gmix_design_fact_check", False)
 
 
 async def noop(stage: str, pct: int, attempt: int) -> None:
@@ -153,11 +161,12 @@ async def test_domain_choice_changes_the_pack_and_drops_refused_keep() -> None:
     assert llm.tasks()[0] == "design.domain"
 
 
-async def test_fact_check_is_off_by_default_and_a_contradiction_gives_the_journey_fallback() -> None:
+async def test_fact_check_is_on_by_default_and_a_contradiction_gives_the_journey_fallback() -> None:
+    assert Settings().gmix_design_fact_check  # série FC passée le 08/12
     llm = good()
     await run_design(llm, inp(), progress=noop)
-    assert "design.fact_check" not in llm.tasks()
-    llm = good(**{"design.fact_check": {"affirme_autre_chose": True}})
+    assert "design.fact_check" not in llm.tasks()  # la fixture `_no_fact_check` l'éteint pour les autres tests
+    llm = good(**{"design.fact_check": {"fidele": False}})
     out = await run_design(llm, inp(), progress=noop, fact_check=True)
     SimSpec.model_validate(out.spec)
     assert llm.tasks().count("design.fact_check") == 1 and out.sections["journey"] == "repli"
@@ -169,3 +178,35 @@ def test_task_budgets_fit_the_context() -> None:
         task = catalog.tasks[name]
         model = catalog.models[task.model]
         assert task.max_input_tokens + task.options["num_predict"] <= model.num_ctx == 6144, name
+
+
+async def test_regenerate_section_replays_only_that_step_and_keeps_the_rest() -> None:
+    first = await run_design(good(), inp(), progress=noop)
+    llm = good()
+    names = [
+        "Zoé Lemaire",
+        "Noé Arnaud",
+        "Léa Colin",
+        "Tom Girard",
+        "Inès Meyer",
+        "Axel Noel",
+        "Eva Roche",
+        "Max Blanc",
+    ]
+    llm.replies["design.cast"] = [
+        lambda s: {"agents": [a | {"name": n} for a, n in zip(cast_reply(s)["agents"], names, strict=False)]}
+    ]
+    out = await regenerate_section(llm, first.spec, "cast", inp(), note="plus de caractère")
+    SimSpec.model_validate(out.spec)
+    assert llm.tasks() == ["design.cast"] and "plus de caractère" in llm.calls[0][1][1]["content"]
+    assert [c["name"] for c in out.spec["design"]["cast"]] == names and out.sections == first.sections
+    assert out.spec["design"]["objectives"] == first.spec["design"]["objectives"]
+    assert out.spec["params"]["world_plan"] == first.spec["params"]["world_plan"] and out.unmet == first.unmet
+    failed = good(
+        **{"design.journey": {"title": "x"}}
+    )  # échec : l'ancien parcours reste, les autres étapes ne tournent pas
+    kept = await regenerate_section(failed, first.spec, "journey", inp())
+    assert kept.sections == first.sections and kept.spec["design"]["objectives"] == first.spec["design"]["objectives"]
+    assert kept.spec["meta"]["title"] == first.spec["meta"]["title"] and set(failed.tasks()) == {"design.journey"}
+    with pytest.raises(ValueError):
+        await regenerate_section(good(), first.spec, "unmet", inp())

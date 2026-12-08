@@ -76,9 +76,9 @@ def test_criteria_rules_and_targets(difficulty: str) -> None:
     fin = spec["finance"]
     pack = load_pack("finance_entreprise")
     margin = pack["targets"]["dso_margin_days"]
-    assert crit["dso"]["target"] == fin["customer_terms_days"] + margin
-    assert crit["dso"]["partial"] == crit["dso"]["target"] + pack["criteria"]["dso"]["margin"][difficulty]
     final = autopilot_check(spec)["final_kpis"]  # partie du pilote, étape 5
+    assert crit["dso"]["target"] == max(fin["customer_terms_days"] + margin, math.ceil(final["dso"]))
+    assert crit["dso"]["partial"] == crit["dso"]["target"] + pack["criteria"]["dso"]["margin"][difficulty]
     pilot_cost = final["finance_cost"]
     assert crit["net_cash"]["op"] == ">=" and crit["net_cash"]["target"] <= final["net_cash"]  # cible sous le pilote
     assert crit["finance_cost"]["op"] == "<="
@@ -96,16 +96,16 @@ def test_finance_targets_follow_the_pilot_cost_and_gain() -> None:
     spec = make()
     pack = load_pack("finance_entreprise")
     start = spec["economy"]["initial_cash"]
-    out = apply_rules(spec, pack, {"net_cash": start + 10000, "finance_cost": 1000})
+    out = apply_rules(spec, pack, {"net_cash": start + 10000, "finance_cost": 1000, "dso": 0.0})
     crit = {c["id"]: c for c in out["criteria"]}
     assert crit["net_cash"]["target"] == round(start + 0.6 * 10000, -2) and crit["net_cash"]["partial"] == start
     # sous le départ : cible = pilote - 40 % de l'écart, à la centaine inférieure ; partiel = pilote - 100 % de l'écart
-    loss = apply_rules(spec, pack, {"net_cash": start - 12345, "finance_cost": 1000})
+    loss = apply_rules(spec, pack, {"net_cash": start - 12345, "finance_cost": 1000, "dso": 0.0})
     net = {c["id"]: c for c in loss["criteria"]}["net_cash"]
     assert net["target"] == math.floor((start - 12345 - 0.4 * 12345) / 100) * 100
     assert net["partial"] == start - 2 * 12345
     assert (crit["finance_cost"]["target"], crit["finance_cost"]["partial"]) == (1000, 1500)
-    flat = apply_rules(spec, pack, {"net_cash": start, "finance_cost": 0})
+    flat = apply_rules(spec, pack, {"net_cash": start, "finance_cost": 0, "dso": 0.0})
     assert {c["id"]: c for c in flat["criteria"]}["net_cash"]["partial"] is None  # écart nul : pas de partiel
     assert {c["id"]: c for c in flat["criteria"]}["net_cash"]["target"] == start
 
@@ -129,3 +129,22 @@ def test_finance_panel_sources_exist_only_with_the_finance_section(monkeypatch: 
     monkeypatch.setattr(SimSpec, "_finance_errors", lambda self: [])
     with pytest.raises(ValidationError, match="source inconnue finance.receivables"):
         SimSpec.model_validate(spec | {"finance": None})
+
+
+def test_dso_target_never_below_the_pilot() -> None:  # D3-13 : graine 14, DSO du pilote 43,4 j pour une cible de 43
+    spec = make("decouverte", seed=14, events="frequents")
+    dso = autopilot_check(spec)["final_kpis"]["dso"]
+    target = next(c for c in spec["criteria"] if c["id"] == "dso")["target"]
+    assert target >= dso and target == max(spec["finance"]["customer_terms_days"] + 13, math.ceil(dso))
+
+
+def test_required_module_missing_is_refused() -> None:
+    from gmix.game.engine import GameRuleError
+
+    modules = [m for m in default_params("finance_entreprise")["modules"] if m != "financement"]
+    with pytest.raises(GameRuleError, match="financement"):
+        make(modules=modules)
+
+
+def test_d3_14_finished_order_with_parts_at_qc_is_kept() -> None:  # KeyError 'of66' : graine 5, 3 lignes
+    assert make("decouverte", options={"lines": 3})["factory"]
