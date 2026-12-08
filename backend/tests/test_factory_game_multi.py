@@ -142,7 +142,8 @@ def test_agents_say_the_facts_by_product_and_the_client_only_speaks_of_c1(game) 
         o for o in engine.public_state(spec, state)["factory"]["orders"]["customer"]
         if o["client_id"] == "c1" and o["status"] != "livree"
     ]  # fmt: skip
-    assert f"{len(c1_open)} commande(s) attendue(s) chez nous." in briefings["agent_client"]["facts"]
+    assert not c1_open  # partie finie : plus de commande attendue, la cliente dit ce qu'elle a reçu
+    assert not any("attendue(s) chez" in f for f in briefings["agent_client"]["facts"])
 
 
 def test_one_product_with_three_clients_is_playable(monkeypatch) -> None:

@@ -191,6 +191,19 @@ def advance(
     return new
 
 
+def close(spec: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
+    """Le formateur clôt la partie (en attente ou en cours) : elle passe à `finished` sans simuler de semaine ;
+    le débrief porte sur les semaines déjà jouées (ADR 0015, annexe C.2)."""
+    if state["status"] == "finished":
+        raise GameRuleError("La partie est déjà terminée")
+    new = copy.deepcopy(state)
+    new["status"], new["event"] = "finished", None
+    played, total = len(new["history"]), spec["meta"]["weeks"]
+    summary = f"Partie close par le formateur après {played} semaine(s) sur {total}"
+    new["log"].append(_entry(new["week"], "decision", "Formateur", summary))
+    return new
+
+
 def played_actions(
     spec: dict[str, Any], state: dict[str, Any], autopilot_all: bool = False, held_roles: set[str] | None = None
 ) -> set[str]:
@@ -961,15 +974,50 @@ def _lessons(spec: dict[str, Any], state: dict[str, Any]) -> list[str]:
 # --- informations essentielles des agents -------------------------------------------------------------------
 
 
+_EVENT_SCOPE = {  # effets d'aléa dont parle un type d'agent (en plus des modules de l'aléa)
+    "fournisseur": {"delay_risk", "cost", "nonconform", "defects", "on_time"},
+    "client": {"demand", "late_share"},
+}
+
+
+# Marques d'un fait tourné vers la semaine suivante : écartés une fois la partie finie.
+_FORWARD = (
+    "il faut",
+    "lancer des ordres",
+    "rochaine",
+    "attendue(s) chez",
+    "en route",
+    "Il reste",
+    "la ligne va",
+    "attendus pour",
+    "attend ",
+    "continuez",
+    "cette semaine",
+)
+
+
 def _briefings(spec: dict[str, Any], state: dict[str, Any], view: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """Ce que chaque agent sait et doit transmettre : [(urgent, fait)] selon son module ou son rôle. Ces faits
     alimentent l'alerte au-dessus de sa tête, sa réplique spontanée et le prompt de ses dialogues."""
     event = view["event"]
-    event_modules = set(next((e["modules"] for e in spec["events"] if event and e["id"] == event["id"]), []))
+    spec_event = next((e for e in spec["events"] if event and e["id"] == event["id"]), {})
+    event_modules, effects = set(spec_event.get("modules", [])), set(spec_event.get("effects", {}))
+    finished = state["status"] == "finished"
+    kpis = view["kpis"]
+    bilan = "La partie est terminée : place au bilan"
+    bilan += "".join(
+        f", {name} {num(kpis[k], 0)} %" for k, name in (("otif", "OTIF"), ("trs", "TRS")) if kpis.get(k) is not None
+    )
+    bilan += f", trésorerie finale de {money(state['cash'])}."
     briefings = {}
     for agent in spec["agents"]:
         facts = _FACTS[agent.get("facts") or agent["module_id"] or agent["kind"]](spec, state, view)
-        if event and (agent["module_id"] in event_modules or agent["kind"] in ("fournisseur", "direction")):
+        if finished:  # plus de semaine à venir : ni suite ni urgence, le bilan d'abord
+            facts = [(False, bilan)] + [(False, t) for _, t in facts if not any(m in t for m in _FORWARD)]
+        # chaque agent ne relaie que les aléas de son périmètre : ses modules, ou les effets qui touchent son métier
+        concerned = agent["module_id"] in event_modules or agent["kind"] == "direction"
+        concerned = concerned or bool(effects & _EVENT_SCOPE.get(agent["kind"], set()))
+        if event and concerned:
             what = event["description"][:1].lower() + event["description"][1:]
             facts.insert(0, (True, f"Cette semaine, {event['title'].lower()} : {what}"))
         urgent = [text for flag, text in facts if flag]

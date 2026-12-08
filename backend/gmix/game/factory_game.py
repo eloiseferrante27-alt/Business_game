@@ -1027,14 +1027,14 @@ def debrief(spec: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
     names = {"otif": ("OTIF moyen", "%"), "trs": ("TRS moyen", "%"),
              "stockouts": ("Jours-ligne arrêtés faute de matière (sur la partie)", ""),
              "cash": ("Trésorerie finale", "€"), "good_share": ("Part de bons (moyenne)", "%"),
-             "breakdowns_avoided": ("Pannes évitées au goulot", "%")}  # fmt: skip
+             "breakdowns_avoided": ("", "%")}  # fmt: skip  # nom : libellé du critère de la spec
     finals = []
     for key in INDICATORS["factory"]:
         if key == "breakdowns_avoided":
             crit = next((c for c in spec["criteria"] if c["id"] == key), None)
             if crit:  # objectif seulement si le pack l'a posé (apply_rules) ; goulot jamais en marche : non atteint
                 final = breakdowns_avoided(spec, state)[0]
-                finals.append({"id": key, "name": names[key][0], "unit": "%", "final": final or 0.0,
+                finals.append({"id": key, "name": crit["label"], "unit": "%", "final": final or 0.0,
                                "target": crit["target"], "met": final is not None and final >= crit["target"],
                                "failed": final is None})  # fmt: skip
             continue
@@ -1475,6 +1475,13 @@ def _facts_client(spec: dict[str, Any], state: dict[str, Any], view: dict[str, A
                 f"sous l'objectif de {num(targets['otif'], 0)} %.",
             )
         )
+    orders = [o for o in state["fs"]["orders"] if o.get("client_id", "c1") == "c1"]
+    done = [o for o in orders if o["status"] == "livree"]
+    if done:  # ses livraisons reçues, dont celles arrivées après la date promise
+        slow = sum(1 for o in done if not o["on_time"])
+        facts.append((False, f"{len(done)} commande(s) reçue(s), dont {slow} après la date promise."))
+    if state["status"] == "finished":
+        return facts
     facts.append((False, f"{len(open_)} commande(s) attendue(s) chez nous."))
     return facts
 

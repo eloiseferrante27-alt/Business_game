@@ -1,0 +1,840 @@
+# Partie de référence de la vidéo de démonstration, pack usine (game-designer, 08/12/2026).
+# Fichier produit en jouant la partie avec le moteur (gmix.game.engine, sans modification) : chaque nombre de
+# expected_kpis, week_report et final est une sortie du moteur, pas une estimation. Les champs « why » sont
+# l'argumentaire des joueurs (scénario : docs/soutenance/video/scenario.md). Régénérer si une règle du moteur
+# ou une valeur du pack change, puis rejouer deux fois pour vérifier la reproductibilité.
+version: 1
+id: usine-partie-reference
+purpose: 'Partie de référence de la vidéo de démonstration (docs/soutenance/video/scenario.md) : configuration, décisions
+  exactes par semaine et par rôle, indicateurs attendus calculés par le moteur.'
+engine_contract: 'Rejouer : spec = generation.generate(GameParams(**config.params)) ; state = engine.start(spec, engine.initial_state(spec))
+  ; chaque semaine, pour chaque décision dans l''ordre : engine.act(spec, state, module, action, values, actor={''role'':
+  role}, manager=False, plan=config.role_plan), puis engine.advance(spec, state, held_roles=set(config.role_plan)). Les KPI
+  de history[] doivent égaler expected_kpis, le verdict final doit être « gagnant ».'
+config:
+  params:
+    pack: usine
+    theme: industrie
+    modules:
+    - pilotage
+    - production
+    - maintenance
+    extra_agents:
+    - direction
+    agent_tone: mixte
+    difficulty: equilibre
+    weeks: 6
+    events: frequents
+    products: 1
+    options:
+      lines: 2
+    players_min: 2
+    players_max: 6
+    seed: 33
+  players: 4
+  role_plan:
+  - acheteur
+  - ordonnanceur
+  - chef_de_ligne
+  - responsable_maintenance
+  lobby:
+    advance_mode: manual
+    note: 'Mode manuel conseillé au tournage : le formateur force chaque semaine (/advance) quand les quatre joueurs ont joué
+      ; le résultat est le même qu''en mode auto.'
+  generated:
+    company: Métallerie du Val
+    client: Brico Distribution
+    pitch: 'Une PME soude des équipements en acier pour un distributeur de bricolage. Pendant 6 semaines, votre équipe assure
+      les modules pilotage, production et maintenance pour livrer Brico Distribution à la date promise : étagère murale en
+      acier, sans rupture de matière ni stock inutile. Niveau équilibré : 4 jours de matière en stock, 1 jour de produits
+      finis en stock, usine chargée à 85 %, livraison promise à J+2.'
+    product:
+      name: Étagère murale en acier
+      price: 30.0
+      demand: 1125
+    component:
+      name: Tôle d'acier prédécoupée
+      units_per_pallet: 120
+      initial_stock: 976
+      mp_capacity_pallets: 24
+    offers:
+    - id: o1
+      profile: rapide
+      lead_time: 1
+      reliability: 97.0
+      unit_cost: 8.96
+      min_order: 1
+      supplier: Tôlerie de Picardie (Amiens)
+    - id: o2
+      profile: standard
+      lead_time: 3
+      reliability: 95.0
+      unit_cost: 8.0
+      min_order: 1
+      supplier: Aciers du Rhône (Lyon)
+    - id: o3
+      profile: economique
+      lead_time: 5
+      reliability: 85.0
+      unit_cost: 7.04
+      min_order: 4
+      supplier: Sheet Metal Import (Marseille)
+    lines:
+    - id: l1
+      name: Ligne 1
+    - id: l2
+      name: Ligne 2
+    bottleneck: M3 · Soudage des équerres (3 min par pièce), sur chaque ligne
+    initial_cash: 39000.0
+    targets:
+      otif: 95.0
+      trs: 80.0
+      stockouts: 0
+      cash_final: 90100.0
+    events_drawn:
+      '1': null
+      '2': commande_exceptionnelle
+      '3': retard_transport
+      '4': hausse_matieres
+      '5': null
+      '6': vague_de_chaleur
+comparisons:
+  pilote_automatique:
+    otif:
+      final: 100.0
+      verdict: atteint
+    trs:
+      final: 86.9
+      verdict: atteint
+    stockouts:
+      final: 0
+      verdict: atteint
+    cash:
+      final: 124128
+      verdict: atteint
+    breakdowns_avoided:
+      final: 55.9
+      verdict: atteint
+  joueurs_passifs:
+    otif:
+      final: 3.3
+      verdict: non_atteint
+    trs:
+      final: 0.0
+      verdict: non_atteint
+    stockouts:
+      final: 0
+      verdict: non_atteint
+    cash:
+      final: -8388
+      verdict: non_atteint
+    breakdowns_avoided:
+      final: 0.0
+      verdict: non_atteint
+weeks:
+- week: 1
+  event: null
+  start:
+    cash: 39000
+    mp_units: 976
+    pf_units: 225
+    alerts:
+    - 'Matière : 9 palettes en stock, 0 en commande, point de commande 13.'
+  decisions:
+  - role: responsable_maintenance
+    module: maintenance
+    action: priorite_reparation
+    values:
+      ordre: goulot
+    engine_summary: 'Réparations : les goulots d''abord.'
+    why: 'Le goulot M3 (soudage, 3 min par pièce) fixe le débit de chaque ligne : il passe avant les autres pannes.'
+  - role: responsable_maintenance
+    module: maintenance
+    action: pieces_rechange
+    values:
+      cible: toutes
+      pieces: 2
+    engine_summary: 'Pièces de rechange : toutes les machines, 2 par type ; rien à commander.'
+    why: 'Deux pièces par type : un peu moins de stock immobilisé que le pilote (3, 3, 3, 2) ; une pièce manquante est livrée
+      le lendemain à 8 h.'
+  - role: responsable_maintenance
+    module: maintenance
+    action: preventif
+    values:
+      line: l1
+      cible: goulot
+    engine_summary: 'Ligne 1 : préventif sur le goulot chaque semaine.'
+    why: 'Rôle tenu, donc plus de pilote : sans ce réglage, aucun préventif. Le goulot s''use (forme de Weibull 2) : le préventif
+      a un effet.'
+  - role: responsable_maintenance
+    module: maintenance
+    action: preventif
+    values:
+      line: l2
+      cible: goulot
+    engine_summary: 'Ligne 2 : préventif sur le goulot chaque semaine.'
+    why: 'Rôle tenu, donc plus de pilote : sans ce réglage, aucun préventif. Le goulot s''use (forme de Weibull 2) : le préventif
+      a un effet.'
+  - role: ordonnanceur
+    module: pilotage
+    action: lancer_of
+    values:
+      line: l1
+      lots: 26
+    engine_summary: 'Ordre of1 lancé sur Ligne 1 : 26 lots, soit 624 produits à fabriquer.'
+    why: '1 125 produits demandés (225 par jour), stock fini à garder à un jour (225), divisés par la part de bons attendue
+      (environ 92 %) : 51 lots de 24.'
+  - role: ordonnanceur
+    module: pilotage
+    action: lancer_of
+    values:
+      line: l2
+      lots: 25
+    engine_summary: 'Ordre of2 lancé sur Ligne 2 : 25 lots, soit 600 produits à fabriquer.'
+    why: '1 125 produits demandés (225 par jour), stock fini à garder à un jour (225), divisés par la part de bons attendue
+      (environ 92 %) : 51 lots de 24.'
+  - role: acheteur
+    module: pilotage
+    action: commander_mp
+    values:
+      offer: o1
+      pallets: 1
+    engine_summary: 'Commande po1 : 1 palettes, 1 075 € à payer à la livraison (sous 1 jour(s) ; les palettes refusées au
+      contrôle ne sont pas facturées).'
+    why: '976 unités en stock ; les deux lignes en consomment environ 300 par jour : elles ne tiennent pas jusqu''au camion
+      standard de jeudi. Une palette rapide arrive mardi.'
+  - role: acheteur
+    module: pilotage
+    action: commander_mp
+    values:
+      offer: o2
+      pallets: 6
+    engine_summary: 'Commande po2 : 6 palettes, 5 760 € à payer à la livraison (sous 3 jour(s) ; les palettes refusées au
+      contrôle ne sont pas facturées).'
+    why: 'Matière de la semaine et 3,5 jours d''avance pour la suivante, moins le stock : deux camions standard (moins cher
+      que le rapide), livrés jeudi.'
+  - role: acheteur
+    module: pilotage
+    action: commander_mp
+    values:
+      offer: o2
+      pallets: 4
+    engine_summary: 'Commande po3 : 4 palettes, 3 840 € à payer à la livraison (sous 3 jour(s) ; les palettes refusées au
+      contrôle ne sont pas facturées).'
+    why: 'Matière de la semaine et 3,5 jours d''avance pour la suivante, moins le stock : deux camions standard (moins cher
+      que le rapide), livrés jeudi.'
+  no_action: 'Chef·fe de ligne : aucune protection (usine chargée à 85 %, c''est la demande qui limite).'
+  expected_kpis:
+    otif: 100.0
+    trs: 86.8
+    stockouts: 0
+    cash: 53692
+    good_share: 91.4
+    delays: 0
+    lost: 0
+    preventive: 2
+  week_report:
+    revenue: 34560
+    costs:
+      repair: 125
+      preventive: 100
+      staff: 8960
+      relief: 0
+      mp: 10675
+      spares: 7
+    shipped: 1152
+    reception:
+      trucks: 3
+      pallets: 11
+      accepted: 1320
+      quarantined: 0
+      wait_min: 2.3
+    deliveries_mp:
+    - po: po1
+      day: mardi
+      time: 8 h 38
+      units: 120
+    - po: po2
+      day: jeudi
+      time: 9 h 32
+      units: 720
+    - po: po3
+      day: jeudi
+      time: 9 h 52
+      units: 480
+    failures:
+    - machine: l1-m3
+      day: mardi
+      minutes: 60
+    spares:
+      used: 1
+      missing: 0
+      wait_min: 0
+      bought: 0
+      purchase: 0.0
+      holding: 7.47
+- week: 2
+  event: commande_exceptionnelle
+  start:
+    cash: 53692
+    mp_units: 1072
+    pf_units: 177
+    alerts:
+    - 'Matière : 9 palettes en stock, 0 en commande, point de commande 13.'
+    - 'Aléa annoncé pour la semaine qui vient : Commandes exceptionnelles du client.'
+  decisions:
+  - role: chef_de_ligne
+    module: production
+    action: proteger_goulot
+    values:
+      line: l1
+      mode: tampon_avant
+    engine_summary: 'Ligne 1 : tampon devant le goulot.'
+    why: 'Pic de demande : la charge passe d''environ 85 % à 98 % (85 % x 1,15) ; le goulot devient la contrainte. Une table
+      de 30 produits le protège des arrêts de la découpe en amont.'
+  - role: chef_de_ligne
+    module: production
+    action: proteger_goulot
+    values:
+      line: l2
+      mode: tampon_avant
+    engine_summary: 'Ligne 2 : tampon devant le goulot.'
+    why: 'Pic de demande : la charge passe d''environ 85 % à 98 % (85 % x 1,15) ; le goulot devient la contrainte. Une table
+      de 30 produits le protège des arrêts de la découpe en amont.'
+  - role: ordonnanceur
+    module: pilotage
+    action: lancer_of
+    values:
+      line: l1
+      lots: 31
+    engine_summary: 'Ordre of3 lancé sur Ligne 1 : 31 lots, soit 744 produits à fabriquer.'
+    why: 'Demande de la semaine relevée de 15 % et stock fini sous le minimum (177 pour 225) : 61 lots au lieu de 51.'
+  - role: ordonnanceur
+    module: pilotage
+    action: lancer_of
+    values:
+      line: l2
+      lots: 30
+    engine_summary: 'Ordre of4 lancé sur Ligne 2 : 30 lots, soit 720 produits à fabriquer.'
+    why: 'Demande de la semaine relevée de 15 % et stock fini sous le minimum (177 pour 225) : 61 lots au lieu de 51.'
+  - role: acheteur
+    module: pilotage
+    action: commander_mp
+    values:
+      offer: o2
+      pallets: 6
+    engine_summary: 'Commande po4 : 6 palettes, 5 760 € à payer à la livraison (sous 3 jour(s) ; les palettes refusées au
+      contrôle ne sont pas facturées).'
+    why: 'Plus d''OF, donc plus de matière : 13 palettes en trois camions standard, livrés jeudi.'
+  - role: acheteur
+    module: pilotage
+    action: commander_mp
+    values:
+      offer: o2
+      pallets: 6
+    engine_summary: 'Commande po5 : 6 palettes, 5 760 € à payer à la livraison (sous 3 jour(s) ; les palettes refusées au
+      contrôle ne sont pas facturées).'
+    why: 'Plus d''OF, donc plus de matière : 13 palettes en trois camions standard, livrés jeudi.'
+  - role: acheteur
+    module: pilotage
+    action: commander_mp
+    values:
+      offer: o2
+      pallets: 1
+    engine_summary: 'Commande po6 : 1 palettes, 960 € à payer à la livraison (sous 3 jour(s) ; les palettes refusées au contrôle
+      ne sont pas facturées).'
+    why: 'Plus d''OF, donc plus de matière : 13 palettes en trois camions standard, livrés jeudi.'
+  expected_kpis:
+    otif: 100.0
+    trs: 90.0
+    stockouts: 0
+    cash: 70236
+    good_share: 91.5
+    delays: 0
+    lost: 0
+    preventive: 2
+  week_report:
+    revenue: 38490
+    costs:
+      repair: 250
+      preventive: 100
+      staff: 8960
+      relief: 0
+      mp: 12480
+      spares: 157
+    shipped: 1283
+    reception:
+      trucks: 3
+      pallets: 13
+      accepted: 1560
+      quarantined: 0
+      wait_min: 0.0
+    deliveries_mp:
+    - po: po4
+      day: jeudi
+      time: 8 h 50
+      units: 720
+    - po: po6
+      day: jeudi
+      time: 8 h 55
+      units: 120
+    - po: po5
+      day: jeudi
+      time: 10 h 49
+      units: 720
+    failures:
+    - machine: l2-m1
+      day: mercredi
+      minutes: 60
+    - machine: l1-m1
+      day: jeudi
+      minutes: 60
+    spares:
+      used: 2
+      missing: 0
+      wait_min: 0
+      bought: 1
+      purchase: 150.0
+      holding: 6.83
+- week: 3
+  event: retard_transport
+  start:
+    cash: 70236
+    mp_units: 1168
+    pf_units: 214
+    alerts:
+    - 'Matière : 10 palettes en stock, 0 en commande, point de commande 13.'
+    - 'Aléa annoncé pour la semaine qui vient : Perturbations routières.'
+  decisions:
+  - role: chef_de_ligne
+    module: production
+    action: proteger_goulot
+    values:
+      line: l1
+      mode: aucune
+    engine_summary: 'Ligne 1 : aucune protection.'
+    why: 'Pic terminé : le tampon ne sert plus et allonge l''encours (loi de Little) ; on le retire.'
+  - role: chef_de_ligne
+    module: production
+    action: proteger_goulot
+    values:
+      line: l2
+      mode: aucune
+    engine_summary: 'Ligne 2 : aucune protection.'
+    why: 'Pic terminé : le tampon ne sert plus et allonge l''encours (loi de Little) ; on le retire.'
+  - role: ordonnanceur
+    module: pilotage
+    action: lancer_of
+    values:
+      line: l1
+      lots: 26
+    engine_summary: 'Ordre of5 lancé sur Ligne 1 : 26 lots, soit 624 produits à fabriquer.'
+    why: 'Retour à la demande normale : 51 lots.'
+  - role: ordonnanceur
+    module: pilotage
+    action: lancer_of
+    values:
+      line: l2
+      lots: 25
+    engine_summary: 'Ordre of6 lancé sur Ligne 2 : 25 lots, soit 600 produits à fabriquer.'
+    why: 'Retour à la demande normale : 51 lots.'
+  - role: acheteur
+    module: pilotage
+    action: commander_mp
+    values:
+      offer: o2
+      pallets: 6
+    engine_summary: 'Commande po7 : 6 palettes, 5 760 € à payer à la livraison (sous 3 jour(s) ; les palettes refusées au
+      contrôle ne sont pas facturées).'
+    why: 'Risque de retard annoncé : la commande est coupée en deux camions et le stock (1 168 unités, près de 4 jours de
+      consommation) couvre un jour de retard. Pas de camion rapide, plus cher.'
+  - role: acheteur
+    module: pilotage
+    action: commander_mp
+    values:
+      offer: o2
+      pallets: 4
+    engine_summary: 'Commande po8 : 4 palettes, 3 840 € à payer à la livraison (sous 3 jour(s) ; les palettes refusées au
+      contrôle ne sont pas facturées).'
+    why: 'Risque de retard annoncé : la commande est coupée en deux camions et le stock (1 168 unités, près de 4 jours de
+      consommation) couvre un jour de retard. Pas de camion rapide, plus cher.'
+  expected_kpis:
+    otif: 100.0
+    trs: 88.3
+    stockouts: 0
+    cash: 84179
+    good_share: 91.4
+    delays: 0
+    lost: 0
+    preventive: 2
+  week_report:
+    revenue: 32610
+    costs:
+      repair: 0
+      preventive: 100
+      staff: 8960
+      relief: 0
+      mp: 9600
+      spares: 6
+    shipped: 1087
+    reception:
+      trucks: 2
+      pallets: 10
+      accepted: 1200
+      quarantined: 0
+      wait_min: 0.0
+    deliveries_mp:
+    - po: po8
+      day: jeudi
+      time: 9 h 54
+      units: 480
+    - po: po7
+      day: vendredi
+      time: 8 h 48
+      units: 720
+    failures: []
+    spares:
+      used: 0
+      missing: 0
+      wait_min: 0
+      bought: 0
+      purchase: 0.0
+      holding: 6.48
+- week: 4
+  event: hausse_matieres
+  start:
+    cash: 84179
+    mp_units: 1144
+    pf_units: 279
+    alerts:
+    - 'Matière : 10 palettes en stock, 0 en commande, point de commande 13.'
+    - 'Aléa annoncé pour la semaine qui vient : Hausse de l''acier.'
+  decisions:
+  - role: ordonnanceur
+    module: pilotage
+    action: lancer_of
+    values:
+      line: l1
+      lots: 25
+    engine_summary: 'Ordre of7 lancé sur Ligne 1 : 25 lots, soit 600 produits à fabriquer.'
+    why: 'Demande normale : 49 lots (stock fini de 279, au-dessus du minimum).'
+  - role: ordonnanceur
+    module: pilotage
+    action: lancer_of
+    values:
+      line: l2
+      lots: 24
+    engine_summary: 'Ordre of8 lancé sur Ligne 2 : 24 lots, soit 576 produits à fabriquer.'
+    why: 'Demande normale : 49 lots (stock fini de 279, au-dessus du minimum).'
+  - role: acheteur
+    module: pilotage
+    action: commander_mp
+    values:
+      offer: o2
+      pallets: 6
+    engine_summary: 'Commande po9 : 6 palettes, 5 760 € à payer à la livraison (sous 3 jour(s) ; les palettes refusées au
+      contrôle ne sont pas facturées).'
+    why: 'Hausse de 10 % annoncée : le prix est figé à la commande, donc on remplit le magasin (14 palettes, 24 places en
+      tout) au prix d''avant.'
+  - role: acheteur
+    module: pilotage
+    action: commander_mp
+    values:
+      offer: o2
+      pallets: 6
+    engine_summary: 'Commande po10 : 6 palettes, 5 760 € à payer à la livraison (sous 3 jour(s) ; les palettes refusées au
+      contrôle ne sont pas facturées).'
+    why: 'Hausse de 10 % annoncée : le prix est figé à la commande, donc on remplit le magasin (14 palettes, 24 places en
+      tout) au prix d''avant.'
+  - role: acheteur
+    module: pilotage
+    action: commander_mp
+    values:
+      offer: o2
+      pallets: 2
+    engine_summary: 'Commande po11 : 2 palettes, 1 920 € à payer à la livraison (sous 3 jour(s) ; les palettes refusées au
+      contrôle ne sont pas facturées).'
+    why: 'Hausse de 10 % annoncée : le prix est figé à la commande, donc on remplit le magasin (14 palettes, 24 places en
+      tout) au prix d''avant.'
+  no_action: 'Maintenance et chef·fe de ligne : rien à changer.'
+  expected_kpis:
+    otif: 100.0
+    trs: 87.2
+    stockouts: 0
+    cash: 95153
+    good_share: 92.9
+    delays: 0
+    lost: 0
+    preventive: 2
+  week_report:
+    revenue: 33480
+    costs:
+      repair: 0
+      preventive: 100
+      staff: 8960
+      relief: 0
+      mp: 13440
+      spares: 6
+    shipped: 1116
+    reception:
+      trucks: 3
+      pallets: 14
+      accepted: 1680
+      quarantined: 0
+      wait_min: 5.9
+    deliveries_mp:
+    - po: po10
+      day: jeudi
+      time: 9 h 25
+      units: 720
+    - po: po11
+      day: jeudi
+      time: 9 h 35
+      units: 240
+    - po: po9
+      day: jeudi
+      time: 10 h 15
+      units: 720
+    failures: []
+    spares:
+      used: 0
+      missing: 0
+      wait_min: 0
+      bought: 0
+      purchase: 0.0
+      holding: 6.48
+- week: 5
+  event: null
+  start:
+    cash: 95153
+    mp_units: 1648
+    pf_units: 243
+    alerts: []
+  decisions:
+  - role: ordonnanceur
+    module: pilotage
+    action: lancer_of
+    values:
+      line: l1
+      lots: 26
+    engine_summary: 'Ordre of9 lancé sur Ligne 1 : 26 lots, soit 624 produits à fabriquer.'
+    why: 'Demande normale : 51 lots.'
+  - role: ordonnanceur
+    module: pilotage
+    action: lancer_of
+    values:
+      line: l2
+      lots: 25
+    engine_summary: 'Ordre of10 lancé sur Ligne 2 : 25 lots, soit 600 produits à fabriquer.'
+    why: 'Demande normale : 51 lots.'
+  - role: acheteur
+    module: pilotage
+    action: commander_mp
+    values:
+      offer: o2
+      pallets: 6
+    engine_summary: 'Commande po12 : 6 palettes, 6 336 € à payer à la livraison (sous 3 jour(s) ; les palettes refusées au
+      contrôle ne sont pas facturées).'
+    why: 'Le magasin rempli la semaine passée suffit presque : un seul camion, au nouveau prix (8,80 €).'
+  no_action: Seuls l'ordonnancement et les achats agissent.
+  expected_kpis:
+    otif: 100.0
+    trs: 85.9
+    stockouts: 0
+    cash: 113300
+    good_share: 92.9
+    delays: 0
+    lost: 0
+    preventive: 2
+  week_report:
+    revenue: 34650
+    costs:
+      repair: 500
+      preventive: 100
+      staff: 8960
+      relief: 0
+      mp: 6336
+      spares: 606
+    shipped: 1155
+    reception:
+      trucks: 1
+      pallets: 6
+      accepted: 720
+      quarantined: 0
+      wait_min: 0.0
+    deliveries_mp:
+    - po: po12
+      day: jeudi
+      time: 9 h 24
+      units: 720
+    failures:
+    - machine: l2-m1
+      day: lundi
+      minutes: 60
+    - machine: l1-m1
+      day: lundi
+      minutes: 60
+    - machine: l2-m1
+      day: jeudi
+      minutes: 60
+    - machine: l1-m3
+      day: vendredi
+      minutes: 60
+    spares:
+      used: 4
+      missing: 0
+      wait_min: 0
+      bought: 4
+      purchase: 600.0
+      holding: 6.08
+- week: 6
+  event: vague_de_chaleur
+  start:
+    cash: 113300
+    mp_units: 1144
+    pf_units: 216
+    alerts:
+    - 'Matière : 10 palettes en stock, 0 en commande, point de commande 13.'
+    - 'Aléa annoncé pour la semaine qui vient : Vague de chaleur dans l''atelier.'
+  decisions:
+  - role: ordonnanceur
+    module: pilotage
+    action: lancer_of
+    values:
+      line: l1
+      lots: 23
+    engine_summary: 'Ordre of11 lancé sur Ligne 1 : 23 lots, soit 552 produits à fabriquer.'
+    why: 'Dernière semaine : on ne fabrique que ce que le client prendra, sans stock fini inutile en fin de partie : 45 lots.'
+  - role: ordonnanceur
+    module: pilotage
+    action: lancer_of
+    values:
+      line: l2
+      lots: 22
+    engine_summary: 'Ordre of12 lancé sur Ligne 2 : 22 lots, soit 528 produits à fabriquer.'
+    why: 'Dernière semaine : on ne fabrique que ce que le client prendra, sans stock fini inutile en fin de partie : 45 lots.'
+  no_action: 'Acheteur·se : aucune commande, les 1 144 unités en stock couvrent les 1 080 lancées (pas de matière restante
+    inutile). Maintenance : réglages gardés (préventif du goulot, goulots d''abord, 2 pièces par type) ; le préventif sur
+    toutes les machines a été testé : il coûte 63 € de plus sans rien changer aux indicateurs.'
+  expected_kpis:
+    otif: 100.0
+    trs: 80.3
+    stockouts: 0
+    cash: 137418
+    good_share: 93.1
+    delays: 0
+    lost: 0
+    preventive: 2
+  week_report:
+    revenue: 34020
+    costs:
+      repair: 388
+      preventive: 100
+      staff: 8960
+      relief: 0
+      mp: 0
+      spares: 455
+    shipped: 1134
+    reception:
+      trucks: 0
+      pallets: 0
+      accepted: 0
+      quarantined: 0
+      wait_min: 0.0
+    deliveries_mp: []
+    failures:
+    - machine: l2-m2
+      day: lundi
+      minutes: 30
+    - machine: l1-m4
+      day: lundi
+      minutes: 30
+    - machine: l1-m1
+      day: lundi
+      minutes: 60
+    - machine: l2-m4
+      day: mardi
+      minutes: 30
+    spares:
+      used: 4
+      missing: 0
+      wait_min: 0
+      bought: 3
+      purchase: 450.0
+      holding: 5.44
+final:
+  verdict: gagnant
+  criteria:
+  - id: otif
+    label: OTIF moyen
+    op: '>='
+    target: 95.0
+    partial: 90.0
+    final: 100.0
+    verdict: atteint
+  - id: trs
+    label: TRS moyen
+    op: '>='
+    target: 80.0
+    partial: 75.0
+    final: 86.4
+    verdict: atteint
+  - id: stockouts
+    label: Jours-ligne arrêtés faute de matière (sur la partie)
+    op: <=
+    target: 0.0
+    partial: 2.0
+    final: 0
+    verdict: atteint
+  - id: cash
+    label: Trésorerie finale
+    op: '>='
+    target: 90100.0
+    partial: 39000.0
+    final: 137418
+    verdict: atteint
+  - id: breakdowns_avoided
+    label: Pannes évitées au goulot
+    op: '>='
+    target: 50.0
+    partial: 10.0
+    final: 69.2
+    verdict: atteint
+  good_share: 92.2
+  shipped: 6927
+  pf_left: 90
+  spares_total:
+    used: 11
+    missing: 0
+    wait_min: 0
+    bought: 8
+    purchase: 1200.0
+    holding: 38.78
+  preventive:
+    done: 12
+    cost: 600.0
+    avoided_cost: null
+    lost: 0
+  bottlenecks:
+  - label: M3 · Soudage des équerres (2 lignes)
+    failures: 2
+    expected: 6.5
+    preventive: 12
+  lessons:
+  - 'Objectifs atteints : aucune ligne arrêtée faute de matière, OTIF moyen de 100 %, TRS moyen de 86,4 %, trésorerie finale
+    de 137 418 €.'
+  - 'M3 · Soudage des équerres (2 lignes) : 2 pannes pour 6,5 attendues sans entretien d''après son MTBF ; l''écart reste
+    dans les variations du hasard : on ne peut pas dire combien le préventif en a évité.'
+  - 'Préventif : 600 € ; réparations et dégâts évités : non chiffrables (écart dans les variations du hasard) ; ventes perdues
+    : 0 produit(s).'
+  events:
+  - week: 2
+    title: Commandes exceptionnelles du client
+  - week: 3
+    title: Perturbations routières
+  - week: 4
+    title: Hausse de l'acier
+  - week: 6
+    title: Vague de chaleur dans l'atelier
+  history_sha256: 1a5e6d3ff50425a1e06ec9652c73f4ea7ba5ac7acf3ab1f75f4e5f7a2aeca3ab
+  public_state_sha256: 39fcbcc3c142591bd33c1ca9b9a4d66dfa24fa6a099a8abea2fe981e62cb953c

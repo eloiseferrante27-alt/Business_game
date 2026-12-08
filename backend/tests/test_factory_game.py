@@ -826,3 +826,46 @@ def test_wear_texts_say_repairs_and_damages_and_trs_lesson_has_no_pause() -> Non
     lessons = factory_game._lessons(spec, state)
     trs = [t for t in lessons if t.startswith("TRS moyen")]
     assert trs and all("pause" not in t and "attentes, ralentissements" in t for t in trs)
+
+
+# --- briefings : aléas du périmètre, fin de partie, cliente ---
+
+
+def _facts_of(spec: dict[str, Any], state: dict[str, Any], kind: str) -> list[str]:
+    agent = next(a for a in spec["agents"] if a["kind"] == kind)
+    return engine.public_state(spec, state)["briefings"][agent["id"]]["facts"]
+
+
+def test_each_npc_relays_only_the_events_of_its_scope() -> None:
+    spec = spec_of()
+    state = engine.start(spec, engine.initial_state(spec))
+    for event_id, supplier, client in [("creux_de_demande", False, True), ("retard_transport", True, False),
+                                       ("vague_de_chaleur", False, False)]:  # fmt: skip
+        state["event"] = event_id
+        title = spec["events"][next(i for i, e in enumerate(spec["events"]) if e["id"] == event_id)]["title"].lower()
+        assert any(title in f for f in _facts_of(spec, state, "fournisseur")) is supplier, event_id
+        assert any(title in f for f in _facts_of(spec, state, "client")) is client, event_id
+
+
+def test_npc_facts_speak_of_the_review_once_the_game_is_over() -> None:
+    spec = spec_of()
+    state = engine.start(spec, engine.initial_state(spec))
+    while state["status"] == "running":
+        state = engine.advance(spec, state, autopilot_all=True)
+    for brief in engine.public_state(spec, state)["briefings"].values():
+        text = " ".join(brief["facts"])
+        assert "partie est terminée" in text and not brief["urgent"], text
+        assert not any(w in text for w in ("rochaine", "attendue(s) chez", "il faut", "Il reste"))
+
+
+def test_client_npc_has_facts_about_her_orders() -> None:
+    spec = spec_of()
+    state = engine.start(spec, engine.initial_state(spec))
+    for _ in range(2):
+        state = engine.advance(spec, state, autopilot_all=True)
+    text = " ".join(_facts_of(spec, state, "client"))
+    assert "commande(s) reçue(s)" in text
+    while state["status"] == "running":  # fini : les livraisons reçues restent, plus de commande attendue
+        state = engine.advance(spec, state, autopilot_all=True)
+    text = " ".join(_facts_of(spec, state, "client"))
+    assert "commande(s) reçue(s)" in text and "attendue" not in text

@@ -466,7 +466,7 @@ criteria:
     applies_when: >-
       module maintenance joué, goulot à usure (weibull_shape > 1) et au moins 4 pannes attendues au goulot sans
       préventif dans la partie du pilote automatique
-    rule: "Pannes évitées au goulot : part des pannes attendues d'après le MTBF que l'entretien préventif a évitées ; objectif d'au moins {breakdowns_avoided:g} %."
+    rule: "Pannes évitées au goulot : (attendues sans entretien d'après le MTBF - observées) ÷ attendues ; une partie de cet écart peut venir du hasard. Objectif d'au moins {breakdowns_avoided:g} %."
     status: calibre
     note: >-
       Valeur = (attendues - observées) ÷ attendues x 100, bornée à [0, 100], sur toute la partie et tous les goulots
@@ -1834,7 +1834,9 @@ events:
     modules: [pilotage]
   hausse_matieres:
     title: Hausse de l'acier
-    description: Les prix d'achat de la matière augmentent de 10 %.
+    # Règle du moteur (factory_game.advance, _autopilot) : cost_index x 1,10 au début de la simulation de la semaine
+    # de l'aléa, après les commandes des joueurs et avec l'index d'avant pour le pilote ; prix figé à la commande.
+    description: "Les prix d'achat de la matière augmentent de 10 % chez tous les fournisseurs, durablement. Le prix est figé à la commande : les commandes passées cette semaine gardent l'ancien prix, la hausse touche celles passées à partir de la semaine suivante."
     weight: 2
     effects: {cost: 1.10}
     modules: [pilotage]

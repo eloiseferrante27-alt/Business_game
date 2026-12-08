@@ -38,12 +38,14 @@ GENERATION_COMMANDS = Topic(
     7 * DAY_MS,
     "Conception d'un business game par l'IA : demandes (API -> worker generation)",
 )
+# Événements de conception (ADR 0014 d.5, détail dans docs/kafka.md) : generation.progress {draft, round,
+# elapsed_s, budget_s}, generation.completed {level, verification (spec.Verification)}, generation.cancelled
+# {job_id, game_id, by} ; generation.failed seulement si R4 échoue, sur exception imprévue ou après 2 reprises.
 GENERATION_EVENTS = Topic(
     "gmix.generation.events",
     1,
     7 * DAY_MS,
-    "Progression et résultat des conceptions (émis par le worker, non relayé au WebSocket ; "
-    "suivi client par GET /games/{id}/job)",
+    "Progression et résultat des conceptions (émis par le worker, relayé au WebSocket du demandeur)",
 )
 AUDIT = Topic("gmix.audit", 1, 90 * DAY_MS, "Journal d'audit des actions formateur / admin")
 DLQ = Topic("gmix.dlq", 1, 30 * DAY_MS, "Messages en échec (dead letter queue) avec l'erreur")

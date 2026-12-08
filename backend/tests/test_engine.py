@@ -370,3 +370,34 @@ def test_textes_sans_decimale_a_point():
     blob = "\n".join(texts)
     assert not re.search(r"\d\.\d", blob), re.findall(r".{20}\d\.\d.{10}", blob)[:3]
     assert not re.search(r"\d,\d{2,} ?%", blob)
+
+
+def _close_specs(sim_spec):
+    from gmix.game.spec import default_params
+
+    usine = default_params("usine")
+    finance = default_params("finance_entreprise")
+    return {
+        "atelier": sim_spec,
+        "usine": generate(GameParams.model_validate(usine)),
+        "finance_entreprise": generate(GameParams.model_validate(finance)),
+    }
+
+
+@pytest.mark.parametrize("pack", ["atelier", "usine", "finance_entreprise"])
+def test_close_waiting_midgame_and_finished(sim_spec, pack: str) -> None:
+    spec = _close_specs(sim_spec)[pack]
+    total = spec["meta"]["weeks"]
+    waiting = engine.initial_state(spec)
+    closed = engine.close(spec, waiting)
+    assert waiting["status"] == "waiting" and closed["status"] == "finished" and closed["event"] is None
+    assert closed["log"][-1]["by"] == "Formateur" and closed["log"][-1]["kind"] == "decision"
+    assert closed["log"][-1]["summary"] == f"Partie close par le formateur après 0 semaine(s) sur {total}"
+    assert engine.debrief(spec, closed)["weeks_played"] == 0  # 0 semaine jouée : aucune exception
+    mid = engine.advance(spec, _running(spec))
+    mid_closed = engine.close(spec, mid)
+    assert mid["status"] == "running" and mid_closed["status"] == "finished"
+    assert f"après 1 semaine(s) sur {total}" in mid_closed["log"][-1]["summary"]
+    assert engine.debrief(spec, mid_closed)["weeks_played"] == 1
+    with pytest.raises(GameRuleError, match="déjà terminée"):
+        engine.close(spec, mid_closed)

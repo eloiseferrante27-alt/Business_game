@@ -15,6 +15,16 @@ var _confirm: LineEdit
 
 
 func _ready() -> void:
+	# Contexte connexion de la charte : fond Forêt (`gmix_dark`). Les couleurs sont posées à la construction ;
+	# la palette choisie est rétablie en fin de `_ready`, avant la construction de l'écran suivant.
+	var previous := UiTokens.palette_id
+	UiTokens.use("gmix_dark")
+	theme = Ui.make_forest_theme()
+	var backdrop := ColorRect.new()
+	backdrop.color = UiTokens.BACKDROP
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(backdrop)
 	# Carte centrée ; si la fenêtre est trop basse pour elle (message d'erreur long), l'écran défile.
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -27,6 +37,9 @@ func _ready() -> void:
 	var panel := Ui.panel(center)
 	panel.custom_minimum_size.x = 540
 	var box := Ui.vbox(panel, 12)
+	var logo := Ui.logo(48, true)
+	logo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	box.add_child(logo)
 	box.add_child(Ui.label("G-mix Open World", 34))
 	box.add_child(Ui.label("Business games en monde ouvert", 0, Ui.MUTED, true))
 	_server = _row(box, "Serveur", Ui.field("http://192.168.1.20:8000"))
@@ -50,6 +63,7 @@ func _ready() -> void:
 	box.add_child(_status)
 	box.add_child(Ui.button("Diagnostic du serveur", func() -> void: navigate.emit("diagnostic")))
 	(_password if not _username.text.is_empty() else _username).grab_focus.call_deferred()
+	UiTokens.use(previous)
 
 
 func _row(parent: Node, caption: String, field: LineEdit) -> LineEdit:

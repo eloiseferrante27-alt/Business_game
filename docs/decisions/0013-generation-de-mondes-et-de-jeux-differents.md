@@ -8,6 +8,8 @@ Amende : ADR 0007 d.9 (plan en U : plan de référence et repli) ; ADR 0008 d.3,
 « Après » (placeur à graine, bâtiments simulés, tranches 2 et 3) ; ADR 0010 §3 et §7.3, annexe 0010 §7 (portée de la
 conception). Ne touche pas aux principes : l'IA choisit dans des catalogues, le moteur calcule seul (ADR 0006),
 chaque valeur a sa provenance (exigence n° 1).
+Amendé par l'[ADR 0014](0014-jeu-fonctionnel-garanti.md) (08/12, accepté) : §3.2 (garde-fous et réparations), §3.3 et
+§6.5 (budget porté à 30 min), annexe §5 ter (plafond de 600 s, jouabilité devenue bloquante).
 
 ## Contexte
 

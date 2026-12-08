@@ -26,6 +26,10 @@ func _ready() -> void:
 		return
 	RenderingServer.set_default_clear_color(Ui.BACKDROP)
 	Api.unauthorized.connect(_on_unauthorized)
+	var demo := _demo_args(args)
+	if not demo.is_empty():
+		_demo_join(demo["token"], demo["lobby"])  # mode démo (vidéo, second poste) : jamais sans ces deux arguments
+		return
 	if Api.token.is_empty():
 		_show("login")
 	elif not Session.lobby.is_empty():
@@ -61,3 +65,42 @@ func _show(target: String) -> void:
 
 func _on_unauthorized() -> void:
 	_show("logout")
+
+## `--demo-token <jwt> --demo-lobby <code>` (ou `=`) : connexion par jeton et entrée dans le lobby par son code, sans saisie
+## (second poste de la vidéo de démonstration, client exporté sans clavier). Vide si l'un des deux manque.
+func _demo_args(args: PackedStringArray) -> Dictionary:
+	var found := {}
+	for i in args.size():
+		for key in ["token", "lobby"]:
+			var flag: String = "--demo-" + key
+			if args[i] == flag and i + 1 < args.size():
+				found[key] = args[i + 1]
+			elif args[i].begins_with(flag + "="):
+				found[key] = args[i].trim_prefix(flag + "=")
+	return found if found.has("token") and found.has("lobby") else {}
+
+
+func _demo_join(token: String, code: String) -> void:
+	Api.token = token
+	var me: Dictionary = await Api.get_json("/api/v1/auth/me")
+	if not me["ok"]:
+		_show("login")
+		return
+	Api.user = me["data"]
+	Realtime.connect_to_server()
+	var res: Dictionary = await Api.post_json("/api/v1/lobbies/join", {"code": code})
+	if not res["ok"]:
+		_show("home")  # code refusé : l'utilisateur voit l'accueil et le message d'erreur de l'API reste dans les journaux
+		push_warning("démo : lobby %s refusé : %s" % [code, res["error"]])
+		return
+	Session.open(res["data"])
+	_show("lobby")
+	Session.lobby_changed.connect(_demo_enter_world)
+	_demo_enter_world()
+
+
+## Dès que la partie est ouverte, le poste passe dans le monde 3D ; ensuite le client se comporte normalement.
+func _demo_enter_world() -> void:
+	if Session.state().get("status") == "running":
+		Session.lobby_changed.disconnect(_demo_enter_world)
+		_show("world")

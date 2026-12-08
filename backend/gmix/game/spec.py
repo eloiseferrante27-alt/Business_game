@@ -1282,6 +1282,40 @@ class LayoutEdit(BaseModel):
         return self
 
 
+# Jeu fonctionnel garanti (ADR 0014 d.1, d.6) : 10 contrôles, liste fermée ; logique dans game/verify.py
+CheckId = Literal["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10"]
+
+
+class CheckResult(BaseModel):
+    ok: bool
+    section: Section | None = None  # section à réparer ; None si le contrôle passe
+    errors: list[Annotated[str, Field(max_length=300)]] = Field(default_factory=list, max_length=20)  # français
+    ms: int = Field(ge=0)
+
+
+class Verification(BaseModel):
+    """Résultat des contrôles F1 à F10 d'une spec, dans business_games.review["verification"] et
+    generation_jobs.usage["design"]["verification"] ; la spec elle-même ne change pas."""
+
+    version: Literal[1] = 1
+    spec_version: int | None = None  # None avant le premier enregistrement
+    checks: dict[CheckId, CheckResult]  # les 10 clés exactement
+    ok: bool  # vrai si et seulement si tous les contrôles passent
+    level: Literal[0, 1, 2, 3, 4] = 0  # replis R0 à R4 (ADR 0014 d.2)
+    rounds: int = Field(default=0, ge=0, le=3)  # tours de vérification
+    drafts: dict[Section, int] = Field(default_factory=dict)  # brouillons utilisés par section
+    ms: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def _complete(self) -> "Verification":
+        missing = [c for c in get_args(CheckId) if c not in self.checks]
+        if missing:
+            raise ValueError(f"contrôles manquants : {', '.join(missing)}")
+        if self.ok != all(check.ok for check in self.checks.values()):
+            raise ValueError("ok incohérent")
+        return self
+
+
 class SimSpec(BaseModel):
     kind: Literal["simulation"] = "simulation"
     version: Literal[2] = 2

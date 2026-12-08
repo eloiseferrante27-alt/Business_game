@@ -1,6 +1,6 @@
 ---
 task: factory.design
-version: 6
+version: 7
 variables: [brief, kept, current, note, themes, modules, extra_agents, difficulties, tunables, events, events_levels, tones, network, scale]
 ---
 ## system
@@ -56,3 +56,5 @@ Règle l'usine.
 Ta réponse contient des erreurs :
 $errors
 Corrige ces points sans rien changer d'autre et renvoie la réponse complète.
+- « un joueur passif gagne » : rends le jeu plus exigeant (difficulté plus haute, département en plus ou réglage plus dur).
+- « critère » manqué en pilote : allège le jeu (difficulté plus basse ou réglage plus léger) sans retirer un choix imposé.

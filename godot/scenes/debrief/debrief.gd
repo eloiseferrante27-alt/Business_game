@@ -26,7 +26,8 @@ static func show_window(parent: Node, title: String, entries: Array, group_id :=
 
 ## Débrief comparé d'un groupe ; renvoie le message d'erreur (vide si la fenêtre s'est ouverte).
 static func show_group(parent: Node, group_id: String) -> String:
-	var res: Dictionary = await Api.get_json("/api/v1/groups/%s/debrief" % group_id)
+	var api: Node = (Engine.get_main_loop() as SceneTree).root.get_node("Api")  # sans identifiant d'autoload : check_surexel charge ce script hors jeu
+	var res: Dictionary = await api.get_json("/api/v1/groups/%s/debrief" % group_id)
 	if not is_instance_valid(parent):
 		return ""
 	if not res["ok"]:

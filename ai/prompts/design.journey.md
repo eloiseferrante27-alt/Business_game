@@ -1,6 +1,6 @@
 ---
 task: design.journey
-version: 1
+version: 2
 variables: [brief, audience, modules, indicators, excerpts]
 ---
 ## system
@@ -31,4 +31,6 @@ $brief
 ## repair
 Ta réponse contient des erreurs :
 $errors
-Corrige ces points, sans rien changer d'autre ni écrire de chiffre, et renvoie le parcours complet.
+Corrige chaque point, sans rien changer d'autre ni écrire de chiffre, et renvoie le parcours complet.
+- « affirme autre chose que sa source » : réécris ce texte en ne reprenant que ce que dit la source citée, sans rien ajouter ni inverser ; sinon prends une autre notion.
+- « retenu mais cité par aucun objectif » : cite ce passage dans un objectif du même sujet.

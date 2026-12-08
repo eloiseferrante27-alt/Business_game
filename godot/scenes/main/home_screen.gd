@@ -45,6 +45,7 @@ var _products: SpinBox
 var _clients: SpinBox
 var _buildings: SpinBox
 var _company: LineEdit
+var _seed: LineEdit  # graine du monde (option avancée) : vide = tirée au hasard par l'API
 var _players_min: SpinBox
 var _players_max: SpinBox
 var _generate_button: Button
@@ -245,6 +246,9 @@ func _build_generation_form() -> void:
 	_company.max_length = 40
 	_company.text = kept_company
 	_form_row(box, "Nom de l'entreprise", _company)
+	_seed = Ui.field("tirée au hasard si vide")
+	_seed.max_length = 10
+	_form_row(box, "Graine", _seed)
 	var players := HBoxContainer.new()
 	_players_min = _spin(1, 60, 2, 1)
 	_players_max = _spin(1, 60, 6, 1)
@@ -797,6 +801,11 @@ func _generate() -> void:
 	var company := _company.text.strip_edges()
 	if not company.is_empty():
 		body["company_name"] = company
+	if _seed.text.strip_edges().is_valid_int() and int(_seed.text) >= 0 and int(_seed.text) <= 2147483647:
+		body["seed"] = int(_seed.text)
+	elif not _seed.text.strip_edges().is_empty():
+		_status.text = "La graine est un entier de 0 à 2 147 483 647."
+		return
 	_generate_button.disabled = true
 	var forced: bool = pack.get("audit") == "a_signer" and Api.role() == "admin"  # pack non audité : l'administrateur passe avec force (audité)
 	var res: Dictionary = await Api.post_json("/api/v1/games?force=true" if forced else "/api/v1/games", body)

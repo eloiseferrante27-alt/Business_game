@@ -191,9 +191,13 @@ def _finance_targets(spec: dict[str, Any], source: dict[str, Any], pilot: dict[s
     dso = max(t["customer_terms_days"] + tg["dso_margin_days"], math.ceil(pilot["dso"]))
     dso_margin = (entries.get("dso", {}).get("margin") or {}).get(difficulty)
     cost = round(pilot["finance_cost"] * tg["finance_cost_share"])
+    raw = pilot["net_cash"] - (1 - tg["net_cash_share"]) * gap
+    partial = pilot["net_cash"] - (1 - net_partial) * gap if net_partial is not None and gap > 0 else None
+    target = math.floor(raw / 100) * 100
+    if partial is not None and target <= partial:  # écart < 100 € : l'arrondi inférieur passerait sous le partiel
+        target = raw
     return {
-        "net_cash": (math.floor((pilot["net_cash"] - (1 - tg["net_cash_share"]) * gap) / 100) * 100, ">=",
-                     pilot["net_cash"] - (1 - net_partial) * gap if net_partial is not None and gap > 0 else None),
+        "net_cash": (target, ">=", partial),
         "dso": (dso, "<=", None if dso_margin is None else dso + dso_margin),
         "finance_cost": (cost, "<=", round(cost * 1.5) if pilot["finance_cost"] > 0 else None),
     }  # fmt: skip

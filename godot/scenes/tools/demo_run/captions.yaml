@@ -1,0 +1,117 @@
+# Textes de l'outil demo_run (sous-titres et cartons de la vidéo de démonstration), repris de
+# docs/soutenance/video/scenario.md, séquence par séquence. Les {noms} sont remplacés par l'outil :
+#   {company} {client} {product} {pitch} {suppliers} {bottleneck} {otif_goal} {trs_goal} {cash_goal} {cash0}
+#   {week} {weeks} {otif} {trs} {stockouts} {cash} {shipped} {code} {players} {role} {name} {why}
+# Le fichier est converti en JSON par run_demo.ps1 (Godot n'a pas d'analyseur YAML).
+version: 1
+
+# Rythme : secondes de lecture d'un sous-titre = reading_base + reading_per_char x nombre de caractères,
+# puis divisé par --speed. Pause après une action visible : action_pause.
+rhythm:
+  reading_base: 1.6
+  reading_per_char: 0.042
+  action_pause: 1.1
+  card_hold: 5.5
+
+cards:
+  intro:
+    kicker: "G-mix"
+    title: "Un business game, une partie complète"
+    text: "Un formateur choisit des paramètres, le générateur assemble sans modèle une simulation de chaîne logistique, et quatre joueurs la jouent dans une usine en 3D. Tout ce qui suit est joué pour de vrai : même graine, même partie."
+  pitch:
+    kicker: "{company}"
+    title: "La partie de démonstration"
+    text: "{pitch}"
+  conclusion:
+    kicker: "Ce que la partie a fait pratiquer"
+    title: "Une partie, reproductible"
+    text: "Point de commande, choix du fournisseur, rendement en cascade, goulot et charge, maintenance préventive, OTIF. Un générateur sans modèle : la même graine redonne la même partie. Les personnages ne disent que les faits calculés par le moteur."
+
+sequences:
+  "1_introduction": "Introduction"
+  "2_lancement": "Lancement"
+  "3_deroulement": "Déroulement"
+  "4_imprevus": "Situations et décisions"
+  "5_resultats": "Résultats et performances"
+  "6_conclusion": "Conclusion"
+
+lines:
+  s1_suppliers: "Trois fournisseurs au choix : {suppliers}."
+  s1_bottleneck: "Le goulot de l'usine : {bottleneck}."
+  s1_goals: "Objectifs en 6 semaines : OTIF moyen d'au moins {otif_goal} %, TRS moyen d'au moins {trs_goal} %, aucune rupture de matière, trésorerie finale d'au moins {cash_goal} €."
+  s2_form: "Le formateur crée le jeu : pack usine, secteur industrie, trois modules (pilotage, production, maintenance), agent Direction."
+  s2_form_level: "Niveau équilibré, 6 semaines, aléas fréquents, un produit, deux lignes, de 2 à 6 joueurs."
+  s2_form_seed: "Option avancée : la graine. Avec la graine 33, la même partie sera générée à chaque fois."
+  s2_generated: "Jeu généré : {company}. Le moteur a déjà joué la partie en pilote automatique : c'est la référence à battre."
+  s2_session: "Le formateur ouvre une session : un code d'accès à donner aux joueurs."
+  s2_join: "Les joueurs rejoignent la salle avec le code {code}."
+  s2_roles: "Quatre joueurs : le plan à quatre rôles s'affiche, chacun prend le sien. Un rôle tenu n'a plus de pilote automatique."
+  s2_start: "Le formateur lance la partie : semaine 1, avec ses alertes."
+  s3_advance: "Les quatre joueurs sont prêts : le formateur fait avancer la semaine (cinq jours simulés)."
+  s3_result: "Semaine {week} simulée : OTIF {otif} %, TRS {trs} %, {stockouts} rupture, trésorerie {cash} € (départ {cash0} €)."
+  s3_loop: "La boucle d'une semaine : aléa annoncé, décisions des joueurs, simulation, indicateurs."
+  s3_world: "Le monde se met à jour avec l'état de la semaine : stocks, lignes, machines et personnages."
+  s5_open: "Le débrief du moteur : indicateurs finaux et verdicts, courbes par semaine, aléas, journal des décisions, notions et sources."
+  s5_scroll: "Les cinq critères sont atteints. Trésorerie de {cash0} € à {cash} €."
+  s5_hasard: "La leçon du moteur est lue telle quelle : l'écart sur les pannes du goulot reste dans les variations du hasard."
+  s5_compare: "Pour comparaison, le pilote automatique finit à 124 128 € ; des joueurs passifs ratent tous les objectifs."
+  s6_world: "Fin de partie. La même graine redonne la même partie."
+  turn_switch: "Poste de {name} ({role})"
+  turn_ready: "{name} se déclare prêt."
+  api_turn: "{role} joue depuis son poste : {why}"
+  api_turn_remote: "{role}, sur un second PC (décision transmise au serveur de la partie) : {why}"
+  remote_join: "Un joueur rejoint la partie depuis un second PC : {role}."
+  decision: "{role} : {why}"
+  no_action: "Sans action cette semaine : {text}"
+
+# Introduction de chaque semaine (4 à 7 : situations et décisions)
+weeks:
+  "1": "Semaine 1, sans aléa. Alerte : matière à 9 palettes pour un point de commande à 13."
+  "2": "Semaine 2, pic de demande : commandes exceptionnelles du client, +15 %. Le goulot devient la contrainte."
+  "3": "Semaine 3, perturbations routières : +25 % de risque de retard. Le stock couvre près de 4 jours : un jour de retard passe."
+  "4": "Semaine 4, hausse de l'acier de 10 %. Le prix est figé à la commande : on commande au prix d'avant."
+  "5": "Semaine 5, sans aléa, en accéléré : un seul camion suffit."
+  "6": "Semaine 6, vague de chaleur : pannes 40 % plus fréquentes. Dernière semaine : pas de stock fini inutile."
+
+# Qui est filmé par l'interface (tablette, monde 3D) avant le passage à la semaine suivante ; les autres rôles jouent par
+# l'API. `ask` : questions réelles aux personnages (modèle de dialogue). Les décisions viennent du YAML de la partie.
+ui_plan:
+  "1":
+    before:
+      - role: responsable_maintenance
+      - role: ordonnanceur
+      - role: acheteur
+        ask:
+          - {npc: Claire, q: "Quels sont nos objectifs ?"}
+          - {npc: Inès, q: "Il nous reste combien de matière ?"}
+      - role: chef_de_ligne
+    after:
+      - role: responsable_maintenance
+        ask:
+          - {npc: Karim, q: "Quelle machine est tombée en panne cette semaine ?"}
+  "2":
+    before:
+      - role: chef_de_ligne
+      - role: ordonnanceur
+        ask:
+          - {npc: Sophie, q: "Où en est la demande cette semaine ?"}
+      - role: acheteur
+  "3":
+    before:
+      - role: acheteur
+        ask:
+          - {npc: Paul, q: "Quel est le risque de retard sur les livraisons ?"}
+  "4":
+    before:
+      - role: acheteur
+        ask:
+          - {npc: Paul, q: "Que se passe-t-il avec les prix de l'acier ?"}
+  "5":
+    before:
+      - role: acheteur
+  "6":
+    before:
+      - role: responsable_maintenance
+        ask:
+          - {npc: Karim, q: "Combien de pannes attendre cette semaine ?"}
+      - role: ordonnanceur

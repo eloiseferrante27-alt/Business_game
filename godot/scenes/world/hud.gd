@@ -354,6 +354,7 @@ func _render_station() -> void:
 func _action_form(parent: Node, module: Dictionary, action: Dictionary, enabled: bool) -> void:
 	parent.add_child(Ui.label(action["label"], 18))
 	var getters := {}
+	var controls := {}  # champ -> contrôle : lu par scenes/tools/demo_run pour saisir une valeur comme un joueur
 	for field: Dictionary in action["fields"]:
 		var row := Ui.vbox(parent, 2)  # légende au-dessus : une longue liste de choix tient sans élargir la tablette
 		var caption := Ui.label(field["label"], 0, Ui.MUTED)
@@ -367,6 +368,7 @@ func _action_form(parent: Node, module: Dictionary, action: Dictionary, enabled:
 			spin.editable = enabled
 			row.add_child(spin)
 			getters[field["id"]] = func() -> Variant: return int(spin.value)
+			controls[field["id"]] = spin
 		else:
 			var choices := _choices(field)
 			if choices.is_empty():  # facture, prêt ou dossier : rien à choisir pour l'instant
@@ -376,6 +378,7 @@ func _action_form(parent: Node, module: Dictionary, action: Dictionary, enabled:
 			var select := OptionButton.new()
 			select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			select.clip_text = true
+			select.fit_to_longest_item = false  # sinon la liste la plus longue élargit la tablette
 			var current: Variant = _current(field["id"])
 			for i in choices.size():
 				select.add_item(choices[i][1])
@@ -384,8 +387,12 @@ func _action_form(parent: Node, module: Dictionary, action: Dictionary, enabled:
 			select.disabled = not enabled
 			row.add_child(select)
 			getters[field["id"]] = func() -> Variant: return choices[select.selected][0]
+			select.set_meta("ids", choices.map(func(choice: Array) -> Variant: return choice[0]))
+			controls[field["id"]] = select
 	var submit := Ui.button("Valider", func() -> void: _act(module["id"], action["id"], getters))
 	submit.disabled = not enabled
+	submit.set_meta("act", [module["id"], action["id"]])
+	submit.set_meta("controls", controls)
 	parent.add_child(submit)
 
 

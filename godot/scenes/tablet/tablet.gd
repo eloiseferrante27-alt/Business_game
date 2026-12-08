@@ -302,7 +302,10 @@ func _render_alerts(state: Dictionary) -> void:
 			button.tooltip_text = reason
 			row.add_child(button)
 			if not reason.is_empty():
-				row.add_child(Ui.label(reason, 0, Ui.MUTED))
+				var why := Ui.label(reason, 0, Ui.MUTED, true)
+				why.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				why.custom_minimum_size.x = 120
+				row.add_child(why)
 
 
 func _cards(panels: Array, state: Dictionary) -> void:

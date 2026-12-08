@@ -41,6 +41,31 @@ static func make_theme() -> Theme:
 	return theme
 
 
+## Logo G-MIX (assets/branding) à la hauteur voulue ; `inverse` pour un fond Forêt. Absent : étiquette vide.
+static func logo(height: float, inverse := false) -> Control:
+	var path := "res://assets/branding/gmix-logo-inverse.svg" if inverse else "res://assets/branding/gmix-logo.svg"
+	var texture := load(path) as Texture2D if ResourceLoader.exists(path) else null
+	if texture == null:
+		return Control.new()
+	var node := TextureRect.new()
+	node.texture = texture
+	node.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	node.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	node.custom_minimum_size = Vector2(height * texture.get_width() / maxf(texture.get_height(), 1.0), height)
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return node
+
+
+## Thème du contexte connexion de la charte : fond Forêt et action Pousse (palette `gmix_dark`).
+## Le thème retourné ne change pas la palette des autres écrans.
+static func make_forest_theme() -> Theme:
+	var previous := UiTokens.palette_id
+	UiTokens.use("gmix_dark")
+	var forest := make_theme()
+	UiTokens.use(previous)
+	return forest
+
+
 ## Police déposée dans assets/fonts (absente : null, donc police par défaut).
 static func _font(path: String) -> Font:
 	return load(path) as Font if ResourceLoader.exists(path) else null
