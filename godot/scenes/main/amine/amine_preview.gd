@@ -2,6 +2,7 @@ class_name GmixAminePreview
 extends SubViewportContainer
 ## Native viewer of the actual Three.js geometry. No browser or simulation runs here.
 signal zone_selected(id: String)
+var compact_labels := false
 const DIRECTORY := "res://assets/amine_world/"
 const ASSETS := {
 	"prop_machine": "machine", "prop_cnc_machine": "machine", "prop_production_line": "machine",
@@ -49,13 +50,14 @@ var _selected := ""
 var _selection: Node3D
 var _played: Array = []
 var _sprites: Array[Sprite3D] = []
+var _labels: Array[Label3D] = []
 var placed_refs: Dictionary = {}
 var rendered_vertices := 0
 var rendered_surfaces := 0
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(0, 440)
+	custom_minimum_size = Vector2(0, 300)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -64,6 +66,7 @@ func _ready() -> void:
 	_viewport.size = Vector2i(1100, 440)
 	_viewport.msaa_3d = Viewport.MSAA_2X
 	add_child(_viewport)
+	_viewport.size_changed.connect(_update_label_sizes)
 	_root = Node3D.new()
 	_viewport.add_child(_root)
 	var environment := WorldEnvironment.new()
@@ -115,6 +118,8 @@ func focus_zone(id: String) -> void:
 
 func select_zone(id: String) -> void:
 	_selected = id
+	for label: Label3D in _labels:
+		label.visible = not compact_labels or label.get_meta("zone_id") == id
 	if _selection != null:
 		_selection.queue_free()
 	_selection = Node3D.new()
@@ -272,6 +277,7 @@ func _rebuild() -> void:
 	_content = Node3D.new()
 	_root.add_child(_content)
 	_sprites = []
+	_labels = []
 	placed_refs = {}
 	_zones = []
 	if not _spec.get("world", {}).get("objects", []).is_empty():
@@ -282,6 +288,7 @@ func _rebuild() -> void:
 	for zone: Dictionary in _zones:
 		var area: Array = zone["area"]
 		var label := Label3D.new()
+		label.set_meta("zone_id", zone["id"])
 		label.text = LABELS.get(zone.get("source_id",zone["id"]), LABELS.get(zone["id"], str(zone.get("label", zone["id"].replace("_", " ")))))
 		if not _played.is_empty():
 			label.text += " · " + ("Joué" if _played.has(zone["id"]) else "IA")
@@ -295,8 +302,15 @@ func _rebuild() -> void:
 		label.no_depth_test = true
 		label.position = Vector3((area[0]+area[2])/2.0, 2.5, (area[1]+area[3])/2.0)
 		_content.add_child(label)
+		_labels.append(label)
 	select_zone(_selected)
+	_update_label_sizes()
 	_update_camera()
+
+
+func _update_label_sizes() -> void:
+	for label: Label3D in _labels:
+		label.pixel_size = 0.0006 * 720.0 / maxf(_viewport.size.y, 1)
 
 
 func _batch_meshes() -> void:
@@ -348,6 +362,7 @@ func _build_original() -> void:
 		var z: Dictionary = _data["zones"][id]
 		_zones.append({"id":ZONE_IDS.get(id,id), "source_id":id, "label":z.get("title",ZONE_IDS.get(id,id).replace("_"," ")), "area":[z["x"]-z["w"]/2.0,z["z"]-z["d"]/2.0,z["x"]+z["w"]/2.0,z["z"]+z["d"]/2.0]})
 	for source: Dictionary in _data["tree"]["children"]:
+		if source.get("asset") == "panneau_bloc": continue  # Native zone labels replace the original signs.
 		var p: Array = source["position"]
 		# Production rows come from the source renderer; omit rows above the chosen count.
 		var row := -1

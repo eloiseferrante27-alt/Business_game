@@ -370,6 +370,8 @@ func _action_form(parent: Node, module: Dictionary, action: Dictionary, enabled:
 			var select := OptionButton.new()
 			select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			select.clip_text = true
+			select.fit_to_longest_item = false
+			select.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			var current: Variant = _current(field["id"])
 			for i in choices.size():
 				select.add_item(choices[i][1])

@@ -89,7 +89,12 @@ func _run() -> void:
 	for text in str(_args.get("sizes", SIZES)).split(","):
 		var parts := text.split("x")
 		await _resize(Vector2i(int(parts[0]), int(parts[1])))
-		if _args.has("only-ai"):
+		if _args.has("only-schema"):
+			await _become("admin")
+			await _show("home")
+			await _wait_lists(_screen())
+			await _design_screens(_screen())
+		elif _args.has("only-ai"):
 			await _become("admin")
 			await _show("home")
 			await _wait_lists(_screen())
@@ -257,6 +262,22 @@ func _design_screens(home: Control) -> void:
 	mode.item_selected.emit(1)
 	await _frames(2)
 	await _look("07e-conception-brief")
+	var schema := home.get("_schema") as GmixWorldSchema
+	var scroll := (home.get("_design") as Control).get_parent() as ScrollContainer
+	scroll.scroll_vertical = int(schema.position.y)
+	await _look("07e-maquette-amine")
+	schema.call("_expand_preview")
+	await _look("07e-maquette-agrandie")
+	for child: Node in schema.get_children():
+		if child is Window:
+			child.queue_free()
+	await _frames(2)
+	var generated_spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://scenes/tools/fixtures/usine_spec.json"))
+	schema.show_spec(generated_spec)
+	await _frames(4)
+	await _look("07e-maquette-plan-godot")
+	schema.show_spec({})
+	scroll.scroll_vertical = 0
 	(home.get("_brief") as TextEdit).text = LONG_NAME + ". " + LONG_PROMPT
 	var demo_game := {"id": "demo", "title": LONG_NAME}
 	home.call("_design_show", {"status": "queued", "stage": "brief", "progress": 0})

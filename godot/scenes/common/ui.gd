@@ -38,6 +38,8 @@ static func make_theme() -> Theme:
 	_style_tabs(theme)
 	_style_popups(theme)
 	_style_scrollbars(theme)
+	for state in ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color"]:
+		theme.set_color(state, "LinkButton", ACCENT)
 	var rule := StyleBoxLine.new()
 	rule.color = EDGE
 	rule.thickness = 1
@@ -47,12 +49,22 @@ static func make_theme() -> Theme:
 	return theme
 
 
+## Contexte Lecteur/connexion de la charte : fond Forêt et action Pousse.
+## Le thème retourné ne change pas la palette des autres écrans.
+static func make_forest_theme() -> Theme:
+	var previous := UiTokens.palette_id
+	UiTokens.use("gmix_dark")
+	var forest := make_theme()
+	UiTokens.use(previous)
+	return forest
+
+
 ## Police déposée dans assets/fonts (absente : null, donc police par défaut).
 static func _font(path: String) -> Font:
 	return load(path) as Font if ResourceLoader.exists(path) else null
 
 
-## Titres en Manrope (`label` dès HEADING_FROM px), étiquettes en DM Mono (`theme_type_variation = "MonoLabel"`), corps en DM Sans.
+## Inter Display pour les titres, Inter Regular/Semibold pour le corps et les étiquettes.
 static func _style_fonts(theme: Theme) -> void:
 	theme.add_type("HeadingLabel")
 	theme.set_type_variation("HeadingLabel", "Label")
@@ -63,6 +75,11 @@ static func _style_fonts(theme: Theme) -> void:
 		theme.set_font("font", "HeadingLabel", display)
 		theme.set_font("font", "TabContainer", display)
 		theme.set_font("title_font", "Window", display)
+	theme.set_color("font_color", "HeadingLabel", UiTokens.HEADING)
+	theme.set_color("font_color", "MonoLabel", UiTokens.LIME)
+	theme.add_type("DisplayLabel")
+	theme.set_type_variation("DisplayLabel", "HeadingLabel")
+	theme.set_font("font", "DisplayLabel", _font(UiTokens.FONT_DISPLAY_BLACK))
 	var mono := _font(UiTokens.FONT_MONO)
 	if mono != null:
 		theme.set_font("font", "MonoLabel", mono)
@@ -89,9 +106,9 @@ static func _box(bg: Color, radius: int, border: Color, border_width: int, margi
 static func _style_buttons(theme: Theme) -> void:
 	var pad := UiTokens.CONTROL_PAD
 	var radius := UiTokens.RADIUS_CONTROL
-	var hover_edge := Color(UiTokens.LIME, 0.55)
+	var hover_edge := UiTokens.CONTROL_EDGE if UiTokens.palette_id.begins_with("gmix") else Color(UiTokens.LIME, 0.55)
 	var states := {
-		"normal": [UiTokens.BUTTON, EDGE],
+		"normal": [UiTokens.BUTTON, UiTokens.CONTROL_EDGE],
 		"hover": [UiTokens.BUTTON_HOVER, hover_edge],
 		"pressed": [UiTokens.BUTTON_PRESSED, UiTokens.LIME],
 		"hover_pressed": [UiTokens.BUTTON_PRESSED, UiTokens.LIME],
@@ -106,20 +123,20 @@ static func _style_buttons(theme: Theme) -> void:
 		theme.set_color(key, "Button", TEXT)
 	theme.set_color("font_disabled_color", "Button", UiTokens.TEXT_OFF)
 	for key in ["icon_normal_color", "icon_focus_color", "icon_pressed_color", "icon_hover_color", "icon_hover_pressed_color"]:
-		theme.set_color(key, "Button", TEXT)
+		theme.set_color(key, "Button", UiTokens.HEADING)
 	theme.set_color("icon_disabled_color", "Button", UiTokens.TEXT_OFF)
 	theme.set_constant("icon_max_width", "Button", 20)
 	theme.set_constant("h_separation", "Button", 8)
-	# Bouton de l'action principale d'un écran (`Ui.button(…, true)`) : lime plein, texte vert foncé.
+	# Action principale : Forêt sur écran clair ; Pousse dans le contexte Forêt.
 	theme.add_type("PrimaryButton")
 	theme.set_type_variation("PrimaryButton", "Button")
-	var primary := {"normal": UiTokens.LIME, "hover": UiTokens.LIME_HOVER, "pressed": UiTokens.LIME_PRESSED, "hover_pressed": UiTokens.LIME_PRESSED}
+	var primary := {"normal": UiTokens.PRIMARY, "hover": UiTokens.PRIMARY_HOVER, "pressed": UiTokens.PRIMARY_PRESSED, "hover_pressed": UiTokens.PRIMARY_PRESSED}
 	for state: String in primary:
-		theme.set_stylebox(state, "PrimaryButton", _box(primary[state], radius, UiTokens.LIME_PRESSED, 1, pad.x, pad.y))
+		theme.set_stylebox(state, "PrimaryButton", _box(primary[state], radius, UiTokens.PRIMARY_PRESSED, 1, pad.x, pad.y))
 	for key in ["font_color", "font_focus_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]:
-		theme.set_color(key, "PrimaryButton", UiTokens.ON_LIME)
+		theme.set_color(key, "PrimaryButton", UiTokens.PRIMARY_TEXT)
 	for key in ["icon_normal_color", "icon_focus_color", "icon_pressed_color", "icon_hover_color", "icon_hover_pressed_color"]:
-		theme.set_color(key, "PrimaryButton", UiTokens.ON_LIME)
+		theme.set_color(key, "PrimaryButton", UiTokens.PRIMARY_TEXT)
 	# Cases à cocher : sans cadre de bouton (leur type hérite sinon des styles de Button).
 	var plain := StyleBoxEmpty.new()
 	plain.content_margin_left = 4
@@ -140,20 +157,43 @@ static func _style_buttons(theme: Theme) -> void:
 static func _style_fields(theme: Theme) -> void:
 	var pad := UiTokens.FIELD_PAD
 	var radius := UiTokens.RADIUS_CONTROL
-	theme.set_stylebox("normal", "LineEdit", _box(FIELD, radius, EDGE, 1, pad.x, pad.y))
+	theme.set_stylebox("normal", "LineEdit", _box(FIELD, radius, UiTokens.CONTROL_EDGE, 1, pad.x, pad.y))
 	theme.set_stylebox("focus", "LineEdit", _box(FIELD, radius, UiTokens.LIME, 2, pad.x, pad.y))
 	theme.set_stylebox("read_only", "LineEdit", _box(PANEL, radius, EDGE, 1, pad.x, pad.y))
 	theme.set_color("font_color", "LineEdit", TEXT)
 	theme.set_color("font_placeholder_color", "LineEdit", UiTokens.PLACEHOLDER)
 	theme.set_color("caret_color", "LineEdit", UiTokens.LIME)
 	theme.set_color("selection_color", "LineEdit", Color(UiTokens.LIME, 0.35))
-	theme.set_stylebox("normal", "TextEdit", _box(FIELD, radius, EDGE, 1, pad.x, pad.y))
+	theme.set_stylebox("normal", "TextEdit", _box(FIELD, radius, UiTokens.CONTROL_EDGE, 1, pad.x, pad.y))
 	theme.set_stylebox("focus", "TextEdit", _box(FIELD, radius, UiTokens.LIME, 2, pad.x, pad.y))
 	theme.set_stylebox("read_only", "TextEdit", _box(PANEL, radius, EDGE, 1, pad.x, pad.y))
 	theme.set_color("font_color", "TextEdit", TEXT)
 	theme.set_color("font_placeholder_color", "TextEdit", UiTokens.PLACEHOLDER)
 	theme.set_color("caret_color", "TextEdit", UiTokens.LIME)
 	theme.set_color("selection_color", "TextEdit", Color(UiTokens.LIME, 0.35))
+	# Les flèches natives grises sont trop pâles sur Papier : recoloration du masque, sans changer sa géométrie.
+	theme.set_icon("arrow", "OptionButton", _tinted_builtin_icon("arrow", "OptionButton", UiTokens.HEADING))
+	theme.set_constant("modulate_arrow", "OptionButton", 0)
+	for direction in ["up", "down"]:
+		for state in ["", "_hover", "_pressed", "_disabled"]:
+			var tint := UiTokens.MUTED if state == "_disabled" else UiTokens.HEADING
+			theme.set_icon(direction + state, "SpinBox", _tinted_builtin_icon(direction + state, "SpinBox", tint))
+			theme.set_color(direction + ("_icon_modulate" if state.is_empty() else state + "_icon_modulate"), "SpinBox", Color.WHITE)
+	theme.set_icon("updown", "SpinBox", _tinted_builtin_icon("updown", "SpinBox", UiTokens.HEADING))
+
+
+static func _tinted_builtin_icon(icon_name: String, kind: String, tint: Color) -> Texture2D:
+	var source := ThemeDB.get_default_theme().get_icon(icon_name, kind)
+	if source == null:
+		return null
+	var bitmap := source.get_image()
+	if bitmap == null:
+		return source
+	bitmap.convert(Image.FORMAT_RGBA8)
+	for y in bitmap.get_height():
+		for x in bitmap.get_width():
+			bitmap.set_pixel(x, y, Color(tint, bitmap.get_pixel(x, y).a))
+	return ImageTexture.create_from_image(bitmap)
 
 
 static func _style_tabs(theme: Theme) -> void:
@@ -220,8 +260,8 @@ static func _style_scrollbars(theme: Theme) -> void:
 		var track := _box(FIELD, 4, Color.TRANSPARENT, 0, 6 if kind == "VScrollBar" else 0, 6 if kind == "HScrollBar" else 0)
 		theme.set_stylebox("scroll", kind, track)
 		theme.set_stylebox("scroll_focus", kind, track)
-		theme.set_stylebox("grabber", kind, _box(EDGE.lightened(0.25), 4, Color.TRANSPARENT, 0, 0, 0))
-		theme.set_stylebox("grabber_highlight", kind, _box(EDGE.lightened(0.5), 4, Color.TRANSPARENT, 0, 0, 0))
+		theme.set_stylebox("grabber", kind, _box(UiTokens.CONTROL_EDGE if UiTokens.palette_id.begins_with("gmix") else EDGE.lightened(0.25), 4, Color.TRANSPARENT, 0, 0, 0))
+		theme.set_stylebox("grabber_highlight", kind, _box(UiTokens.LIME if UiTokens.palette_id.begins_with("gmix") else EDGE.lightened(0.5), 4, Color.TRANSPARENT, 0, 0, 0))
 		theme.set_stylebox("grabber_pressed", kind, _box(UiTokens.LIME, 4, Color.TRANSPARENT, 0, 0, 0))
 
 ## Texte d'interface. `wrap` : retour à la ligne automatique, la colonne prend la largeur disponible. La police n'est
@@ -235,9 +275,10 @@ static func label(text: String, font_size := 0, color := Color.WHITE, wrap := fa
 	if font_size > 0:
 		node.add_theme_font_size_override("font_size", maxi(font_size, MIN_FONT))
 		if font_size >= UiTokens.HEADING_FROM:
-			node.theme_type_variation = "HeadingLabel"  # titres en Manrope
+			node.theme_type_variation = "DisplayLabel" if font_size >= 28 else "HeadingLabel"
 	if color != Color.WHITE:
-		node.add_theme_color_override("font_color", color)
+		var ink := UiTokens.HEADING if font_size >= UiTokens.HEADING_FROM and color == ACCENT else color
+		node.add_theme_color_override("font_color", ink)
 	return node
 
 
@@ -275,7 +316,7 @@ static func empty_state(parent: Node, text: String, caption := "", action := Cal
 static func badge(text: String, color := Color.WHITE) -> PanelContainer:
 	var node := PanelContainer.new()
 	var ink := TEXT if color == Color.WHITE else color
-	node.add_theme_stylebox_override("panel", _box(Color(ink, 0.08), 4, Color.TRANSPARENT, 0, 8, 4))
+	node.add_theme_stylebox_override("panel", _box(PANEL if UiTokens.palette_id == "gmix" else Color(ink, 0.08), 4, EDGE, 1, 8, 4))
 	node.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	node.add_child(label(text, MIN_FONT, ink))
 	return node

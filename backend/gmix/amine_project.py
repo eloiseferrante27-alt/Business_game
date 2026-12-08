@@ -10,12 +10,18 @@ import types
 from pathlib import Path
 from typing import Any
 
-from starlette.responses import PlainTextResponse
+from starlette.responses import FileResponse, PlainTextResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from gmix.settings import REPO_ROOT
 
 SOURCE_APP = REPO_ROOT / "integrations" / "amine" / "source" / "backend" / "app"
+BRANDING_DIR = REPO_ROOT / "integrations" / "amine" / "branding"
+BRANDING_FILES = {
+    "charter.css", "Inter-Regular.ttf", "Inter-SemiBold.ttf", "InterDisplay-Bold.ttf",
+    "InterDisplay-Black.ttf", "OFL-Inter.txt", "Inter-SOURCE.txt",
+    "gmix-logo.svg", "gmix-logo-inverse.svg", "gmix-symbol.svg",
+}
 _PATH = re.compile(r"(?P<quote>[\"'`])(?P<path>/(?:api|static|tablet)(?=[/\"'`#?]))")
 
 
@@ -25,6 +31,12 @@ def localize_links(body: str, prefix: str) -> str:
     for quote in ('"', "'", '\\"', "\\'"):
         body = body.replace(f"href={quote}/{quote}", f"href={quote}{prefix}/{quote}")
     return body
+
+
+def brand_html(body: str, prefix: str) -> str:
+    """Apply the current visual charter without editing imported application files."""
+    stylesheet = f'<link rel="stylesheet" href="{prefix}/_branding/charter.css" data-gmix-charter="2026">'
+    return re.sub(r"</head\s*>", lambda match: stylesheet + "\n" + match[0], body, count=1, flags=re.IGNORECASE)
 
 
 class AmineProject:
@@ -52,17 +64,26 @@ class AmineProject:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             return
+        prefix = scope.get("root_path", "/amine").rstrip("/")
+        path = scope["path"]
+        relative_path = path[len(prefix):] if prefix and path.startswith(prefix + "/") else path
+        if relative_path.startswith("/_branding/"):
+            filename = relative_path.removeprefix("/_branding/")
+            asset = BRANDING_DIR / filename
+            if filename not in BRANDING_FILES or not asset.is_file():
+                await PlainTextResponse("Habillage indisponible.", status_code=404)(scope, receive, send)
+                return
+            await FileResponse(asset)(scope, receive, send)
+            return
         if not (self.source / "main.py").is_file():
             await PlainTextResponse("Projet Amine indisponible dans cette installation.", status_code=503)(
                 scope, receive, send
             )
             return
         app = self._load()
-        prefix = scope.get("root_path", "/amine").rstrip("/")
-        path = scope["path"]
         transformed_asset = path.endswith((".js", ".css", ".html")) and not path.endswith("three.module.js")
-        head_asset = scope["method"] == "HEAD" and transformed_asset
-        if transformed_asset:
+        head_asset = scope["method"] == "HEAD" and (transformed_asset or relative_path in {"/", "/tablet", "/tablet/"})
+        if transformed_asset or head_asset:
             # Les plages et validateurs du fichier original ne décrivent pas le corps adapté.
             scope = dict(scope)
             scope["headers"] = [
@@ -91,8 +112,11 @@ class AmineProject:
                 chunks.append(message.get("body", b""))
                 if message.get("more_body", False):
                     return
-                body = localize_links(b"".join(chunks).decode("utf-8"), prefix).encode("utf-8")
                 assert start is not None
+                text = localize_links(b"".join(chunks).decode("utf-8"), prefix)
+                if "text/html" in dict(start["headers"]).get(b"content-type", b"").decode():
+                    text = brand_html(text, prefix)
+                body = text.encode("utf-8")
                 start["headers"] = [
                     (key, value)
                     for key, value in start["headers"]

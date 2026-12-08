@@ -64,6 +64,13 @@ var _roles_offered: Array = []
 func _ready() -> void:
 	var column := Ui.vbox(Ui.screen_margin(self), 14)
 	var header := Ui.hbox(column)
+	var brand := TextureRect.new()
+	brand.texture = load("res://assets/branding/gmix-logo.svg")
+	brand.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	brand.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	brand.custom_minimum_size = Vector2(184, 82)
+	brand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_child(brand)
 	var hello := Ui.vbox(header, 2)
 	hello.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hello.add_child(Ui.label("Bonjour %s" % Api.user.get("display_name", ""), 28, Color.WHITE, true))

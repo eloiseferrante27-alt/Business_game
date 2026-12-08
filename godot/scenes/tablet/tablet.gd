@@ -75,8 +75,8 @@ func _ready() -> void:
 	bezel.border_color = UiTokens.EDGE
 	bezel.set_border_width_all(3)
 	bezel.set_content_margin_all(14)
-	bezel.shadow_color = Color(Color.BLACK, 0.5)
-	bezel.shadow_size = 18
+	bezel.shadow_color = Color(UiTokens.FORET, 0.14)
+	bezel.shadow_size = 12
 	shell.add_theme_stylebox_override("panel", bezel)
 	margin.add_child(shell)
 	var column := Ui.vbox(shell, 10)

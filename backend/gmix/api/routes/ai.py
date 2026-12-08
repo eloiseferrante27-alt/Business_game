@@ -1,12 +1,14 @@
 """Configuration IA par l'administrateur : enregistrement, modèles et essai réel avant utilisation."""
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 
 from gmix.api.auth import require_roles
 from gmix.db.models import User, UserRole
+from gmix.llm import model_library
 from gmix.llm.configuration import (
     AIConfiguration,
     AIConfigurationUpdate,
@@ -75,7 +77,18 @@ async def models(body: AIConfigurationUpdate, user: Admin) -> dict[str, Any]:
             data = response.json()
             entries = data.get("models" if ollama else "data", [])
             names = sorted({row["name" if ollama else "id"] for row in entries})
-            return {"models": names}
+            return {
+                "models": names,
+                "details": [
+                    {
+                        "id": row.get("name", row.get("id", "")),
+                        "size": row.get("size", 0),
+                        "parameters": (row.get("details") or {}).get("parameter_size", ""),
+                        "quantization": (row.get("details") or {}).get("quantization_level", ""),
+                    }
+                    for row in entries
+                ],
+            }
     except (httpx.HTTPError, OllamaError, ValueError, KeyError, TypeError) as exc:
         raise connection_error(exc) from None
 
@@ -116,3 +129,76 @@ async def test_connection(body: AIConfigurationUpdate, user: Admin) -> dict[str,
         raise connection_error(exc) from None
     finally:
         await client.aclose()
+
+
+class DownloadRequest(BaseModel):
+    configuration: AIConfigurationUpdate
+    model: str = Field(min_length=1, max_length=256)
+
+
+@router.get("/model-catalog")
+async def model_catalog(
+    user: Admin, source: Literal["ollama", "huggingface"] = "ollama", query: str = Query(default="", max_length=100)
+) -> dict:
+    try:
+        if source == "huggingface":
+            return {"models": await model_library.search_huggingface(query.strip())}
+        rows = [row for row in model_library.SUGGESTIONS if query.lower().strip() in row["id"].lower()]
+        if not rows and query.strip():
+            # Le registre Ollama n'expose pas une API publique de recherche : nom exact accepté.
+            import re
+
+            name = query.strip()
+            if re.fullmatch(model_library.OLLAMA_PATTERN, name) and ".." not in name and not name.endswith("cloud"):
+                rows = [
+                    {
+                        "id": name,
+                        "label": name,
+                        "size": 0,
+                        "note": "Nom exact · disponibilité à vérifier au téléchargement",
+                    }
+                ]
+        return {"models": rows}
+    except model_library.LibraryError as exc:
+        raise HTTPException(400, str(exc)) from None
+    except (httpx.HTTPError, ValueError, TypeError):
+        raise HTTPException(502, "Hugging Face est indisponible. Réessayez plus tard.") from None
+
+
+@router.get("/model-files")
+async def model_files(user: Admin, repo: str = Query(min_length=3, max_length=200)) -> dict:
+    try:
+        return {"models": await model_library.huggingface_files(repo)}
+    except model_library.LibraryError as exc:
+        raise HTTPException(400, str(exc)) from None
+    except (httpx.HTTPError, ValueError, TypeError):
+        raise HTTPException(502, "Impossible de lire les fichiers du dépôt Hugging Face.") from None
+
+
+@router.post("/downloads", status_code=202)
+async def start_download(body: DownloadRequest, user: Admin) -> dict:
+    config = merge_configuration(body.configuration)
+    if config.provider != "ollama":
+        raise HTTPException(400, "Le téléchargement nécessite un serveur Ollama.")
+    validate_active(config)
+    try:
+        await model_library.validate_download(body.model)
+        return model_library.manager.start(body.model, config).public()
+    except model_library.LibraryError as exc:
+        raise HTTPException(400, str(exc)) from None
+    except (httpx.HTTPError, ValueError, TypeError):
+        raise HTTPException(502, "Impossible de vérifier le modèle auprès du catalogue.") from None
+
+
+@router.get("/downloads")
+async def downloads(user: Admin) -> dict:
+    return {"downloads": [job.public() for job in reversed(list(model_library.manager.jobs.values()))]}
+
+
+@router.post("/downloads/{job_id}/cancel")
+async def cancel_download(job_id: str, user: Admin) -> dict:
+    job = model_library.manager.jobs.get(job_id)
+    if job is None:
+        raise HTTPException(404, "Suivi expiré. Actualisez les modèles installés avant de relancer le téléchargement.")
+    model_library.manager.cancel(job)
+    return job.public()

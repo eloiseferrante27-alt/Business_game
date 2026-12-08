@@ -90,9 +90,11 @@ func _render() -> void:
 		var toolbar := Ui.flow(_diagram, 8)
 		toolbar.add_child(Ui.label("Maquette 3D", 20, Ui.ACCENT))
 		toolbar.add_child(Ui.button("Vue d'ensemble", func() -> void: _preview.reset_view()))
+		toolbar.add_child(Ui.button("Agrandir", _expand_preview))
 		toolbar.add_child(Ui.button("Atelier Amine", func() -> void: OS.shell_open(AppConfig.api_base_url + "/amine/")))
-		toolbar.add_child(Ui.label("Glisser : tourner · molette : zoom · clic : sélectionner", 14, Ui.MUTED))
 		_preview = GmixAminePreview.new()
+		_preview.compact_labels = true
+		_preview.tooltip_text = "Glisser : tourner · molette : zoom · clic : sélectionner"
 		_diagram.add_child(_preview)
 		_preview.zone_selected.connect(func(id: String) -> void:
 			_selected = id
@@ -153,12 +155,33 @@ func _render() -> void:
 		var choices: Array = site["distances"]
 		var classes: Dictionary = _pack["world"]["distance_classes"]
 		var select := Ui.select(choices.map(func(c: String) -> String: return classes.get(c, c)))
+		select.custom_minimum_size.x = 220
 		select.selected = choices.find(_values["network"].get(site["id"], site["default"]))
 		select.item_selected.connect(func(i: int) -> void:
 			var network: Dictionary = _values["network"].duplicate()
 			network[site["id"]] = choices[i]
 			_change("network", network))
 		settings.add_child(select)
+
+
+func _expand_preview() -> void:
+	var dialog := Window.new()
+	dialog.title = "Maquette 3D"
+	dialog.transient = true
+	dialog.exclusive = true
+	add_child(dialog)
+	var box := VBoxContainer.new()
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dialog.add_child(box)
+	var preview := GmixAminePreview.new()
+	preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(preview)
+	preview.configure(_spec, int(_values.get("options", {}).get("lines", 2)), _values["modules"])
+	var actions := Ui.flow(box)
+	actions.add_child(Ui.button("Vue d'ensemble", preview.reset_view))
+	actions.add_child(Ui.button("Fermer", dialog.queue_free))
+	dialog.close_requested.connect(dialog.queue_free)
+	dialog.popup_centered_clamped(Vector2i(1120, 680), 0.9)
 
 
 ## [[titre, ids des blocs]] : les bâtiments de la spec s'ils correspondent au nombre choisi, sinon un seul bloc « Usine ».
