@@ -19,6 +19,8 @@ const HELP_THIRD := "ZQSD (WASD en QWERTY) : se déplacer · Maj : courir · Esp
 const HINT := "T : tablette · V : changer de vue · Échap : menu · aide complète dans la tablette"
 const TALK_TIMEOUT_S := 90.0  # premier message : le modèle de dialogue peut devoir se charger en VRAM
 const SOURCE_KEYS := {"offers": "component_id", "lines": "id", "products": "id"}
+const FINANCE_STATE_SOURCES := ["receivables", "payables"]  # state.finance (public)
+const FINANCE_SPEC_SOURCES := ["loan_offers", "investments"]  # spec.finance
 const HUD_FONT := 16  # indicateurs et semaine : l'atelier reste visible derrière
 const GLASS_ALPHA := UiTokens.GLASS_ALPHA  # panneaux du bandeau : lisibles, mais ils laissent deviner l'atelier
 const MENU_WIDTH := 320
@@ -332,20 +334,21 @@ func _render_station() -> void:
 		if _station["kind"] != "ecran_kpi" and _station["kind"] != "rack_produit":
 			_station_actions.add_child(Ui.label("Poste géré automatiquement.", 0, Ui.MUTED, true))
 		return
-	var running: bool = state.get("status") == "running"
 	for module: Dictionary in spec.get("modules", []):
 		if not module["id"] in module_ids:
 			continue
 		var box := Ui.vbox(Ui.panel(_station_actions), 6)
 		box.add_child(Ui.label(module["title"], 20, Ui.ACCENT))
 		box.tooltip_text = str(module["description"])
-		var blocked := _blocked_reason(module)
-		if not running:
-			blocked = "Les actions s'ouvrent quand le formateur lance la partie." if state.get("status") == "waiting" else "Partie terminée."
-		if not blocked.is_empty():
-			box.add_child(Ui.label(blocked, 0, Ui.WARN, true))
-		for action: Dictionary in module["actions"]:
-			_action_form(box, module, action, blocked.is_empty())
+		var reasons: Array = module["actions"].map(func(action: Dictionary) -> String: return _blocked_reason(module, action))
+		# Une seule raison commune : dite une fois sous le titre ; sinon (rôles à actions réparties) sous chaque action.
+		var common: String = reasons[0] if not reasons.is_empty() and reasons.all(func(reason: String) -> bool: return reason == reasons[0]) else ""
+		if not common.is_empty():
+			box.add_child(Ui.label(common, 0, Ui.WARN, true))
+		for i in module["actions"].size():
+			if common.is_empty() and not reasons[i].is_empty():
+				box.add_child(Ui.label(reasons[i], 0, Ui.WARN, true))
+			_action_form(box, module, module["actions"][i], reasons[i].is_empty())
 
 
 ## Formulaire d'une action à partir de ses champs (spec.modules[].actions[].fields) : liste de choix ou nombre.
@@ -367,6 +370,10 @@ func _action_form(parent: Node, module: Dictionary, action: Dictionary, enabled:
 			getters[field["id"]] = func() -> Variant: return int(spin.value)
 		else:
 			var choices := _choices(field)
+			if choices.is_empty():  # facture, prêt ou dossier : rien à choisir pour l'instant
+				row.add_child(Ui.label("Aucun choix possible pour l'instant.", 0, Ui.MUTED, true))
+				enabled = false
+				continue
 			var select := OptionButton.new()
 			select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			select.clip_text = true
@@ -390,9 +397,15 @@ func _choices(field: Dictionary) -> Array:
 	var source: Variant = field.get("source")
 	if source == null:
 		return field["options"].map(func(option: Dictionary) -> Array: return [option["id"], option["label"]])
-	var items: Array = Session.spec().get(source, [])
+	if source in FINANCE_STATE_SOURCES:  # créances et dettes : l'état de la partie ; offres et dossiers : la spec
+		var dues: Array = Session.state().get("finance", {}).get(source, [])
+		return dues.map(func(due: Dictionary) -> Array: return [due["id"], "%s : %s, échéance S%d%s" % [due["counterparty"], GameText.money(due["amount"]), int(due["due_week"]), " (en retard)" if due["status"] == "en_retard" else ""]])
+	var items: Array = Session.spec().get("finance", {}).get(source, []) if source in FINANCE_SPEC_SOURCES else Session.spec().get(source, [])
+	if source == "investments":  # l'API refuse un dossier déjà réalisé
+		var done: Array = Session.state().get("finance", {}).get("dossiers", []).filter(func(d: Dictionary) -> bool: return d.get("done", false)).map(func(d: Dictionary) -> Variant: return d["id"])
+		items = items.filter(func(item: Dictionary) -> bool: return not done.has(item["id"]))
 	var ref: Variant = _station.get("ref")
-	var local := items.filter(func(item: Dictionary) -> bool: return item.get(SOURCE_KEYS[source]) == ref)
+	var local := items.filter(func(item: Dictionary) -> bool: return SOURCE_KEYS.has(source) and item.get(SOURCE_KEYS[source]) == ref)
 	return (local if not local.is_empty() else items).map(
 		func(item: Dictionary) -> Array: return [item["id"], item.get("label", item.get("name", item["id"]))]
 	)
@@ -413,15 +426,13 @@ func _current(field_id: String) -> Variant:
 	return null
 
 
-## Seul le rôle du module agit (l'API tranche, ceci évite un aller-retour) ; le titulaire est nommé s'il y en a un.
-func _blocked_reason(module: Dictionary) -> String:
-	var reason := Session.module_block(str(module["id"]))
-	if reason.is_empty() or Session.my_role().is_empty():
-		return reason
-	for member: Dictionary in Session.lobby.get("members", []):
-		if member.get("game_role") == module["role_id"]:
-			return "Revient à %s (%s) : allez en discuter." % [member["display_name"], GameText.role_title(Session.spec(), module["role_id"])]
-	return reason
+## Raison pour laquelle l'action est fermée : partie non en cours, ou action d'un autre rôle (l'API tranche, ceci évite
+## un aller-retour ; Session.action_block nomme le titulaire).
+func _blocked_reason(module: Dictionary, action: Dictionary) -> String:
+	var status: Variant = Session.state().get("status")
+	if status != "running":
+		return "Les actions s'ouvrent quand le formateur lance la partie." if status == "waiting" else "Partie terminée."
+	return Session.action_block(str(module["id"]), str(action["id"]))
 
 
 func _render_dialogue() -> void:
@@ -578,10 +589,7 @@ func _build_tablet() -> void:
 
 ## Formulaire d'une action de module dans la tablette : mêmes règles d'accès que le poste.
 func _tablet_action(parent: Node, module: Dictionary, action: Dictionary) -> void:
-	var state := Session.state()
-	var blocked := _blocked_reason(module)
-	if state.get("status") != "running":
-		blocked = "Les actions s'ouvrent quand le formateur lance la partie." if state.get("status") == "waiting" else "Partie terminée."
+	var blocked := _blocked_reason(module, action)
 	if not blocked.is_empty():
 		parent.add_child(Ui.label(blocked, 0, Ui.WARN, true))
 	_action_form(parent, module, action, blocked.is_empty())

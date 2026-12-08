@@ -1,0 +1,136 @@
+{
+ "week": 2,
+ "event": {
+  "id": "hausse_matieres",
+  "title": "Hausse de l'acier",
+  "description": "Les prix d'achat de la matière augmentent de 10 % ; les factures fournisseurs grossissent."
+ },
+ "briefings": {
+  "agent_fournisseur": {
+   "facts": [
+    "Cette semaine, hausse de l'acier : les prix d'achat de la matière augmentent de 10 % ; les factures fournisseurs grossissent.",
+    "1 commande(s) de matière en route, soit 6 palettes."
+   ],
+   "urgent": true,
+   "line": "Il faut agir : Cette semaine, hausse de l'acier : les prix d'achat de la matière augmentent de 10 % ; les factures fournisseurs grossissent."
+  },
+  "agent_reception": {
+   "facts": [
+    "Semaine passée : 2 camion(s) déchargé(s), 8 palettes.",
+    "Prochaine livraison attendue dans 1 jour(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_stock_mp": {
+   "facts": [
+    "Magasin : 5 palettes sur 24 places, 13 libres une fois comptées les 6 en commande."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_production": {
+   "facts": [
+    "Ligne 1 : 17 bons par heure mesurés pour 15,8 attendus.",
+    "1 ordre(s) de fabrication ouvert(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_qualite": {
+   "facts": [
+    "Semaine passée : 709 produits contrôlés, 87 rebuts."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_emballage": {
+   "facts": [
+    "Semaine passée : 155 cartons et 25 palettes.",
+    "Entrepôt PF : 4 palettes sur 20."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_maintenance": {
+   "facts": [
+    "M3 · Soudage des équerres a perdu 63 minutes en panne.",
+    "Semaine passée : 1 panne(s) au total.",
+    "M3 · Soudage des équerres : 1 panne(s) depuis le début, 1 attendue(s) sans entretien d'après son MTBF.",
+    "Pièces de rechange en stock : M1 · Découpe laser 3 ; M2 · Pliage 3 ; M3 · Soudage des équerres 3 ; M4 · Ébavurage et perçage 2.",
+    "Préventif : 1 fait(s), 0 non fait(s)."
+   ],
+   "urgent": true,
+   "line": "Il faut agir : M3 · Soudage des équerres a perdu 63 minutes en panne."
+  },
+  "agent_pilotage": {
+   "facts": [
+    "0 commande(s) ouverte(s), dont 0 en retard.",
+    "OTIF à 100 % (objectif 95 %), TRS à 85 % (objectif 80 %)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_entrepot_pf": {
+   "facts": [
+    "4 palettes en stock sur 20 places."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_client": {
+   "facts": [
+    "0 commande(s) attendue(s) chez nous."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_comptabilite": {
+   "facts": [
+    "1 facture(s) client à encaisser, 16 860 €.",
+    "DSO à 7 jours, DPO à 7 jours."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_bureau_daf": {
+   "facts": [
+    "Trésorerie de 8 287 €, trésorerie nette de 8 287 €.",
+    "BFR de 6,1 jours de CA, DSO de 7 jours, DPO de 7 jours.",
+    "Coût net du financement cumulé : 0 €.",
+    "Dossier « Modernisation du poste de soudage » : 15 000 € à investir, VAN de 4 964 € à 8 % ; Dossier « Découpe plus rapide » : 12 000 € à investir, VAN de 3 971 € à 8 %."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_banque": {
+   "facts": [
+    "Découvert autorisé de 4 000 €, utilisé à hauteur de 0 €.",
+    "Agios cumulés : 0 €.",
+    "Offres de crédit : Crédit de trésorerie à 3 mois à un taux nominal de 3,83 % par an, jusqu'à 52 000 € sur 12 semaines ; Prêt d'équipement sur 5 ans à un taux nominal de 3,72 % par an, jusqu'à 15 000 € sur 260 semaines."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_direction": {
+   "facts": [
+    "Cette semaine, hausse de l'acier : les prix d'achat de la matière augmentent de 10 % ; les factures fournisseurs grossissent.",
+    "Il reste 11 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 22 600 €."
+   ],
+   "urgent": true,
+   "line": "Attention : Cette semaine, hausse de l'acier : les prix d'achat de la matière augmentent de 10 % ; les factures fournisseurs grossissent."
+  }
+ },
+ "alerts": [
+  {
+   "id": "event:hausse_matieres",
+   "level": "info",
+   "department_id": null,
+   "module_id": null,
+   "text": "Aléa annoncé pour la semaine qui vient : Hausse de l'acier.",
+   "ref": null,
+   "action": null
+  }
+ ],
+ "forced": false
+}

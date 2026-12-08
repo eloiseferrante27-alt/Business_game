@@ -270,15 +270,17 @@ async def test_department_rights() -> None:
 
 
 @pytest.mark.integration
-async def test_designs_only_for_usine() -> None:
+async def test_designs_only_for_factory_packs() -> None:
     async with _world() as w:
         brief = "Former des étudiants au goulot et à la maintenance préventive."
         trainer, designs = w.heads["trainer"], "/api/v1/games/designs"
         refused = await w.client.post(designs, json={"pack": "atelier", "brief": brief}, headers=trainer)
         assert refused.status_code == 422 and refused.json()["detail"]["missing"] == []
-        assert "usine" in refused.json()["detail"]["message"]
+        assert "factory" in refused.json()["detail"]["message"]
         admin = await w.client.post(designs, json={"pack": "atelier", "brief": brief}, headers=w.heads["a"])
         assert admin.status_code == 403  # un joueur n'a pas accès
+        finance = await w.client.post(designs, json={"pack": "finance_entreprise", "brief": brief}, headers=trainer)
+        assert finance.status_code == 403  # audit a_signer : réservé à l'admin
         short = await w.client.post(designs, json={"pack": "usine", "brief": "trop court"}, headers=trainer)
         assert short.status_code == 422
 

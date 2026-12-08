@@ -333,6 +333,25 @@ events_levels:
   rares: {label: Aléas rares, probability: 0.25}
   frequents: {label: Aléas fréquents, probability: 0.5}
 
+# Alertes communes, lues par engine.common_alerts (les autres alertes de l'atelier sont écrites par engine._alerts).
+alerts:
+  - id: cash_negative
+    level: critical
+    department_id: null
+    module_id: finance
+    when: "trésorerie < 0 ; action « decouvert » du module finance s'il est joué"
+    text: "Trésorerie négative : {cash} €."
+    status: calibre
+    note: "Fait du moteur, sans seuil ; texte identique à l'ancien gabarit par défaut."
+  - id: event
+    level: info
+    department_id: null
+    module_id: null
+    when: "aléa tiré pour la semaine suivante"
+    text: "Aléa annoncé pour la semaine qui vient : {title}."
+    status: calibre
+    note: "Annonce une semaine à l'avance, règle du jeu (docs/game-design.md)."
+
 # Notions transmises par les agents et rappelées au débrief. `source` : fiche du corpus knowledge/supply-chain
 # (la citation exacte est lue dans son en-tête « > Source : ») ou `citation` écrite ici. `indicators` (ADR 0008) :
 # indicateurs du débrief (otif, trs, stockouts, cash) où la notion se voit, d'après les règles de gmix.game.engine
@@ -382,7 +401,7 @@ notions:
   rupture_de_stock:
     title: Rupture de stock
     text: Une rupture survient quand l'article manque en stock ; un stock de sécurité trop faible peut faire perdre des ventes et dégrader le niveau de service client.
-    source: wikipedia-en-safety-stock   # « too little safety stock can result in lost sales », « improves the customer-service level » ; la fiche fr ne dit ni l'un ni l'autre (19/11/2026)
+    source: wikipedia-en-safety-stock   # l.7 « out of stock », l.9 « too little safety stock can result in lost sales », l.13 « improves the customer-service level » (relu le 07/12/2026 : « peut faire perdre », pas « la vente est perdue ») ; la fiche fr ne dit ni l'un ni l'autre
     indicators: [stockouts, otif]
   otif:
     title: OTIF (à l'heure et complet)

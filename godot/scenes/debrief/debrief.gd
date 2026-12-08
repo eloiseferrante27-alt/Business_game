@@ -27,6 +27,8 @@ static func show_window(parent: Node, title: String, entries: Array, group_id :=
 ## Débrief comparé d'un groupe ; renvoie le message d'erreur (vide si la fenêtre s'est ouverte).
 static func show_group(parent: Node, group_id: String) -> String:
 	var res: Dictionary = await Api.get_json("/api/v1/groups/%s/debrief" % group_id)
+	if not is_instance_valid(parent):
+		return ""
 	if not res["ok"]:
 		return "Le débrief comparé s'ouvre quand toutes les équipes ont fini leur partie." if res["status"] == 409 else str(res["error"])
 	var entries: Array = (res["data"]["teams"] as Array).map(func(team: Dictionary) -> Dictionary: return {"name": str(team["name"]), "report": team["debrief"]})
@@ -152,6 +154,23 @@ static func _body(box: Control, report: Dictionary) -> void:
 		box.add_child(Ui.label("Pannes et arrêt des goulots", 24))
 		for b: Dictionary in bottlenecks:
 			box.add_child(Ui.label(_bottleneck_line(b), 0, Ui.TEXT, true))
+	var by_product: Array = report.get("by_product", [])
+	if by_product.size() > 1:  # à un seul produit, le bloc doublerait le bilan
+		box.add_child(Ui.label("Par produit", 24))
+		for p: Dictionary in by_product:
+			var otif := "n.d." if p.get("otif") == null else GameText.kpi_value("%", p["otif"])
+			box.add_child(Ui.label("%s : %s produits (%s palettes), %s expédiés, OTIF %s" % [p.get("name", ""), GameText.number(p.get("quantity")), GameText.number(p.get("pallets")), GameText.number(p.get("shipped")), otif], 0, Ui.TEXT, true))
+	var spares: Dictionary = report.get("spares", {})
+	if spares.has("total"):  # total seul : une ligne par semaine encombrerait le débrief
+		var t: Dictionary = spares["total"]
+		box.add_child(Ui.label("Pièces de rechange", 24))
+		box.add_child(Ui.label("%s pièces utilisées, %s pannes ont attendu une pièce (%s min d'attente), achats %s, possession %s." % [GameText.number(t.get("used")), GameText.number(t.get("missing")), GameText.number(t.get("wait_min")), GameText.money(t.get("purchase")), GameText.money(t.get("holding"))], 0, Ui.TEXT, true))
+		box.add_child(Ui.label("Une panne dure le temps de réparation (MTTR), plus le délai de livraison si la pièce manque : un stock de pièces de rechange bien dimensionné évite cet arrêt, mais sa possession a un coût.", 0, Ui.MUTED, true))
+	var investments: Array = report.get("investments", [])  # présent seulement avec une finance
+	if not investments.is_empty():
+		box.add_child(Ui.label("Investissements", 24))
+		for inv: Dictionary in investments:
+			box.add_child(Ui.label("%s (réalisé en S%d) : %s" % [inv.get("label", ""), int(inv.get("week", 0)), inv.get("text", "")], 0, Ui.TEXT, true))
 	var text := Ui.rich()
 	text.text = GameText.debrief_bbcode(report, false)
 	box.add_child(text)

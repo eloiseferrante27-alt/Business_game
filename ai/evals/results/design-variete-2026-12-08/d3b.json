@@ -1,0 +1,220 @@
+[
+ {
+  "id": "F01",
+  "pack": "finance_entreprise",
+  "fp": "042cf04c0de6",
+  "s": 26.418,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "ia",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 7354,
+   "concept": 2854,
+   "simulation": 742,
+   "monde": 1650,
+   "placement": 1390,
+   "personnages": 6224,
+   "parcours": 5288,
+   "controle": 912
+  },
+  "attempts": 5,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [],
+  "buildings": [
+   [
+    "hall_production",
+    [
+     "production",
+     "qualite",
+     "emballage",
+     "maintenance",
+     "pilotage",
+     "comptabilite",
+     "bureau_daf"
+    ]
+   ],
+   [
+    "entrepot",
+    [
+     "entrepot_pf",
+     "stock_mp",
+     "quai",
+     "reception"
+    ]
+   ]
+  ],
+  "counts": [
+   1,
+   1,
+   3
+  ],
+  "clients": 0,
+  "title": "Comprendre et optimiser les délais de paiement fournisseurs et clients",
+  "unmet": []
+ },
+ {
+  "id": "F02",
+  "pack": "finance_entreprise",
+  "fp": "25cc55a387a6",
+  "s": 16.276,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "repli",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 631,
+   "concept": 3548,
+   "simulation": 1211,
+   "monde": 5562,
+   "personnages": 484,
+   "parcours": 4091,
+   "controle": 746
+  },
+  "attempts": 7,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "design.world tentative 1 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world tentative 2 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world tentative 3 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world : repli après 3 tentatives"
+  ],
+  "buildings": [],
+  "counts": [
+   1,
+   1,
+   3
+  ],
+  "clients": 0,
+  "title": "Analyser les risques de stockouts et d'insuffisance de fonds en utilisant des sc",
+  "unmet": []
+ },
+ {
+  "id": "F03",
+  "pack": "finance_entreprise",
+  "fp": "e148a5dc54b3",
+  "s": 23.217,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "ia",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 669,
+   "concept": 3397,
+   "simulation": 1137,
+   "monde": 3818,
+   "placement": 1569,
+   "personnages": 7371,
+   "parcours": 3862,
+   "controle": 1390
+  },
+  "attempts": 6,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "design.world tentative 1 : buildings : entre 2 et 3 pour le pack finance_entreprise"
+  ],
+  "buildings": [
+   [
+    "hall_production",
+    [
+     "production",
+     "qualite",
+     "emballage",
+     "maintenance",
+     "pilotage",
+     "comptabilite",
+     "bureau_daf"
+    ]
+   ],
+   [
+    "entrepot",
+    [
+     "entrepot_pf",
+     "stock_mp",
+     "quai",
+     "reception"
+    ]
+   ]
+  ],
+  "counts": [
+   1,
+   1,
+   3
+  ],
+  "clients": 0,
+  "title": "Optimiser la gestion de la trésorerie et réduire les pertes liées aux retards de",
+  "unmet": []
+ },
+ {
+  "id": "F04",
+  "pack": "finance_entreprise",
+  "fp": "9ad9f0911a7d",
+  "s": 24.93,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "ia",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 707,
+   "concept": 4011,
+   "simulation": 1072,
+   "monde": 3527,
+   "placement": 1459,
+   "personnages": 7840,
+   "parcours": 5097,
+   "controle": 1213
+  },
+  "attempts": 6,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "design.world tentative 1 : buildings : entre 2 et 3 pour le pack finance_entreprise"
+  ],
+  "buildings": [
+   [
+    "hall_production",
+    [
+     "production",
+     "qualite",
+     "emballage",
+     "maintenance",
+     "pilotage",
+     "comptabilite",
+     "bureau_daf"
+    ]
+   ],
+   [
+    "entrepot",
+    [
+     "entrepot_pf",
+     "stock_mp",
+     "quai",
+     "reception"
+    ]
+   ]
+  ],
+  "counts": [
+   1,
+   1,
+   3
+  ],
+  "clients": 0,
+  "title": "Calcul du taux de rendement et analyse du risque de défaillance client",
+  "unmet": []
+ }
+]

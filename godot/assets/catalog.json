@@ -1956,6 +1956,31 @@
       "source_path": null,
       "sign": false,
       "license": "propriété du projet"
+    },
+    {
+      "id": "prop_bank_counter",
+      "name": "Comptoir d'agence bancaire",
+      "category": "industrial",
+      "tags": [
+        "banque",
+        "agence",
+        "comptoir",
+        "accueil",
+        "guichet",
+        "client",
+        "finance"
+      ],
+      "footprint": {
+        "w": 3.0,
+        "d": 1.0,
+        "h": 1.65
+      },
+      "fit": "w",
+      "variants": [],
+      "scene": "res://assets/industrial/prop_bank_counter/prop_bank_counter.tscn",
+      "source_path": null,
+      "sign": false,
+      "license": "propriété du projet"
     }
   ]
 }

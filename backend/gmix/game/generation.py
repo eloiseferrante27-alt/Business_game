@@ -14,7 +14,7 @@ import math
 import random
 from typing import Any
 
-from gmix.game import engine
+from gmix.game import engine, factory_game
 from gmix.game.spec import GameParams, Point, SimSpec, load_sim_catalog
 
 HALL_DEPTH = 24
@@ -174,18 +174,52 @@ CRITERION_LABELS = {
     "otif": "OTIF moyen", "trs": "TRS moyen", "cash": "Trésorerie finale",
     "stockouts": "Références en rupture (dernière semaine)",
 }  # fmt: skip
+FINANCE_LABELS = {"net_cash": "Trésorerie nette finale", "dso": "DSO final (jours)",
+                  "finance_cost": "Coût net du financement"}  # fmt: skip
 FACTORY_STOCKOUTS = "Jours-ligne arrêtés faute de matière (sur la partie)"
 
 
-def apply_rules(spec: dict[str, Any], source: dict[str, Any]) -> dict[str, Any]:
+def _finance_targets(spec: dict[str, Any], source: dict[str, Any], pilot: dict[str, float]) -> dict[str, tuple]:
+    """Cibles des critères du pack finance (annexe 0013 §4 bis, point 4), calées sur la partie du pilote
+    (`pilot` : net_cash et finance_cost finals) comme `cash_final` ; id -> (cible, opérateur, partiel)."""
+    t, tg, difficulty = spec["finance"], source["targets"], spec["meta"]["difficulty"]
+    entries = source["criteria"]
+    start = spec["economy"]["initial_cash"]
+    gap = abs(pilot["net_cash"] - start)
+    net_partial = entries.get("net_cash", {}).get("partial_share")
+    # D3-13 : cible jamais sous le DSO du pilote
+    dso = max(t["customer_terms_days"] + tg["dso_margin_days"], math.ceil(pilot["dso"]))
+    dso_margin = (entries.get("dso", {}).get("margin") or {}).get(difficulty)
+    cost = round(pilot["finance_cost"] * tg["finance_cost_share"])
+    return {
+        "net_cash": (math.floor((pilot["net_cash"] - (1 - tg["net_cash_share"]) * gap) / 100) * 100, ">=",
+                     pilot["net_cash"] - (1 - net_partial) * gap if net_partial is not None and gap > 0 else None),
+        "dso": (dso, "<=", None if dso_margin is None else dso + dso_margin),
+        "finance_cost": (cost, "<=", round(cost * 1.5) if pilot["finance_cost"] > 0 else None),
+    }  # fmt: skip
+
+
+def apply_rules(spec: dict[str, Any], source: dict[str, Any], pilot: dict[str, float] | None = None) -> dict[str, Any]:
     """Critères de réussite et règles à cocher (annexe 0010 §3 et §6), après le calage de `cash_final`.
     `source` (catalogue ou pack) peut porter `criteria: {id: {margin: {difficulté: valeur}}}` : le partiel est la
-    cible décalée de la marge, du côté raté ; sans marge, atteint ou non. `game_rules` : gabarits à `{clés}`."""
+    cible décalée de la marge, du côté raté ; sans marge, atteint ou non. `game_rules` : gabarits à `{clés}`.
+    Avec `spec.finance` : les critères du pack, dans son ordre, et `pilot` (net_cash, finance_cost de la partie du
+    pilote) cale leurs cibles ; les règles gagnent les clés de la finance."""
     t, margins = spec["targets"], source.get("criteria") or {}
     labels = CRITERION_LABELS | ({"stockouts": FACTORY_STOCKOUTS} if spec.get("factory") else {})
+    candidates = {"otif": (t["otif"], ">="), "trs": (t["trs"], ">="), "stockouts": (t["stockouts"], "<="),
+                  "cash": (t["cash_final"], ">=")}  # fmt: skip
+    wear = margins.get("breakdowns_avoided")  # D17 : seulement si maintenance jouée et >= 3 pannes attendues (pilote)
+    if wear and spec.get("factory") and any(m["id"] == "maintenance" for m in spec["modules"]):
+        if factory_game.breakdowns_avoided(spec, _pilot_state(spec))[1] >= BREAKDOWNS_MIN:
+            candidates["breakdowns_avoided"] = (wear["target"], ">=")
+            labels["breakdowns_avoided"] = wear["label"]
+    fin = _finance_targets(spec, source, pilot) if spec.get("finance") else {}
+    if fin:  # ceux de la section `criteria` du pack, dans son ordre
+        candidates = {k: (candidates | {k: v[:2] for k, v in fin.items()})[k] for k in margins}
+        labels |= FINANCE_LABELS
     criteria = []
-    for cid, target, op in (("otif", t["otif"], ">="), ("trs", t["trs"], ">="), ("stockouts", t["stockouts"], "<="),
-                            ("cash", t["cash_final"], ">=")):  # fmt: skip
+    for cid, (target, op) in candidates.items():
         entry = margins.get(cid) or {}
         margin = (entry.get("margin") or {}).get(spec["meta"]["difficulty"])
         if margin is not None and spec.get("factory") and cid == "stockouts":  # marge donnée pour `margin_lines` lignes
@@ -196,12 +230,26 @@ def apply_rules(spec: dict[str, Any], source: dict[str, Any]) -> dict[str, Any]:
             start, cash_share = spec["economy"]["initial_cash"], source["targets"]["cash_share"]
             gain = (target - start) / cash_share
             partial = start + share * gain if gain > 0 else None
+        if cid in fin:
+            partial = fin[cid][2]
         criteria.append({"id": cid, "label": labels[cid], "op": op, "target": target, "partial": partial})
     values = {"weeks": spec["meta"]["weeks"], "company": spec["meta"]["company"], "otif": t["otif"], "trs": t["trs"],
               "stockouts": t["stockouts"], "cash_final": engine.num(t["cash_final"], 0),
               "initial_cash": engine.num(spec["economy"]["initial_cash"], 0)}  # fmt: skip
+    if "breakdowns_avoided" in candidates:
+        values["breakdowns_avoided"] = wear["target"]
+    if fin:
+        f, c = spec["finance"], {k: v[0] for k, v in fin.items()}
+        values |= {"customer_terms_days": f["customer_terms_days"], "supplier_terms_days": f["supplier_terms_days"],
+                   "customer_late_weeks": f["customer_late_weeks"], "dso_max": c["dso"],
+                   "net_cash_final": engine.num(c["net_cash"], 0), "finance_cost_max": engine.num(c["finance_cost"], 0),
+                   "overdraft_limit": engine.num(f["overdraft_limit"], 0),
+                   "recovery_fee": engine.num(f["recovery_fee"], 0),
+                   "late_penalty_pct": engine.num(f["late_penalty_rate_year"] * 100, 2)}  # fmt: skip
     rules = [{"id": r["id"], "text": r["text"].format_map(values), "citation": r.get("citation")}
              for r in source.get("game_rules") or []]  # fmt: skip
+    if "breakdowns_avoided" in candidates:  # règle à cocher qui annonce le critère
+        rules.append({"id": "pannes_evitees", "text": wear["rule"].format_map(values), "citation": None})
     return SimSpec.model_validate(spec | {"criteria": criteria, "game_rules": rules}).model_dump(mode="json")
 
 
@@ -217,10 +265,22 @@ def unsourced(spec: dict[str, Any]) -> list[dict[str, Any]]:
 _AUTOPILOT_CACHE: dict[str, dict[str, Any]] = {}  # shortcut: en mémoire du processus, 8 entrées
 
 
+BREAKDOWNS_MIN = 3  # pannes attendues au goulot (pilote) sous lesquelles D17 ne s'applique pas (D3-6 : 4 -> 3)
 PASSIVE_WINS_WARNING = (
     "Attention : un joueur qui ne fait rien atteint les objectifs de ce jeu (le pilotage tourne en automatique). "
     "Ajoutez le module Pilotage ou durcissez les objectifs."
 )
+
+
+def _pilot_state(spec: dict[str, Any]) -> dict[str, Any]:
+    """État final de la partie du pilote, avec la partie du joueur passif sous `passive` (gardés par spec)."""
+    key = json.dumps({k: v for k, v in spec.items() if k not in ("targets", "criteria", "game_rules")}, sort_keys=True)
+    if key not in _AUTOPILOT_CACHE:
+        if len(_AUTOPILOT_CACHE) >= 8:
+            _AUTOPILOT_CACHE.pop(next(iter(_AUTOPILOT_CACHE)))
+        _AUTOPILOT_CACHE[key] = _play_autopilot(spec)
+        _AUTOPILOT_CACHE[key]["passive"] = _play_autopilot(spec, held={r["id"] for r in spec["roles"]})
+    return _AUTOPILOT_CACHE[key]
 
 
 def autopilot_check(spec: dict[str, Any]) -> dict[str, Any]:
@@ -230,13 +290,7 @@ def autopilot_check(spec: dict[str, Any]) -> dict[str, Any]:
     trésorerie) et l'API la rejoue sur la même spec : le résultat est gardé, car la partie ne dépend pas des
     objectifs (`targets`) ni des critères, seulement lus : l'état final est gardé, les verdicts recalculés.
     `criteria` : [{id, final, verdict}] ; `playable` : aucun critère « non_atteint »."""
-    key = json.dumps({k: v for k, v in spec.items() if k not in ("targets", "criteria", "game_rules")}, sort_keys=True)
-    if key not in _AUTOPILOT_CACHE:
-        if len(_AUTOPILOT_CACHE) >= 8:
-            _AUTOPILOT_CACHE.pop(next(iter(_AUTOPILOT_CACHE)))
-        _AUTOPILOT_CACHE[key] = _play_autopilot(spec)
-        _AUTOPILOT_CACHE[key]["passive"] = _play_autopilot(spec, held={r["id"] for r in spec["roles"]})
-    state = _AUTOPILOT_CACHE[key]
+    state = _pilot_state(spec)
     history = state["history"]
     verdicts = [{"id": c["id"], "final": c["final"], "verdict": c["verdict"]}
                 for c in engine.debrief(spec, state)["criteria"]]  # fmt: skip
@@ -251,7 +305,19 @@ def autopilot_check(spec: dict[str, Any]) -> dict[str, Any]:
         "stockout_weeks": sum(1 for h in history if h["stockouts"]),
         "final_cash": round(state["cash"]),
         "criteria": verdicts,
-        "playable": all(v["verdict"] != "non_atteint" for v in verdicts),
+        "playable": not passive_wins and all(v["verdict"] != "non_atteint" for v in verdicts),  # passif gagnant : refus
+        # finance : indicateurs de la dernière semaine (étape 5 : `kpis` de l'historique) ; trésorerie seule avant
+        **(
+            {
+                "final_kpis": {
+                    "net_cash": history[-1].get("net_cash", round(state["cash"])),
+                    "dso": history[-1].get("dso", 0.0),
+                    "finance_cost": history[-1].get("finance_cost", 0),
+                }
+            }
+            if spec.get("finance")
+            else {}
+        ),
     }
 
 

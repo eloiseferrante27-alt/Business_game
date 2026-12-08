@@ -1,0 +1,159 @@
+{
+ "week": 2,
+ "event": {
+  "id": "retard_transport",
+  "title": "Perturbations routières",
+  "description": "Travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+ },
+ "briefings": {
+  "agent_fournisseur": {
+   "facts": [
+    "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière.",
+    "7 commande(s) de matière en route, soit 9 palettes."
+   ],
+   "urgent": true,
+   "line": "Attention : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+  },
+  "agent_reception": {
+   "facts": [
+    "Semaine passée : 8 camion(s) déchargé(s), 9 palettes.",
+    "Les camions ont attendu un quai 33 minutes en tout.",
+    "Prochaine livraison attendue dans 0 jour(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_stock_mp": {
+   "facts": [
+    "Tubes et platines de support : 3 palettes en stock et 3 en commande, sous le point de commande de 7 : il faut commander.",
+    "Tubes et platines en acier : 4 palettes en stock et 2 en commande, sous le point de commande de 7 : il faut commander.",
+    "Magasin : 9 palettes sur 24 places, 6 libres une fois comptées les 9 en commande.",
+    "Tubes et platines de support : 3 palettes en stock ; Tubes et platines en acier : 4 palettes en stock ; Flans d'acier : 2 palettes en stock."
+   ],
+   "urgent": true,
+   "line": "Il faut agir : Tubes et platines de support : 3 palettes en stock et 3 en commande, sous le point de commande de 7 : il faut commander."
+  },
+  "agent_production": {
+   "facts": [
+    "Le goulot M3 · Soudage des platines est en panne.",
+    "Ligne 1 (Support de roue de secours) : 15,3 bons par heure mesurés pour 15,8 attendus.",
+    "Ligne 2 (Traverse de pare-chocs) : 16,4 bons par heure mesurés pour 15,8 attendus.",
+    "Ligne 3 (Support de batterie) : 16,5 bons par heure mesurés pour 15,8 attendus.",
+    "3 ordre(s) de fabrication ouvert(s)."
+   ],
+   "urgent": true,
+   "line": "Attention : Le goulot M3 · Soudage des platines est en panne."
+  },
+  "agent_qualite": {
+   "facts": [
+    "Semaine passée : 1 927 produits contrôlés, 223 rebuts."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_emballage": {
+   "facts": [
+    "Semaine passée : 422 cartons et 70 palettes.",
+    "Entrepôt PF : 16 palettes sur 30."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_maintenance": {
+   "facts": [
+    "M3 · Soudage des platines a perdu 97 minutes en panne.",
+    "Semaine passée : 5 panne(s) au total.",
+    "M3 · Soudage des platines / M3 · Soudage (3 lignes) : 4 panne(s) depuis le début, 2,7 attendue(s) sans entretien d'après son MTBF.",
+    "Pièces de rechange en stock : M1 · Découpe des tubes / M2 · Cintrage / M1 · Découpe des flans 5 ; M2 · Cintrage / M1 · Découpe des tubes / M2 · Emboutissage 4 ; M3 · Soudage des platines / M3 · Soudage 4 ; M4 · Perçage des fixations / M4 · Perçage 3.",
+    "Préventif : 3 fait(s), 0 non fait(s)."
+   ],
+   "urgent": true,
+   "line": "Attention : M3 · Soudage des platines a perdu 97 minutes en panne."
+  },
+  "agent_pilotage": {
+   "facts": [
+    "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière.",
+    "0 commande(s) ouverte(s), dont 0 en retard.",
+    "OTIF à 100 % (objectif 95 %), TRS à 80 % (objectif 80 %)."
+   ],
+   "urgent": true,
+   "line": "Vite : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+  },
+  "agent_entrepot_pf": {
+   "facts": [
+    "16 palettes en stock sur 30 places.",
+    "Support de roue de secours : 5 palettes ; Traverse de pare-chocs : 7 palettes ; Support de batterie : 6 palettes."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_client": {
+   "facts": [
+    "0 commande(s) attendue(s) chez nous."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_direction": {
+   "facts": [
+    "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière.",
+    "Il reste 11 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 242 300 €."
+   ],
+   "urgent": true,
+   "line": "Vite : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+  }
+ },
+ "alerts": [
+  {
+   "id": "breakdown:l1-m3",
+   "level": "critical",
+   "department_id": "maintenance",
+   "module_id": "maintenance",
+   "text": "M3 · Soudage des platines en panne : c'est le goulot.",
+   "ref": "machine:l1-m3",
+   "action": null
+  },
+  {
+   "id": "reorder:c1",
+   "level": "warning",
+   "department_id": "stock_mp",
+   "module_id": "pilotage",
+   "text": "Matière : 3 palettes en stock, 3 en commande, point de commande 7.",
+   "ref": "mp:c1",
+   "action": {
+    "module_id": "pilotage",
+    "action_id": "commander_mp",
+    "values": {
+     "offer": "o2",
+     "pallets": 1
+    }
+   }
+  },
+  {
+   "id": "reorder:c2",
+   "level": "warning",
+   "department_id": "stock_mp",
+   "module_id": "pilotage",
+   "text": "Matière : 4 palettes en stock, 2 en commande, point de commande 7.",
+   "ref": "mp:c2",
+   "action": {
+    "module_id": "pilotage",
+    "action_id": "commander_mp",
+    "values": {
+     "offer": "o10",
+     "pallets": 1
+    }
+   }
+  },
+  {
+   "id": "event:retard_transport",
+   "level": "info",
+   "department_id": null,
+   "module_id": null,
+   "text": "Aléa annoncé pour la semaine qui vient : Perturbations routières.",
+   "ref": null,
+   "action": null
+  }
+ ],
+ "forced": true
+}

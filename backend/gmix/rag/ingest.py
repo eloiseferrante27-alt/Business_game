@@ -10,6 +10,7 @@ import argparse
 import asyncio
 import hashlib
 import io
+import logging
 import mimetypes
 from pathlib import Path
 from typing import Any
@@ -53,9 +54,24 @@ async def ingest_bytes(
 ) -> dict[str, Any]:
     """Ajoute le document à la session (flush, sans commit : l'appelant décide)."""
     checksum = hashlib.sha256(data).hexdigest()
+    # Nouvelle version d'un fichier : les anciennes (même domaine et nom, autre sha256) partent (passages en cascade).
+    name = Path(filename).name
+    older = await session.scalars(
+        select(KnowledgeDocument).where(
+            KnowledgeDocument.domain_slug == domain,
+            KnowledgeDocument.checksum != checksum,
+            KnowledgeDocument.source_uri.like(f"{domain}/%-%"),
+        )
+    )
+    stale_keys: list[str] = []
+    for doc in older:
+        if doc.source_uri.removeprefix(f"{domain}/")[13:] == name:  # 12 hex + "-"
+            await session.delete(doc)
+            stale_keys.append(doc.source_uri)
+    await session.flush()
     existing = await session.scalar(select(KnowledgeDocument.id).where(KnowledgeDocument.checksum == checksum))
     if existing:
-        return {"status": "skipped", "document_id": str(existing)}
+        return {"status": "skipped", "document_id": str(existing), "stale_keys": stale_keys}
 
     title = title or Path(filename).stem
     chunks = [(page, chunk) for page, content in extract_pages(filename, data) for chunk in split_into_chunks(content)]
@@ -97,7 +113,16 @@ async def ingest_bytes(
         for i, ((page, content), vector) in enumerate(zip(chunks, vectors, strict=True))
     )
     await session.flush()
-    return {"status": "ingested", "document_id": str(document.id), "chunks": len(chunks)}
+    return {"status": "ingested", "document_id": str(document.id), "chunks": len(chunks), "stale_keys": stale_keys}
+
+
+async def purge_stale(report: dict[str, Any]) -> None:
+    """À appeler après le commit : supprime les objets S3 des anciennes versions ; une erreur S3 ne bloque pas."""
+    for key in report.get("stale_keys", []):
+        try:
+            await storage.delete_object(get_settings().s3_bucket_knowledge, key)
+        except Exception:
+            logging.getLogger(__name__).warning("Suppression S3 impossible : %s", key, exc_info=True)
 
 
 async def _main(args: argparse.Namespace) -> None:
@@ -116,6 +141,7 @@ async def _main(args: argparse.Namespace) -> None:
                 license=args.license,
             )
             await session.commit()
+        await purge_stale(report)
         print(report)
     finally:
         await llm.aclose()

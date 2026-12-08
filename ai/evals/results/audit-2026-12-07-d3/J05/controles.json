@@ -1,0 +1,773 @@
+{
+ "C1": {
+  "ok": true,
+  "trouves": 58,
+  "petits_entiers": 93,
+  "non_trouves": [],
+  "chemins": [
+   {
+    "nombre": "1.2",
+    "chemin": "pack.difficulties.decouverte.pf_stock_days",
+    "candidats": [
+     "pack.difficulties.decouverte.pf_stock_days"
+    ],
+    "texte_libre": false,
+    "texte": "Un sous-traitant soude des pièces de structure pour la centrale d'achat d'un réseau de garages. Pend"
+   },
+   {
+    "nombre": "80",
+    "chemin": "spec.targets.trs",
+    "candidats": [
+     "spec.targets.trs",
+     "spec.panels[12].min",
+     "spec.criteria[1].target",
+     "etat.history[1].trs",
+     "etat.history[2].trs"
+    ],
+    "texte_libre": false,
+    "texte": "Un sous-traitant soude des pièces de structure pour la centrale d'achat d'un réseau de garages. Pend"
+   },
+   {
+    "nombre": "202800",
+    "chemin": "spec.targets.cash_final",
+    "candidats": [
+     "spec.targets.cash_final",
+     "spec.criteria[3].target",
+     "vue.targets.cash_final",
+     "vue_alea.targets.cash_final",
+     "debrief.kpis[3].target"
+    ],
+    "texte_libre": false,
+    "texte": "En 10 semaines : OTIF (à l'heure et complet) moyen d'au moins 95 %, TRS (rendement des lignes) moyen"
+   },
+   {
+    "nombre": "80",
+    "chemin": "spec.targets.trs",
+    "candidats": [
+     "spec.targets.trs",
+     "spec.panels[12].min",
+     "spec.criteria[1].target",
+     "etat.history[1].trs",
+     "etat.history[2].trs"
+    ],
+    "texte_libre": false,
+    "texte": "En 10 semaines : OTIF (à l'heure et complet) moyen d'au moins 95 %, TRS (rendement des lignes) moyen"
+   },
+   {
+    "nombre": "95",
+    "chemin": "spec.targets.otif",
+    "candidats": [
+     "spec.targets.otif",
+     "spec.criteria[0].target",
+     "vue.targets.otif",
+     "vue_alea.targets.otif",
+     "debrief.kpis[0].target"
+    ],
+    "texte_libre": false,
+    "texte": "En 10 semaines : OTIF (à l'heure et complet) moyen d'au moins 95 %, TRS (rendement des lignes) moyen"
+   },
+   {
+    "nombre": "90",
+    "chemin": "spec.factory.machines[2].mtbf_h",
+    "candidats": [
+     "spec.factory.machines[2].mtbf_h",
+     "spec.factory.machines[6].mtbf_h",
+     "spec.factory.machines[10].mtbf_h",
+     "spec.panels[0].columns[0].warn",
+     "spec.panels[7].columns[4].warn"
+    ],
+    "texte_libre": false,
+    "texte": "OTIF moyen >= 95.0 (partiel 90.0)"
+   },
+   {
+    "nombre": "95",
+    "chemin": "spec.targets.otif",
+    "candidats": [
+     "spec.targets.otif",
+     "spec.criteria[0].target",
+     "vue.targets.otif",
+     "vue_alea.targets.otif",
+     "debrief.kpis[0].target"
+    ],
+    "texte_libre": false,
+    "texte": "OTIF moyen >= 95.0 (partiel 90.0)"
+   },
+   {
+    "nombre": "75",
+    "chemin": "spec.stations[6].position[0]",
+    "candidats": [
+     "spec.stations[6].position[0]",
+     "spec.stations[10].position[0]",
+     "spec.stations[11].position[1]",
+     "spec.stations[12].position[1]",
+     "spec.stations[13].position[1]"
+    ],
+    "texte_libre": false,
+    "texte": "TRS moyen >= 80.0 (partiel 75.0)"
+   },
+   {
+    "nombre": "80",
+    "chemin": "spec.targets.trs",
+    "candidats": [
+     "spec.targets.trs",
+     "spec.panels[12].min",
+     "spec.criteria[1].target",
+     "etat.history[1].trs",
+     "etat.history[2].trs"
+    ],
+    "texte_libre": false,
+    "texte": "TRS moyen >= 80.0 (partiel 75.0)"
+   },
+   {
+    "nombre": "202800",
+    "chemin": "spec.targets.cash_final",
+    "candidats": [
+     "spec.targets.cash_final",
+     "spec.criteria[3].target",
+     "vue.targets.cash_final",
+     "vue_alea.targets.cash_final",
+     "debrief.kpis[3].target"
+    ],
+    "texte_libre": false,
+    "texte": "Trésorerie finale >= 202800.0 (partiel 78200.0)"
+   },
+   {
+    "nombre": "78200",
+    "chemin": "spec.economy.initial_cash",
+    "candidats": [
+     "spec.economy.initial_cash",
+     "spec.criteria[3].partial",
+     "vue.cash",
+     "vue.kpis.cash",
+     "debrief.criteria[3].partial"
+    ],
+    "texte_libre": false,
+    "texte": "Trésorerie finale >= 202800.0 (partiel 78200.0)"
+   },
+   {
+    "nombre": "100",
+    "chemin": "spec.offers[0].reliability",
+    "candidats": [
+     "spec.offers[0].reliability",
+     "spec.offers[4].reliability",
+     "spec.panels[12].max",
+     "etat.history[0].otif",
+     "etat.history[0].by_product[0].otif"
+    ],
+    "texte_libre": false,
+    "texte": "Selon l'approximation de Kingman, l'attente devant un poste croît avec u ÷ (1 − u), u étant son taux"
+   },
+   {
+    "nombre": "1960",
+    "chemin": "etat.last.timeline.events[616][3].until",
+    "candidats": [
+     "etat.last.timeline.events[616][3].until",
+     "etat.last.timeline.events[618][0]",
+     "etat.last.timeline.events[619][0]",
+     "etat.last.timeline.events[620][0]",
+     "etat.last.timeline.events[621][0]"
+    ],
+    "texte_libre": false,
+    "texte": "Réviser ou remplacer à date fixe ne se justifie que si l'équipement s'use avec l'usage : son risque "
+   },
+   {
+    "nombre": "25",
+    "chemin": "spec.events[0].effects.delay_risk",
+    "candidats": [
+     "spec.events[0].effects.delay_risk",
+     "spec.economy.events_probability",
+     "etat.snap.machines.l1-m3.age_h",
+     "rapport[5].day",
+     "rapport[5].lines.l2.scrap"
+    ],
+    "texte_libre": false,
+    "texte": "Travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livr"
+   },
+   {
+    "nombre": "100",
+    "chemin": "spec.offers[0].reliability",
+    "candidats": [
+     "spec.offers[0].reliability",
+     "spec.offers[4].reliability",
+     "spec.panels[12].max",
+     "etat.history[0].otif",
+     "etat.history[0].by_product[0].otif"
+    ],
+    "texte_libre": false,
+    "texte": "Pattes et écrous en acier · Visserie de la Vallée de l'Arve (Cluses) · 1 j · 100 % à l'heure · 8,40 "
+   },
+   {
+    "nombre": "8.4",
+    "chemin": "spec.offers[0].unit_cost",
+    "candidats": [
+     "spec.offers[0].unit_cost",
+     "spec.offers[4].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Pattes et écrous en acier · Visserie de la Vallée de l'Arve (Cluses) · 1 j · 100 % à l'heure · 8,40 "
+   },
+   {
+    "nombre": "7.5",
+    "chemin": "spec.components[0].unit_cost",
+    "candidats": [
+     "spec.components[0].unit_cost",
+     "spec.offers[1].unit_cost",
+     "spec.offers[3].unit_cost",
+     "etat.fs.pending[0].unit_cost",
+     "etat.fs.pending[0].unit_price"
+    ],
+    "texte_libre": false,
+    "texte": "Pattes et écrous en acier · Métaux du Centre (Bourges) · 3 j · 98 % à l'heure · 7,50 €/u. · min. 1 p"
+   },
+   {
+    "nombre": "98",
+    "chemin": "spec.offers[1].reliability",
+    "candidats": [
+     "spec.offers[1].reliability",
+     "spec.offers[3].reliability",
+     "etat.fs.pending[0].reliability",
+     "etat.fs.pending[1].reliability",
+     "etat.snap.machines.l1-m4.age_h"
+    ],
+    "texte_libre": false,
+    "texte": "Pattes et écrous en acier · Métaux du Centre (Bourges) · 3 j · 98 % à l'heure · 7,50 €/u. · min. 1 p"
+   },
+   {
+    "nombre": "6.6",
+    "chemin": "spec.offers[2].unit_cost",
+    "candidats": [
+     "spec.offers[2].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Pattes et écrous en acier · Fasteners Import (Marseille) · 5 j · 88 % à l'heure · 6,60 €/u. · min. 4"
+   },
+   {
+    "nombre": "88",
+    "chemin": "spec.offers[2].reliability",
+    "candidats": [
+     "spec.offers[2].reliability",
+     "rapport[4].costs.repair",
+     "pack.values.fournisseur.profils.value.economique.cost_factor"
+    ],
+    "texte_libre": false,
+    "texte": "Pattes et écrous en acier · Fasteners Import (Marseille) · 5 j · 88 % à l'heure · 6,60 €/u. · min. 4"
+   },
+   {
+    "nombre": "7.5",
+    "chemin": "spec.components[0].unit_cost",
+    "candidats": [
+     "spec.components[0].unit_cost",
+     "spec.offers[1].unit_cost",
+     "spec.offers[3].unit_cost",
+     "etat.fs.pending[0].unit_cost",
+     "etat.fs.pending[0].unit_price"
+    ],
+    "texte_libre": false,
+    "texte": "Pattes et écrous en acier · Aciers Plats de Lorraine (Metz) · 3 j · 98 % à l'heure · 7,50 €/u. · min"
+   },
+   {
+    "nombre": "98",
+    "chemin": "spec.offers[1].reliability",
+    "candidats": [
+     "spec.offers[1].reliability",
+     "spec.offers[3].reliability",
+     "etat.fs.pending[0].reliability",
+     "etat.fs.pending[1].reliability",
+     "etat.snap.machines.l1-m4.age_h"
+    ],
+    "texte_libre": false,
+    "texte": "Pattes et écrous en acier · Aciers Plats de Lorraine (Metz) · 3 j · 98 % à l'heure · 7,50 €/u. · min"
+   },
+   {
+    "nombre": "100",
+    "chemin": "spec.offers[0].reliability",
+    "candidats": [
+     "spec.offers[0].reliability",
+     "spec.offers[4].reliability",
+     "spec.panels[12].max",
+     "etat.history[0].otif",
+     "etat.history[0].by_product[0].otif"
+    ],
+    "texte_libre": false,
+    "texte": "Pattes et écrous en acier · Emboutissage de Champagne (Reims) · 1 j · 100 % à l'heure · 8,40 €/u. · "
+   },
+   {
+    "nombre": "8.4",
+    "chemin": "spec.offers[0].unit_cost",
+    "candidats": [
+     "spec.offers[0].unit_cost",
+     "spec.offers[4].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Pattes et écrous en acier · Emboutissage de Champagne (Reims) · 1 j · 100 % à l'heure · 8,40 €/u. · "
+   },
+   {
+    "nombre": "100",
+    "chemin": "spec.offers[0].reliability",
+    "candidats": [
+     "spec.offers[0].reliability",
+     "spec.offers[4].reliability",
+     "spec.panels[12].max",
+     "etat.history[0].otif",
+     "etat.history[0].by_product[0].otif"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 1 · Support moteur soudé · 800 u./sem. à 100 %"
+   },
+   {
+    "nombre": "800",
+    "chemin": "spec.lines[0].capacity",
+    "candidats": [
+     "spec.lines[0].capacity",
+     "spec.lines[1].capacity",
+     "spec.lines[2].capacity",
+     "etat.last.timeline.events[279][0]",
+     "vue.factory.lines[0].capacity"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 1 · Support moteur soudé · 800 u./sem. à 100 %"
+   },
+   {
+    "nombre": "100",
+    "chemin": "spec.offers[0].reliability",
+    "candidats": [
+     "spec.offers[0].reliability",
+     "spec.offers[4].reliability",
+     "spec.panels[12].max",
+     "etat.history[0].otif",
+     "etat.history[0].by_product[0].otif"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 2 · Support moteur soudé · 800 u./sem. à 100 %"
+   },
+   {
+    "nombre": "800",
+    "chemin": "spec.lines[0].capacity",
+    "candidats": [
+     "spec.lines[0].capacity",
+     "spec.lines[1].capacity",
+     "spec.lines[2].capacity",
+     "etat.last.timeline.events[279][0]",
+     "vue.factory.lines[0].capacity"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 2 · Support moteur soudé · 800 u./sem. à 100 %"
+   },
+   {
+    "nombre": "100",
+    "chemin": "spec.offers[0].reliability",
+    "candidats": [
+     "spec.offers[0].reliability",
+     "spec.offers[4].reliability",
+     "spec.panels[12].max",
+     "etat.history[0].otif",
+     "etat.history[0].by_product[0].otif"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 3 · Support moteur soudé · 800 u./sem. à 100 %"
+   },
+   {
+    "nombre": "800",
+    "chemin": "spec.lines[0].capacity",
+    "candidats": [
+     "spec.lines[0].capacity",
+     "spec.lines[1].capacity",
+     "spec.lines[2].capacity",
+     "etat.last.timeline.events[279][0]",
+     "vue.factory.lines[0].capacity"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 3 · Support moteur soudé · 800 u./sem. à 100 %"
+   },
+   {
+    "nombre": "25",
+    "chemin": "spec.events[0].effects.delay_risk",
+    "candidats": [
+     "spec.events[0].effects.delay_risk",
+     "spec.economy.events_probability",
+     "etat.snap.machines.l1-m3.age_h",
+     "rapport[5].day",
+     "rapport[5].lines.l2.scrap"
+    ],
+    "texte_libre": false,
+    "texte": "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % "
+   },
+   {
+    "nombre": "25",
+    "chemin": "spec.events[0].effects.delay_risk",
+    "candidats": [
+     "spec.events[0].effects.delay_risk",
+     "spec.economy.events_probability",
+     "etat.snap.machines.l1-m3.age_h",
+     "rapport[5].day",
+     "rapport[5].lines.l2.scrap"
+    ],
+    "texte_libre": false,
+    "texte": "Petit point : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fourni"
+   },
+   {
+    "nombre": "16.4",
+    "chemin": "etat.snap.lines.l1.real_h",
+    "candidats": [
+     "etat.snap.lines.l1.real_h",
+     "vue_alea.factory.lines[0].real_h"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 1 : 16,4 bons par heure mesurés pour 17,4 attendus."
+   },
+   {
+    "nombre": "17.4",
+    "chemin": "etat.snap.report.lines.l1.expected_h",
+    "candidats": [
+     "etat.snap.report.lines.l1.expected_h",
+     "etat.snap.report.lines.l2.expected_h",
+     "etat.snap.report.lines.l3.expected_h",
+     "vue.factory.lines[0].expected_h",
+     "vue.factory.lines[1].expected_h"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 1 : 16,4 bons par heure mesurés pour 17,4 attendus."
+   },
+   {
+    "nombre": "16.7",
+    "chemin": "vue_alea.factory.lines[1].real_h",
+    "candidats": [
+     "vue_alea.factory.lines[1].real_h",
+     "vue_alea.factory.lines[2].real_h"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 2 : 16,7 bons par heure mesurés pour 17,4 attendus."
+   },
+   {
+    "nombre": "17.4",
+    "chemin": "etat.snap.report.lines.l1.expected_h",
+    "candidats": [
+     "etat.snap.report.lines.l1.expected_h",
+     "etat.snap.report.lines.l2.expected_h",
+     "etat.snap.report.lines.l3.expected_h",
+     "vue.factory.lines[0].expected_h",
+     "vue.factory.lines[1].expected_h"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 2 : 16,7 bons par heure mesurés pour 17,4 attendus."
+   },
+   {
+    "nombre": "16.7",
+    "chemin": "vue_alea.factory.lines[1].real_h",
+    "candidats": [
+     "vue_alea.factory.lines[1].real_h",
+     "vue_alea.factory.lines[2].real_h"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 3 : 16,7 bons par heure mesurés pour 17,4 attendus."
+   },
+   {
+    "nombre": "17.4",
+    "chemin": "etat.snap.report.lines.l1.expected_h",
+    "candidats": [
+     "etat.snap.report.lines.l1.expected_h",
+     "etat.snap.report.lines.l2.expected_h",
+     "etat.snap.report.lines.l3.expected_h",
+     "vue.factory.lines[0].expected_h",
+     "vue.factory.lines[1].expected_h"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 3 : 16,7 bons par heure mesurés pour 17,4 attendus."
+   },
+   {
+    "nombre": "1872",
+    "chemin": "vue_alea.factory.flow.nodes[2].count",
+    "candidats": [
+     "vue_alea.factory.flow.nodes[2].count",
+     "vue_alea.rapport_semaine.machines.l1-m3.minutes.marche",
+     "vue_alea.rapport_semaine.machines.l2-m3.minutes.marche",
+     "vue_alea.rapport_semaine.machines.l3-m3.minutes.marche",
+     "vue_alea.rapport_semaine.consumed_mp"
+    ],
+    "texte_libre": false,
+    "texte": "Semaine passée : 1 872 produits contrôlés, 76 rebuts."
+   },
+   {
+    "nombre": "76",
+    "chemin": "etat.history[6].trs",
+    "candidats": [
+     "etat.history[6].trs",
+     "vue_alea.factory.products.rebut",
+     "debrief.history[6].trs",
+     "rapport[5].packed.pallets",
+     "rapport[5].by_product[0].pallets"
+    ],
+    "texte_libre": false,
+    "texte": "Semaine passée : 1 872 produits contrôlés, 76 rebuts."
+   },
+   {
+    "nombre": "220",
+    "chemin": "etat.last.timeline.events[105][0]",
+    "candidats": [
+     "etat.last.timeline.events[105][0]",
+     "vue_alea.factory.products.conforme",
+     "rapport[1].machines.l2-m2.minutes.sortie_pleine",
+     "rapport[2].machines.l2-m2.minutes.sortie_pleine",
+     "rapport[3].machines.l1-m2.minutes.sortie_pleine"
+    ],
+    "texte_libre": false,
+    "texte": "220 produits bons attendent d'être emballés."
+   },
+   {
+    "nombre": "393",
+    "chemin": "vue_alea.rapport_semaine.packed.cases",
+    "candidats": [
+     "vue_alea.rapport_semaine.packed.cases",
+     "rapport[0].packed.cases"
+    ],
+    "texte_libre": false,
+    "texte": "Semaine passée : 393 cartons et 65 palettes."
+   },
+   {
+    "nombre": "65",
+    "chemin": "etat.last.timeline.events[42][3].until",
+    "candidats": [
+     "etat.last.timeline.events[42][3].until",
+     "etat.last.timeline.events[45][0]",
+     "etat.last.timeline.events[46][0]",
+     "etat.last.timeline.events[47][0]",
+     "vue_alea.rapport_semaine.packed.pallets"
+    ],
+    "texte_libre": false,
+    "texte": "Semaine passée : 393 cartons et 65 palettes."
+   },
+   {
+    "nombre": "220",
+    "chemin": "etat.last.timeline.events[105][0]",
+    "candidats": [
+     "etat.last.timeline.events[105][0]",
+     "vue_alea.factory.products.conforme",
+     "rapport[1].machines.l2-m2.minutes.sortie_pleine",
+     "rapport[2].machines.l2-m2.minutes.sortie_pleine",
+     "rapport[3].machines.l1-m2.minutes.sortie_pleine"
+    ],
+    "texte_libre": false,
+    "texte": "Petit point : 220 produits bons attendent d'être emballés."
+   },
+   {
+    "nombre": "25",
+    "chemin": "spec.events[0].effects.delay_risk",
+    "candidats": [
+     "spec.events[0].effects.delay_risk",
+     "spec.economy.events_probability",
+     "etat.snap.machines.l1-m3.age_h",
+     "rapport[5].day",
+     "rapport[5].lines.l2.scrap"
+    ],
+    "texte_libre": false,
+    "texte": "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % "
+   },
+   {
+    "nombre": "264",
+    "chemin": "etat.history[0].by_product[0].quantity",
+    "candidats": [
+     "etat.history[0].by_product[0].quantity",
+     "vue_alea.history[0].by_product[0].quantity",
+     "vue_alea.factory.stocks.pf.quantity",
+     "vue_alea.factory.by_product[0].quantity",
+     "vue_alea.factory.products.stock_pf"
+    ],
+    "texte_libre": false,
+    "texte": "Stock fini et en-cours à 264, sous le minimum de 334 : lancer des ordres."
+   },
+   {
+    "nombre": "334",
+    "chemin": "spec.products[0].safety_stock",
+    "candidats": [
+     "spec.products[0].safety_stock",
+     "spec.factory.pf_min",
+     "vue.factory.stocks.pf.min",
+     "vue_alea.factory.stocks.pf.min",
+     "vue_alea.rapport_semaine.machines.l1-m4.minutes.arret"
+    ],
+    "texte_libre": false,
+    "texte": "Stock fini et en-cours à 264, sous le minimum de 334 : lancer des ordres."
+   },
+   {
+    "nombre": "100",
+    "chemin": "spec.offers[0].reliability",
+    "candidats": [
+     "spec.offers[0].reliability",
+     "spec.offers[4].reliability",
+     "spec.panels[12].max",
+     "etat.history[0].otif",
+     "etat.history[0].by_product[0].otif"
+    ],
+    "texte_libre": false,
+    "texte": "OTIF à 100 % (objectif 95 %), TRS à 83 % (objectif 80 %)."
+   },
+   {
+    "nombre": "80",
+    "chemin": "spec.targets.trs",
+    "candidats": [
+     "spec.targets.trs",
+     "spec.panels[12].min",
+     "spec.criteria[1].target",
+     "etat.history[1].trs",
+     "etat.history[2].trs"
+    ],
+    "texte_libre": false,
+    "texte": "OTIF à 100 % (objectif 95 %), TRS à 83 % (objectif 80 %)."
+   },
+   {
+    "nombre": "83",
+    "chemin": "etat.history[0].trs",
+    "candidats": [
+     "etat.history[0].trs",
+     "vue_alea.kpis.trs",
+     "vue_alea.history[0].trs",
+     "vue_alea.last.kpis.trs",
+     "vue_alea.factory.lines[1].trs"
+    ],
+    "texte_libre": false,
+    "texte": "OTIF à 100 % (objectif 95 %), TRS à 83 % (objectif 80 %)."
+   },
+   {
+    "nombre": "95",
+    "chemin": "spec.targets.otif",
+    "candidats": [
+     "spec.targets.otif",
+     "spec.criteria[0].target",
+     "vue.targets.otif",
+     "vue_alea.targets.otif",
+     "debrief.kpis[0].target"
+    ],
+    "texte_libre": false,
+    "texte": "OTIF à 100 % (objectif 95 %), TRS à 83 % (objectif 80 %)."
+   },
+   {
+    "nombre": "25",
+    "chemin": "spec.events[0].effects.delay_risk",
+    "candidats": [
+     "spec.events[0].effects.delay_risk",
+     "spec.economy.events_probability",
+     "etat.snap.machines.l1-m3.age_h",
+     "rapport[5].day",
+     "rapport[5].lines.l2.scrap"
+    ],
+    "texte_libre": false,
+    "texte": "Attention : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fourniss"
+   },
+   {
+    "nombre": "100",
+    "chemin": "spec.offers[0].reliability",
+    "candidats": [
+     "spec.offers[0].reliability",
+     "spec.offers[4].reliability",
+     "spec.panels[12].max",
+     "etat.history[0].otif",
+     "etat.history[0].by_product[0].otif"
+    ],
+    "texte_libre": false,
+    "texte": "Objectifs atteints : aucune ligne arrêtée faute de matière, OTIF moyen de 100 %, TRS moyen de 80,7 %"
+   },
+   {
+    "nombre": "285928",
+    "chemin": "etat.cash",
+    "candidats": [
+     "etat.cash",
+     "etat.history[9].cash",
+     "etat.last.kpis.cash",
+     "debrief.kpis[3].final",
+     "debrief.history[9].cash"
+    ],
+    "texte_libre": false,
+    "texte": "Objectifs atteints : aucune ligne arrêtée faute de matière, OTIF moyen de 100 %, TRS moyen de 80,7 %"
+   },
+   {
+    "nombre": "80.7",
+    "chemin": "etat.history[7].trs",
+    "candidats": [
+     "etat.history[7].trs",
+     "debrief.kpis[1].final",
+     "debrief.history[7].trs",
+     "debrief.criteria[1].final",
+     "debrief.criteria[1].series[8]"
+    ],
+    "texte_libre": false,
+    "texte": "Objectifs atteints : aucune ligne arrêtée faute de matière, OTIF moyen de 100 %, TRS moyen de 80,7 %"
+   },
+   {
+    "nombre": "9.8",
+    "chemin": "spec.stations[19].position[0]",
+    "candidats": [
+     "spec.stations[19].position[0]",
+     "debrief.bottlenecks[0].expected",
+     "debrief.bottlenecks[0].avoided",
+     "debrief.bottlenecks[0].expected_without_preventive"
+    ],
+    "texte_libre": false,
+    "texte": "M3 · Soudage de l'écrou (3 lignes) : 0 panne pour 9,8 attendues sans entretien d'après son MTBF ; le"
+   },
+   {
+    "nombre": "1500",
+    "chemin": "preventive_balance.cost",
+    "candidats": [
+     "preventive_balance.cost",
+     "debrief.preventive.cost"
+    ],
+    "texte_libre": false,
+    "texte": "Préventif : 1 500 € ; réparations et dégâts évités : environ 2 695 € ; ventes perdues : 0 produit(s)"
+   },
+   {
+    "nombre": "2695",
+    "chemin": "preventive_balance.avoided_cost",
+    "candidats": [
+     "preventive_balance.avoided_cost",
+     "debrief.bottlenecks[0].avoided_cost",
+     "debrief.preventive.avoided_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Préventif : 1 500 € ; réparations et dégâts évités : environ 2 695 € ; ventes perdues : 0 produit(s)"
+   }
+  ]
+ },
+ "C2": {
+  "ok": true,
+  "citations_fausses": []
+ },
+ "C3": {
+  "ok": true,
+  "unmet_fautifs": []
+ },
+ "C5": {
+  "ok": true,
+  "tutoiement": []
+ },
+ "C7": {
+  "ok": true,
+  "aleas_sans_module_joue": [],
+  "plan_apres_fin": [],
+  "agents_informes": [
+   "agent_fournisseur",
+   "agent_pilotage"
+  ]
+ },
+ "C8": {
+  "ok": true,
+  "cles_non_respectees": [],
+  "cles_changees": []
+ },
+ "C9": {
+  "ok": true,
+  "playable": true,
+  "pilote": {
+   "otif": "atteint",
+   "trs": "atteint",
+   "stockouts": "atteint",
+   "cash": "atteint"
+  },
+  "passif": {
+   "otif": "non_atteint",
+   "trs": "non_atteint",
+   "stockouts": "non_atteint",
+   "cash": "non_atteint"
+  }
+ },
+ "echecs": []
+}

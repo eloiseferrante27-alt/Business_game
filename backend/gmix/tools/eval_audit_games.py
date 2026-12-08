@@ -7,6 +7,7 @@ Une erreur Ollama (mémoire, modèle absent) arrête l'outil avec le message exa
 
 import argparse
 import asyncio
+import itertools
 import json
 import re
 import statistics
@@ -26,6 +27,12 @@ from gmix.tools.eval_dialogue import numbers
 REPO = get_settings().gmix_ai_dir.parent
 PROTOCOL = REPO / "docs" / "audits" / "protocole-jeux-ia.md"
 NOTE = re.compile(r"(?:^|\.)note(?:\[\d+\])*$")
+# D8 : feuilles sans sens métier (géométrie du monde, trajets, version, effectif, images), rattachées par hasard
+NO_MEANING = re.compile(
+    r"^spec\.(?:world\.|version$|meta\.players|departments\[\d+\]\.grid|agents\[\d+\]\.route)"
+    r"|\.timeline\.frames|\.due_day"
+)
+SMALL_INT = range(25)  # D8 : jours, semaines, lignes, palettes d'un camion : trouvés partout par hasard
 NOT_FOUND = "calculé, non retrouvé"
 WORDS = re.compile(
     r"\b(deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|vingt|trente|quarante|cinquante|cent|mille|"
@@ -72,7 +79,10 @@ def event_view(spec: dict) -> tuple[dict, bool]:
     La vue porte `usure` (bilan des goulots à cette semaine) : les briefings de maintenance en citent les chiffres."""
 
     def view_of(state: dict) -> dict:
-        return engine.public_state(spec, state) | {"usure": factory_game.bottleneck_wear(spec, state)}
+        return engine.public_state(spec, state) | {
+            "usure": factory_game.bottleneck_wear(spec, state),
+            "rapport_semaine": (state.get("snap") or {}).get("report"),  # compteurs de la semaine de l'aléa (D8)
+        }
 
     state = engine.start(spec, engine.initial_state(spec))
     while state["status"] == "running":
@@ -124,31 +134,62 @@ def leaves(obj: Any, path: str = "", strings: bool = False):
 
 def trace_numbers(
     lines: list[str], sources: dict[str, Any], prose: dict | None = None
-) -> tuple[list[dict], list[dict]]:
-    """C1 : chaque nombre affiché (écriture française reconnue), à sa précision ou en pourcentage, avec tous ses
-    chemins candidats parmi les feuilles numériques des sources (spec, pack, rapport et état du moteur) ; le premier
-    est retenu. Sinon, nombre cité dans un texte du pack (`texte_libre`, circulaire : affiché, non vérifié) ; sinon
-    « calculé, non retrouvé » (somme ou arrondi du moteur)."""
+) -> tuple[list[dict], list[dict], list[dict]]:
+    """C1 : chaque nombre affiché (écriture française reconnue), à sa précision ou en pourcentage (valeurs entre 0 et
+    1 seulement), avec tous ses chemins candidats parmi les feuilles numériques des sources (spec, pack, rapport et
+    état du moteur, hors feuilles sans sens métier) ; le premier est retenu. Sinon, nombre cité dans un texte du pack
+    (`texte_libre`, circulaire : affiché, non vérifié) ; sinon « calculé, non retrouvé » (somme ou arrondi du moteur).
+    Les entiers de 0 à 24 sont rangés à part (3e liste : comptés, non tracés)."""
 
     def pool(src: dict[str, Any], strings: bool) -> list[tuple[str, float]]:
         return [
-            (f"{n}{p}" if p.startswith("[") else f"{n}.{p}", v)
+            (path, v)
             for n, o in src.items()
             for p, v in leaves(o, "", strings)
+            if not NO_MEANING.search(path := f"{n}{p}" if p.startswith("[") else f"{n}.{p}")
         ]
 
+    def match(v: float, n: float, k: int) -> bool:
+        v = abs(v)  # numbers() lit « -37 500 » sans signe : un négatif se trace par sa valeur absolue
+        return round(v, k) == n or (0 < v < 1 and round(v * 100, k) == n)
+
     strict, weak = pool(sources | {"pack": prose or {}}, False), pool({"pack": prose or {}}, True)
-    found, missing = [], []
+    series: dict[tuple[str, str], list[float]] = {}  # D3-9 : somme d'une même série (même parent, même feuille)
+    for p, v in strict:
+        if p.count(".") >= 2:
+            head, _, leaf = p.rpartition(".")
+            series.setdefault((head.rpartition(".")[0], leaf), []).append(v)
+    sums = [(f"somme({h}.*.{leaf})", sum(vs)) for (h, leaf), vs in series.items() if len(vs) > 1]
+    # D3-12 : somme de 2 à 3 feuilles entières d'une même racine (`vue`, `rapport[i]`), en dernier recours
+    roots: dict[str, list[tuple[str, float]]] = {}
+    for p, v in strict:
+        if v == int(v) and v > 0 and p.startswith(("vue", "rapport")):
+            roots.setdefault(p.split(".")[0], []).append((p, v))
+
+    def week_sum(n: float) -> list[str]:
+        for leaves_ in roots.values():
+            for r in (2, 3):
+                for combo in itertools.combinations(leaves_[:60], r):
+                    if sum(v for _, v in combo) == n:
+                        return [f"somme({' + '.join(p for p, _ in combo)})"]
+        return []
+
+    found, missing, small = [], [], []
     for line in lines:
         for token in sorted(numbers(line)):
             n, k = float(token), len(token.split(".")[1]) if "." in token else 0
-            hit = [p for p, v in strict if round(v, k) == n or round(v * 100, k) == n]
-            free = not hit and [p for p, v in weak if round(v, k) == n or round(v * 100, k) == n]
+            if k == 0 and int(n) in SMALL_INT:
+                small.append({"nombre": token, "texte": line[:100]})
+                continue
+            hit = [p for p, v in strict if match(v, n, k)]
+            hit = hit or [p for p, v in sums if match(v, n, k)]
+            hit = hit or (week_sum(n) if k == 0 else [])
+            free = not hit and [p for p, v in weak if match(v, n, k)]
             paths = hit or free
             row = {"nombre": token, "chemin": paths[0] if paths else NOT_FOUND, "candidats": paths[:5],
                    "texte_libre": bool(free), "texte": line[:100]}  # fmt: skip
             (found if paths else missing).append(row)
-    return found, missing
+    return found, missing, small
 
 
 def checks(entry: dict, design: FactoryDesign, spec: dict, art: dict, keep: dict, origin: dict | None) -> dict:
@@ -169,9 +210,10 @@ def checks(entry: dict, design: FactoryDesign, spec: dict, art: dict, keep: dict
         for k, i, c in cited
         if not c or (c not in sources and not ((m := re.match(r"Fiche (\S+)", c)) and f"{m.group(1)}.md" in declared))
     ]
-    found, missing = trace_numbers(
+    found, missing, small = trace_numbers(
         [x for x in lines if not x.startswith("Source :") and not x.startswith("Non couvert")] + art["facts"],
-        {"spec": spec, "etat": art["state"], "vue": art["view"],
+        {"preventive_balance": factory_game.preventive_balance(spec, art["state"]),  # d'abord : valeur calculée
+         "spec": spec, "etat": art["state"], "vue": art["view"],
          "vue_alea": art["alea"], "debrief": art["debrief"], "rapport": art["reports"]},
         load_pack(p["pack"]),
     )  # fmt: skip
@@ -188,7 +230,8 @@ def checks(entry: dict, design: FactoryDesign, spec: dict, art: dict, keep: dict
     section = (entry.get("regen") or {}).get("section")
     c7 = not (late or dead) and bool(informed) and (p["events"] != "aucun" or (not plan and not art["pilot_events"]))
     res = {
-        "C1": {"ok": not missing, "trouves": len(found), "non_trouves": missing, "chemins": found},
+        "C1": {"ok": not missing, "trouves": len(found), "petits_entiers": len(small), "non_trouves": missing,
+               "chemins": found},
         "C2": {"ok": not bad_src, "citations_fausses": bad_src},
         "C3": {"ok": not bad_unmet, "unmet_fautifs": bad_unmet},
         "C5": {"ok": not TU.search(said), "tutoiement": sorted({m.group(0) for m in TU.finditer(said)})},

@@ -74,3 +74,17 @@ def test_envelope_roundtrip_and_reply_keep_correlation() -> None:
     assert reply.causation_id == event.id
     assert reply.client_id == "godot-1"
     assert set(reply.to_client()) == {"type", "payload", "meta"}
+
+
+async def test_delete_object_calls_s3_with_bucket_and_key(monkeypatch) -> None:
+    from gmix import storage
+
+    calls: list[dict] = []
+
+    class FakeS3:
+        def delete_object(self, **kwargs) -> None:
+            calls.append(kwargs)
+
+    monkeypatch.setattr(storage, "s3_client", lambda public=False: FakeS3())
+    await storage.delete_object("gmix-knowledge", "formateur/o/d.md")
+    assert calls == [{"Bucket": "gmix-knowledge", "Key": "formateur/o/d.md"}]

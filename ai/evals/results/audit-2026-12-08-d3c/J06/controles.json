@@ -1,0 +1,1377 @@
+{
+ "C1": {
+  "ok": true,
+  "trouves": 106,
+  "petits_entiers": 152,
+  "non_trouves": [],
+  "chemins": [
+   {
+    "nombre": "2.5",
+    "chemin": "rapport[1].machines.l2-m1.minutes.arret",
+    "candidats": [
+     "rapport[1].machines.l2-m1.minutes.arret",
+     "rapport[5].machines.l1-m3.minutes.attente_matiere",
+     "pack.placement_rules[1].min_m",
+     "pack.placement_rules[5].min_m",
+     "pack.difficulties.expert.mp_stock_days"
+    ],
+    "texte_libre": false,
+    "texte": "Une PME soude des équipements en acier pour un distributeur de bricolage. Pendant 12 semaines, votre"
+   },
+   {
+    "nombre": "92",
+    "chemin": "vue_alea.factory.lines[1].production_rate",
+    "candidats": [
+     "vue_alea.factory.lines[1].production_rate",
+     "vue_alea.rapport_semaine.reception.wait_min",
+     "debrief.spares.total.holding",
+     "rapport[0].reception.wait_min",
+     "rapport[9].machines.l2-m3.minutes.attente_matiere"
+    ],
+    "texte_libre": false,
+    "texte": "Une PME soude des équipements en acier pour un distributeur de bricolage. Pendant 12 semaines, votre"
+   },
+   {
+    "nombre": "223500",
+    "chemin": "spec.targets.cash_final",
+    "candidats": [
+     "spec.targets.cash_final",
+     "spec.criteria[3].target",
+     "vue.targets.cash_final",
+     "vue_alea.targets.cash_final",
+     "debrief.kpis[3].target"
+    ],
+    "texte_libre": false,
+    "texte": "En 12 semaines : OTIF (à l'heure et complet) moyen d'au moins 95 %, TRS (rendement des lignes) moyen"
+   },
+   {
+    "nombre": "80",
+    "chemin": "spec.lines[1].trs",
+    "candidats": [
+     "spec.lines[1].trs",
+     "spec.targets.trs",
+     "spec.panels[12].min",
+     "spec.criteria[1].target",
+     "etat.fs.machines[9].hazard"
+    ],
+    "texte_libre": false,
+    "texte": "En 12 semaines : OTIF (à l'heure et complet) moyen d'au moins 95 %, TRS (rendement des lignes) moyen"
+   },
+   {
+    "nombre": "95",
+    "chemin": "spec.targets.otif",
+    "candidats": [
+     "spec.targets.otif",
+     "spec.criteria[0].target",
+     "etat.fs.machines[7].hazard",
+     "etat.last.timeline.events[64][0]",
+     "vue.targets.otif"
+    ],
+    "texte_libre": false,
+    "texte": "En 12 semaines : OTIF (à l'heure et complet) moyen d'au moins 95 %, TRS (rendement des lignes) moyen"
+   },
+   {
+    "nombre": "90",
+    "chemin": "spec.factory.machines[2].mtbf_h",
+    "candidats": [
+     "spec.factory.machines[2].mtbf_h",
+     "spec.factory.machines[6].mtbf_h",
+     "spec.factory.machines[10].mtbf_h",
+     "spec.panels[0].columns[0].warn",
+     "spec.panels[7].columns[4].warn"
+    ],
+    "texte_libre": false,
+    "texte": "OTIF moyen >= 95.0 (partiel 90.0)"
+   },
+   {
+    "nombre": "95",
+    "chemin": "spec.targets.otif",
+    "candidats": [
+     "spec.targets.otif",
+     "spec.criteria[0].target",
+     "etat.fs.machines[7].hazard",
+     "etat.last.timeline.events[64][0]",
+     "vue.targets.otif"
+    ],
+    "texte_libre": false,
+    "texte": "OTIF moyen >= 95.0 (partiel 90.0)"
+   },
+   {
+    "nombre": "75",
+    "chemin": "spec.stations[6].position[0]",
+    "candidats": [
+     "spec.stations[6].position[0]",
+     "spec.stations[10].position[0]",
+     "spec.stations[11].position[1]",
+     "spec.stations[12].position[1]",
+     "spec.stations[13].position[1]"
+    ],
+    "texte_libre": false,
+    "texte": "TRS moyen >= 80.0 (partiel 75.0)"
+   },
+   {
+    "nombre": "80",
+    "chemin": "spec.lines[1].trs",
+    "candidats": [
+     "spec.lines[1].trs",
+     "spec.targets.trs",
+     "spec.panels[12].min",
+     "spec.criteria[1].target",
+     "etat.fs.machines[9].hazard"
+    ],
+    "texte_libre": false,
+    "texte": "TRS moyen >= 80.0 (partiel 75.0)"
+   },
+   {
+    "nombre": "223500",
+    "chemin": "spec.targets.cash_final",
+    "candidats": [
+     "spec.targets.cash_final",
+     "spec.criteria[3].target",
+     "vue.targets.cash_final",
+     "vue_alea.targets.cash_final",
+     "debrief.kpis[3].target"
+    ],
+    "texte_libre": false,
+    "texte": "Trésorerie finale >= 223500.0 (partiel 49800.0)"
+   },
+   {
+    "nombre": "49800",
+    "chemin": "spec.economy.initial_cash",
+    "candidats": [
+     "spec.economy.initial_cash",
+     "spec.criteria[3].partial",
+     "vue.cash",
+     "vue.kpis.cash",
+     "debrief.criteria[3].partial"
+    ],
+    "texte_libre": false,
+    "texte": "Trésorerie finale >= 223500.0 (partiel 49800.0)"
+   },
+   {
+    "nombre": "100",
+    "chemin": "spec.panels[12].max",
+    "candidats": [
+     "spec.panels[12].max",
+     "etat.history[0].otif",
+     "etat.history[0].by_product[0].otif",
+     "etat.history[0].by_product[1].otif",
+     "etat.history[0].by_product[2].otif"
+    ],
+    "texte_libre": false,
+    "texte": "Selon l'approximation de Kingman, l'attente devant un poste croît avec u ÷ (1 − u), u étant son taux"
+   },
+   {
+    "nombre": "100",
+    "chemin": "spec.panels[12].max",
+    "candidats": [
+     "spec.panels[12].max",
+     "etat.history[0].otif",
+     "etat.history[0].by_product[0].otif",
+     "etat.history[0].by_product[1].otif",
+     "etat.history[0].by_product[2].otif"
+    ],
+    "texte_libre": false,
+    "texte": "Le TRS (OEE en anglais) multiplie trois taux : disponibilité (temps de marche ÷ temps d'ouverture), "
+   },
+   {
+    "nombre": "1960",
+    "chemin": "somme(vue_alea.kpis.otif + vue_alea.targets.trs + vue_alea.last.totals.served)",
+    "candidats": [
+     "somme(vue_alea.kpis.otif + vue_alea.targets.trs + vue_alea.last.totals.served)"
+    ],
+    "texte_libre": false,
+    "texte": "Réviser ou remplacer à date fixe ne se justifie que si l'équipement s'use avec l'usage : son risque "
+   },
+   {
+    "nombre": "25",
+    "chemin": "spec.events[0].effects.delay_risk",
+    "candidats": [
+     "spec.events[0].effects.delay_risk",
+     "spec.economy.events_probability",
+     "etat.snap.machines.l1-m3.defects",
+     "etat.snap.machines.l2-m2.age_h",
+     "etat.snap.report.machines.l1-m3.defects"
+    ],
+    "texte_libre": false,
+    "texte": "Travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livr"
+   },
+   {
+    "nombre": "40",
+    "chemin": "spec.modules[0].actions[0].fields[1].max",
+    "candidats": [
+     "spec.modules[0].actions[0].fields[1].max",
+     "etat.history[1].wear.l1-m3.expected",
+     "etat.history[1].wear.l3-m3.expected",
+     "etat.history[4].wear.l2-m3.expected",
+     "etat.history[7].wear.l3-m3.expected"
+    ],
+    "texte_libre": false,
+    "texte": "Les fortes chaleurs fatiguent les machines ; elles tombent en panne environ 40 % plus souvent cette "
+   },
+   {
+    "nombre": "12.32",
+    "chemin": "spec.offers[0].unit_cost",
+    "candidats": [
+     "spec.offers[0].unit_cost",
+     "spec.offers[4].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Kit tubes et assise en acier · Tubes et Profilés de Lorraine (Nancy) · 1 j · 89 % à l'heure · 12,32 "
+   },
+   {
+    "nombre": "89",
+    "chemin": "spec.offers[0].reliability",
+    "candidats": [
+     "spec.offers[0].reliability",
+     "spec.offers[4].reliability",
+     "spec.offers[8].reliability",
+     "spec.offers[12].reliability",
+     "spec.offers[16].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Kit tubes et assise en acier · Tubes et Profilés de Lorraine (Nancy) · 1 j · 89 % à l'heure · 12,32 "
+   },
+   {
+    "nombre": "87",
+    "chemin": "spec.offers[1].reliability",
+    "candidats": [
+     "spec.offers[1].reliability",
+     "spec.offers[3].reliability",
+     "spec.offers[6].reliability",
+     "spec.offers[9].reliability",
+     "spec.offers[11].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Kit tubes et assise en acier · Aciers du Rhône (Lyon) · 3 j · 87 % à l'heure · 11,00 €/u. · min. 1 p"
+   },
+   {
+    "nombre": "77",
+    "chemin": "spec.offers[2].reliability",
+    "candidats": [
+     "spec.offers[2].reliability",
+     "spec.offers[5].reliability",
+     "spec.offers[7].reliability",
+     "spec.offers[10].reliability",
+     "spec.offers[13].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Kit tubes et assise en acier · Steel Kits Import (Le Havre) · 5 j · 77 % à l'heure · 9,68 €/u. · min"
+   },
+   {
+    "nombre": "9.68",
+    "chemin": "spec.offers[2].unit_cost",
+    "candidats": [
+     "spec.offers[2].unit_cost",
+     "spec.offers[5].unit_cost",
+     "spec.offers[7].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Kit tubes et assise en acier · Steel Kits Import (Le Havre) · 5 j · 77 % à l'heure · 9,68 €/u. · min"
+   },
+   {
+    "nombre": "87",
+    "chemin": "spec.offers[1].reliability",
+    "candidats": [
+     "spec.offers[1].reliability",
+     "spec.offers[3].reliability",
+     "spec.offers[6].reliability",
+     "spec.offers[9].reliability",
+     "spec.offers[11].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Kit tubes et assise en acier · Négoce Métaux de Saône (Chalon-sur-Saône) · 3 j · 87 % à l'heure · 11"
+   },
+   {
+    "nombre": "12.32",
+    "chemin": "spec.offers[0].unit_cost",
+    "candidats": [
+     "spec.offers[0].unit_cost",
+     "spec.offers[4].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Kit tubes et assise en acier · Aciers de Champagne (Troyes) · 1 j · 89 % à l'heure · 12,32 €/u. · mi"
+   },
+   {
+    "nombre": "89",
+    "chemin": "spec.offers[0].reliability",
+    "candidats": [
+     "spec.offers[0].reliability",
+     "spec.offers[4].reliability",
+     "spec.offers[8].reliability",
+     "spec.offers[12].reliability",
+     "spec.offers[16].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Kit tubes et assise en acier · Aciers de Champagne (Troyes) · 1 j · 89 % à l'heure · 12,32 €/u. · mi"
+   },
+   {
+    "nombre": "77",
+    "chemin": "spec.offers[2].reliability",
+    "candidats": [
+     "spec.offers[2].reliability",
+     "spec.offers[5].reliability",
+     "spec.offers[7].reliability",
+     "spec.offers[10].reliability",
+     "spec.offers[13].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Kit tubes et assise en acier · Aciers Distribution Sud-Ouest (Toulouse) · 5 j · 77 % à l'heure · 9,6"
+   },
+   {
+    "nombre": "9.68",
+    "chemin": "spec.offers[2].unit_cost",
+    "candidats": [
+     "spec.offers[2].unit_cost",
+     "spec.offers[5].unit_cost",
+     "spec.offers[7].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Kit tubes et assise en acier · Aciers Distribution Sud-Ouest (Toulouse) · 5 j · 77 % à l'heure · 9,6"
+   },
+   {
+    "nombre": "87",
+    "chemin": "spec.offers[1].reliability",
+    "candidats": [
+     "spec.offers[1].reliability",
+     "spec.offers[3].reliability",
+     "spec.offers[6].reliability",
+     "spec.offers[9].reliability",
+     "spec.offers[11].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Kit tubes et assise en acier · Tubes et Tôles du Forez (Saint-Étienne) · 3 j · 87 % à l'heure · 11,0"
+   },
+   {
+    "nombre": "77",
+    "chemin": "spec.offers[2].reliability",
+    "candidats": [
+     "spec.offers[2].reliability",
+     "spec.offers[5].reliability",
+     "spec.offers[7].reliability",
+     "spec.offers[10].reliability",
+     "spec.offers[13].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Kit tubes et assise en acier · Métaux de l'Atlantique (Nantes) · 5 j · 77 % à l'heure · 9,68 €/u. · "
+   },
+   {
+    "nombre": "9.68",
+    "chemin": "spec.offers[2].unit_cost",
+    "candidats": [
+     "spec.offers[2].unit_cost",
+     "spec.offers[5].unit_cost",
+     "spec.offers[7].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Kit tubes et assise en acier · Métaux de l'Atlantique (Nantes) · 5 j · 77 % à l'heure · 9,68 €/u. · "
+   },
+   {
+    "nombre": "8.96",
+    "chemin": "spec.offers[8].unit_cost",
+    "candidats": [
+     "spec.offers[8].unit_cost",
+     "spec.offers[12].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Tôle d'acier prédécoupée · Tubes et Profilés de Lorraine (Nancy) · 1 j · 89 % à l'heure · 8,96 €/u. "
+   },
+   {
+    "nombre": "89",
+    "chemin": "spec.offers[0].reliability",
+    "candidats": [
+     "spec.offers[0].reliability",
+     "spec.offers[4].reliability",
+     "spec.offers[8].reliability",
+     "spec.offers[12].reliability",
+     "spec.offers[16].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Tôle d'acier prédécoupée · Tubes et Profilés de Lorraine (Nancy) · 1 j · 89 % à l'heure · 8,96 €/u. "
+   },
+   {
+    "nombre": "87",
+    "chemin": "spec.offers[1].reliability",
+    "candidats": [
+     "spec.offers[1].reliability",
+     "spec.offers[3].reliability",
+     "spec.offers[6].reliability",
+     "spec.offers[9].reliability",
+     "spec.offers[11].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Tôle d'acier prédécoupée · Aciers du Rhône (Lyon) · 3 j · 87 % à l'heure · 8,00 €/u. · min. 1 palett"
+   },
+   {
+    "nombre": "7.04",
+    "chemin": "spec.offers[10].unit_cost",
+    "candidats": [
+     "spec.offers[10].unit_cost",
+     "spec.offers[13].unit_cost",
+     "spec.offers[15].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Tôle d'acier prédécoupée · Steel Kits Import (Le Havre) · 5 j · 77 % à l'heure · 7,04 €/u. · min. 4 "
+   },
+   {
+    "nombre": "77",
+    "chemin": "spec.offers[2].reliability",
+    "candidats": [
+     "spec.offers[2].reliability",
+     "spec.offers[5].reliability",
+     "spec.offers[7].reliability",
+     "spec.offers[10].reliability",
+     "spec.offers[13].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Tôle d'acier prédécoupée · Steel Kits Import (Le Havre) · 5 j · 77 % à l'heure · 7,04 €/u. · min. 4 "
+   },
+   {
+    "nombre": "87",
+    "chemin": "spec.offers[1].reliability",
+    "candidats": [
+     "spec.offers[1].reliability",
+     "spec.offers[3].reliability",
+     "spec.offers[6].reliability",
+     "spec.offers[9].reliability",
+     "spec.offers[11].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Tôle d'acier prédécoupée · Négoce Métaux de Saône (Chalon-sur-Saône) · 3 j · 87 % à l'heure · 8,00 €"
+   },
+   {
+    "nombre": "8.96",
+    "chemin": "spec.offers[8].unit_cost",
+    "candidats": [
+     "spec.offers[8].unit_cost",
+     "spec.offers[12].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Tôle d'acier prédécoupée · Aciers de Champagne (Troyes) · 1 j · 89 % à l'heure · 8,96 €/u. · min. 1 "
+   },
+   {
+    "nombre": "89",
+    "chemin": "spec.offers[0].reliability",
+    "candidats": [
+     "spec.offers[0].reliability",
+     "spec.offers[4].reliability",
+     "spec.offers[8].reliability",
+     "spec.offers[12].reliability",
+     "spec.offers[16].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Tôle d'acier prédécoupée · Aciers de Champagne (Troyes) · 1 j · 89 % à l'heure · 8,96 €/u. · min. 1 "
+   },
+   {
+    "nombre": "7.04",
+    "chemin": "spec.offers[10].unit_cost",
+    "candidats": [
+     "spec.offers[10].unit_cost",
+     "spec.offers[13].unit_cost",
+     "spec.offers[15].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Tôle d'acier prédécoupée · Aciers Distribution Sud-Ouest (Toulouse) · 5 j · 77 % à l'heure · 7,04 €/"
+   },
+   {
+    "nombre": "77",
+    "chemin": "spec.offers[2].reliability",
+    "candidats": [
+     "spec.offers[2].reliability",
+     "spec.offers[5].reliability",
+     "spec.offers[7].reliability",
+     "spec.offers[10].reliability",
+     "spec.offers[13].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Tôle d'acier prédécoupée · Aciers Distribution Sud-Ouest (Toulouse) · 5 j · 77 % à l'heure · 7,04 €/"
+   },
+   {
+    "nombre": "87",
+    "chemin": "spec.offers[1].reliability",
+    "candidats": [
+     "spec.offers[1].reliability",
+     "spec.offers[3].reliability",
+     "spec.offers[6].reliability",
+     "spec.offers[9].reliability",
+     "spec.offers[11].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Tôle d'acier prédécoupée · Tubes et Tôles du Forez (Saint-Étienne) · 3 j · 87 % à l'heure · 8,00 €/u"
+   },
+   {
+    "nombre": "7.04",
+    "chemin": "spec.offers[10].unit_cost",
+    "candidats": [
+     "spec.offers[10].unit_cost",
+     "spec.offers[13].unit_cost",
+     "spec.offers[15].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Tôle d'acier prédécoupée · Métaux de l'Atlantique (Nantes) · 5 j · 77 % à l'heure · 7,04 €/u. · min."
+   },
+   {
+    "nombre": "77",
+    "chemin": "spec.offers[2].reliability",
+    "candidats": [
+     "spec.offers[2].reliability",
+     "spec.offers[5].reliability",
+     "spec.offers[7].reliability",
+     "spec.offers[10].reliability",
+     "spec.offers[13].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Tôle d'acier prédécoupée · Métaux de l'Atlantique (Nantes) · 5 j · 77 % à l'heure · 7,04 €/u. · min."
+   },
+   {
+    "nombre": "6.72",
+    "chemin": "spec.offers[16].unit_cost",
+    "candidats": [
+     "spec.offers[16].unit_cost",
+     "spec.offers[20].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Kit plats et crochets en acier · Tubes et Profilés de Lorraine (Nancy) · 1 j · 89 % à l'heure · 6,72"
+   },
+   {
+    "nombre": "89",
+    "chemin": "spec.offers[0].reliability",
+    "candidats": [
+     "spec.offers[0].reliability",
+     "spec.offers[4].reliability",
+     "spec.offers[8].reliability",
+     "spec.offers[12].reliability",
+     "spec.offers[16].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Kit plats et crochets en acier · Tubes et Profilés de Lorraine (Nancy) · 1 j · 89 % à l'heure · 6,72"
+   },
+   {
+    "nombre": "87",
+    "chemin": "spec.offers[1].reliability",
+    "candidats": [
+     "spec.offers[1].reliability",
+     "spec.offers[3].reliability",
+     "spec.offers[6].reliability",
+     "spec.offers[9].reliability",
+     "spec.offers[11].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Kit plats et crochets en acier · Aciers du Rhône (Lyon) · 3 j · 87 % à l'heure · 6,00 €/u. · min. 1 "
+   },
+   {
+    "nombre": "5.28",
+    "chemin": "spec.offers[18].unit_cost",
+    "candidats": [
+     "spec.offers[18].unit_cost",
+     "spec.offers[21].unit_cost",
+     "spec.offers[23].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Kit plats et crochets en acier · Steel Kits Import (Le Havre) · 5 j · 77 % à l'heure · 5,28 €/u. · m"
+   },
+   {
+    "nombre": "77",
+    "chemin": "spec.offers[2].reliability",
+    "candidats": [
+     "spec.offers[2].reliability",
+     "spec.offers[5].reliability",
+     "spec.offers[7].reliability",
+     "spec.offers[10].reliability",
+     "spec.offers[13].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Kit plats et crochets en acier · Steel Kits Import (Le Havre) · 5 j · 77 % à l'heure · 5,28 €/u. · m"
+   },
+   {
+    "nombre": "87",
+    "chemin": "spec.offers[1].reliability",
+    "candidats": [
+     "spec.offers[1].reliability",
+     "spec.offers[3].reliability",
+     "spec.offers[6].reliability",
+     "spec.offers[9].reliability",
+     "spec.offers[11].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Kit plats et crochets en acier · Négoce Métaux de Saône (Chalon-sur-Saône) · 3 j · 87 % à l'heure · "
+   },
+   {
+    "nombre": "6.72",
+    "chemin": "spec.offers[16].unit_cost",
+    "candidats": [
+     "spec.offers[16].unit_cost",
+     "spec.offers[20].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Kit plats et crochets en acier · Aciers de Champagne (Troyes) · 1 j · 89 % à l'heure · 6,72 €/u. · m"
+   },
+   {
+    "nombre": "89",
+    "chemin": "spec.offers[0].reliability",
+    "candidats": [
+     "spec.offers[0].reliability",
+     "spec.offers[4].reliability",
+     "spec.offers[8].reliability",
+     "spec.offers[12].reliability",
+     "spec.offers[16].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Kit plats et crochets en acier · Aciers de Champagne (Troyes) · 1 j · 89 % à l'heure · 6,72 €/u. · m"
+   },
+   {
+    "nombre": "5.28",
+    "chemin": "spec.offers[18].unit_cost",
+    "candidats": [
+     "spec.offers[18].unit_cost",
+     "spec.offers[21].unit_cost",
+     "spec.offers[23].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Kit plats et crochets en acier · Aciers Distribution Sud-Ouest (Toulouse) · 5 j · 77 % à l'heure · 5"
+   },
+   {
+    "nombre": "77",
+    "chemin": "spec.offers[2].reliability",
+    "candidats": [
+     "spec.offers[2].reliability",
+     "spec.offers[5].reliability",
+     "spec.offers[7].reliability",
+     "spec.offers[10].reliability",
+     "spec.offers[13].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Kit plats et crochets en acier · Aciers Distribution Sud-Ouest (Toulouse) · 5 j · 77 % à l'heure · 5"
+   },
+   {
+    "nombre": "87",
+    "chemin": "spec.offers[1].reliability",
+    "candidats": [
+     "spec.offers[1].reliability",
+     "spec.offers[3].reliability",
+     "spec.offers[6].reliability",
+     "spec.offers[9].reliability",
+     "spec.offers[11].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Kit plats et crochets en acier · Tubes et Tôles du Forez (Saint-Étienne) · 3 j · 87 % à l'heure · 6,"
+   },
+   {
+    "nombre": "5.28",
+    "chemin": "spec.offers[18].unit_cost",
+    "candidats": [
+     "spec.offers[18].unit_cost",
+     "spec.offers[21].unit_cost",
+     "spec.offers[23].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Kit plats et crochets en acier · Métaux de l'Atlantique (Nantes) · 5 j · 77 % à l'heure · 5,28 €/u. "
+   },
+   {
+    "nombre": "77",
+    "chemin": "spec.offers[2].reliability",
+    "candidats": [
+     "spec.offers[2].reliability",
+     "spec.offers[5].reliability",
+     "spec.offers[7].reliability",
+     "spec.offers[10].reliability",
+     "spec.offers[13].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Kit plats et crochets en acier · Métaux de l'Atlantique (Nantes) · 5 j · 77 % à l'heure · 5,28 €/u. "
+   },
+   {
+    "nombre": "100",
+    "chemin": "spec.panels[12].max",
+    "candidats": [
+     "spec.panels[12].max",
+     "etat.history[0].otif",
+     "etat.history[0].by_product[0].otif",
+     "etat.history[0].by_product[1].otif",
+     "etat.history[0].by_product[2].otif"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 1 · Tabouret d'atelier · 800 u./sem. à 100 %"
+   },
+   {
+    "nombre": "800",
+    "chemin": "spec.lines[0].capacity",
+    "candidats": [
+     "spec.lines[0].capacity",
+     "spec.lines[1].capacity",
+     "spec.lines[2].capacity",
+     "etat.last.timeline.events[404][0]",
+     "vue.factory.lines[0].capacity"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 1 · Tabouret d'atelier · 800 u./sem. à 100 %"
+   },
+   {
+    "nombre": "100",
+    "chemin": "spec.panels[12].max",
+    "candidats": [
+     "spec.panels[12].max",
+     "etat.history[0].otif",
+     "etat.history[0].by_product[0].otif",
+     "etat.history[0].by_product[1].otif",
+     "etat.history[0].by_product[2].otif"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 2 · Étagère murale en acier · 800 u./sem. à 100 %"
+   },
+   {
+    "nombre": "800",
+    "chemin": "spec.lines[0].capacity",
+    "candidats": [
+     "spec.lines[0].capacity",
+     "spec.lines[1].capacity",
+     "spec.lines[2].capacity",
+     "etat.last.timeline.events[404][0]",
+     "vue.factory.lines[0].capacity"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 2 · Étagère murale en acier · 800 u./sem. à 100 %"
+   },
+   {
+    "nombre": "100",
+    "chemin": "spec.panels[12].max",
+    "candidats": [
+     "spec.panels[12].max",
+     "etat.history[0].otif",
+     "etat.history[0].by_product[0].otif",
+     "etat.history[0].by_product[1].otif",
+     "etat.history[0].by_product[2].otif"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 3 · Support mural pour vélo · 800 u./sem. à 100 %"
+   },
+   {
+    "nombre": "800",
+    "chemin": "spec.lines[0].capacity",
+    "candidats": [
+     "spec.lines[0].capacity",
+     "spec.lines[1].capacity",
+     "spec.lines[2].capacity",
+     "etat.last.timeline.events[404][0]",
+     "vue.factory.lines[0].capacity"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 3 · Support mural pour vélo · 800 u./sem. à 100 %"
+   },
+   {
+    "nombre": "30",
+    "chemin": "spec.products[1].price",
+    "candidats": [
+     "spec.products[1].price",
+     "spec.factory.logistics.pf_capacity_pallets",
+     "spec.factory.protect_buffer",
+     "etat.history[3].wear.l2-m3.run_h",
+     "etat.history[4].wear.l1-m3.run_h"
+    ],
+    "texte_libre": false,
+    "texte": "Entrepôt PF : 8 palettes sur 30."
+   },
+   {
+    "nombre": "119",
+    "chemin": "spec.products[0].safety_stock",
+    "candidats": [
+     "spec.products[0].safety_stock",
+     "spec.products[1].safety_stock",
+     "spec.products[2].safety_stock",
+     "spec.factory.pf_min",
+     "etat.history[4].by_product[2].quantity"
+    ],
+    "texte_libre": false,
+    "texte": "Tabouret d'atelier : stock fini et en-cours à 60, sous le minimum de 119 : lancer des ordres."
+   },
+   {
+    "nombre": "60",
+    "chemin": "spec.products[0].initial_stock",
+    "candidats": [
+     "spec.products[0].initial_stock",
+     "spec.factory.machines[4].mtbf_h",
+     "spec.factory.machines[8].mtbf_h",
+     "spec.factory.machines[9].mtbf_h",
+     "spec.factory.customer.demand_per_day"
+    ],
+    "texte_libre": false,
+    "texte": "Tabouret d'atelier : stock fini et en-cours à 60, sous le minimum de 119 : lancer des ordres."
+   },
+   {
+    "nombre": "119",
+    "chemin": "spec.products[0].safety_stock",
+    "candidats": [
+     "spec.products[0].safety_stock",
+     "spec.products[1].safety_stock",
+     "spec.products[2].safety_stock",
+     "spec.factory.pf_min",
+     "etat.history[4].by_product[2].quantity"
+    ],
+    "texte_libre": false,
+    "texte": "Étagère murale en acier : stock fini et en-cours à 59, sous le minimum de 119 : lancer des ordres."
+   },
+   {
+    "nombre": "59",
+    "chemin": "spec.products[1].initial_stock",
+    "candidats": [
+     "spec.products[1].initial_stock",
+     "spec.factory.clients[3].demand_per_day",
+     "etat.fs.pending[6].ordered_day",
+     "etat.fs.pending[7].ordered_day",
+     "etat.fs.orders[6].quantity"
+    ],
+    "texte_libre": false,
+    "texte": "Étagère murale en acier : stock fini et en-cours à 59, sous le minimum de 119 : lancer des ordres."
+   },
+   {
+    "nombre": "119",
+    "chemin": "spec.products[0].safety_stock",
+    "candidats": [
+     "spec.products[0].safety_stock",
+     "spec.products[1].safety_stock",
+     "spec.products[2].safety_stock",
+     "spec.factory.pf_min",
+     "etat.history[4].by_product[2].quantity"
+    ],
+    "texte_libre": false,
+    "texte": "Support mural pour vélo : stock fini et en-cours à 58, sous le minimum de 119 : lancer des ordres."
+   },
+   {
+    "nombre": "58",
+    "chemin": "spec.products[2].initial_stock",
+    "candidats": [
+     "spec.products[2].initial_stock",
+     "etat.fs.pending[3].ordered_day",
+     "etat.fs.pending[4].ordered_day",
+     "etat.fs.pending[5].ordered_day",
+     "etat.fs.orders[2].day"
+    ],
+    "texte_libre": false,
+    "texte": "Support mural pour vélo : stock fini et en-cours à 58, sous le minimum de 119 : lancer des ordres."
+   },
+   {
+    "nombre": "119",
+    "chemin": "spec.products[0].safety_stock",
+    "candidats": [
+     "spec.products[0].safety_stock",
+     "spec.products[1].safety_stock",
+     "spec.products[2].safety_stock",
+     "spec.factory.pf_min",
+     "etat.history[4].by_product[2].quantity"
+    ],
+    "texte_libre": false,
+    "texte": "Vite : Tabouret d'atelier : stock fini et en-cours à 60, sous le minimum de 119 : lancer des ordres."
+   },
+   {
+    "nombre": "60",
+    "chemin": "spec.products[0].initial_stock",
+    "candidats": [
+     "spec.products[0].initial_stock",
+     "spec.factory.machines[4].mtbf_h",
+     "spec.factory.machines[8].mtbf_h",
+     "spec.factory.machines[9].mtbf_h",
+     "spec.factory.customer.demand_per_day"
+    ],
+    "texte_libre": false,
+    "texte": "Vite : Tabouret d'atelier : stock fini et en-cours à 60, sous le minimum de 119 : lancer des ordres."
+   },
+   {
+    "nombre": "30",
+    "chemin": "spec.products[1].price",
+    "candidats": [
+     "spec.products[1].price",
+     "spec.factory.logistics.pf_capacity_pallets",
+     "spec.factory.protect_buffer",
+     "etat.history[3].wear.l2-m3.run_h",
+     "etat.history[4].wear.l1-m3.run_h"
+    ],
+    "texte_libre": false,
+    "texte": "8 palettes en stock sur 30 places."
+   },
+   {
+    "nombre": "223500",
+    "chemin": "spec.targets.cash_final",
+    "candidats": [
+     "spec.targets.cash_final",
+     "spec.criteria[3].target",
+     "vue.targets.cash_final",
+     "vue_alea.targets.cash_final",
+     "debrief.kpis[3].target"
+    ],
+    "texte_libre": false,
+    "texte": "Il reste 12 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 223 500 €."
+   },
+   {
+    "nombre": "80",
+    "chemin": "spec.lines[1].trs",
+    "candidats": [
+     "spec.lines[1].trs",
+     "spec.targets.trs",
+     "spec.panels[12].min",
+     "spec.criteria[1].target",
+     "etat.fs.machines[9].hazard"
+    ],
+    "texte_libre": false,
+    "texte": "Il reste 12 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 223 500 €."
+   },
+   {
+    "nombre": "95",
+    "chemin": "spec.targets.otif",
+    "candidats": [
+     "spec.targets.otif",
+     "spec.criteria[0].target",
+     "etat.fs.machines[7].hazard",
+     "etat.last.timeline.events[64][0]",
+     "vue.targets.otif"
+    ],
+    "texte_libre": false,
+    "texte": "Il reste 12 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 223 500 €."
+   },
+   {
+    "nombre": "25",
+    "chemin": "spec.events[0].effects.delay_risk",
+    "candidats": [
+     "spec.events[0].effects.delay_risk",
+     "spec.economy.events_probability",
+     "etat.snap.machines.l1-m3.defects",
+     "etat.snap.machines.l2-m2.age_h",
+     "etat.snap.report.machines.l1-m3.defects"
+    ],
+    "texte_libre": false,
+    "texte": "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % "
+   },
+   {
+    "nombre": "25",
+    "chemin": "spec.events[0].effects.delay_risk",
+    "candidats": [
+     "spec.events[0].effects.delay_risk",
+     "spec.economy.events_probability",
+     "etat.snap.machines.l1-m3.defects",
+     "etat.snap.machines.l2-m2.age_h",
+     "etat.snap.report.machines.l1-m3.defects"
+    ],
+    "texte_libre": false,
+    "texte": "Attention : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fourniss"
+   },
+   {
+    "nombre": "120",
+    "chemin": "spec.components[1].units_per_pallet",
+    "candidats": [
+     "spec.components[1].units_per_pallet",
+     "spec.factory.machines[0].mtbf_h",
+     "spec.factory.machines[1].mtbf_h",
+     "spec.factory.machines[5].mtbf_h",
+     "spec.factory.clock.breaks[0][0]"
+    ],
+    "texte_libre": false,
+    "texte": "Les 3 lignes ont été arrêtées 120 minutes au total faute de matière."
+   },
+   {
+    "nombre": "120",
+    "chemin": "spec.components[1].units_per_pallet",
+    "candidats": [
+     "spec.components[1].units_per_pallet",
+     "spec.factory.machines[0].mtbf_h",
+     "spec.factory.machines[1].mtbf_h",
+     "spec.factory.machines[5].mtbf_h",
+     "spec.factory.clock.breaks[0][0]"
+    ],
+    "texte_libre": false,
+    "texte": "Il faut agir : Les 3 lignes ont été arrêtées 120 minutes au total faute de matière."
+   },
+   {
+    "nombre": "16.3",
+    "chemin": "etat.snap.report.lines.l1.expected_h",
+    "candidats": [
+     "etat.snap.report.lines.l1.expected_h",
+     "vue.factory.lines[0].expected_h",
+     "vue_alea.factory.lines[0].expected_h",
+     "vue_alea.rapport_semaine.lines.l1.expected_h",
+     "rapport[0].lines.l1.expected_h"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 1 (Tabouret d'atelier) : 17 bons par heure mesurés pour 16,3 attendus."
+   },
+   {
+    "nombre": "17.3",
+    "chemin": "vue_alea.factory.lines[1].real_h",
+    "candidats": [
+     "vue_alea.factory.lines[1].real_h"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 2 (Étagère murale en acier) : 17,3 bons par heure mesurés pour 16 attendus."
+   },
+   {
+    "nombre": "15.8",
+    "chemin": "etat.snap.report.lines.l3.expected_h",
+    "candidats": [
+     "etat.snap.report.lines.l3.expected_h",
+     "vue.factory.lines[2].expected_h",
+     "vue_alea.factory.lines[2].expected_h",
+     "vue_alea.rapport_semaine.lines.l3.expected_h",
+     "rapport[0].lines.l3.expected_h"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 3 (Support mural pour vélo) : 17 bons par heure mesurés pour 15,8 attendus."
+   },
+   {
+    "nombre": "2081",
+    "chemin": "vue_alea.rapport_semaine.controlled",
+    "candidats": [
+     "vue_alea.rapport_semaine.controlled",
+     "rapport[0].controlled"
+    ],
+    "texte_libre": false,
+    "texte": "Semaine passée : 2 081 produits contrôlés, 230 rebuts."
+   },
+   {
+    "nombre": "230",
+    "chemin": "vue_alea.factory.products.rebut",
+    "candidats": [
+     "vue_alea.factory.products.rebut",
+     "rapport[4].machines.l3-m1.minutes.reglage",
+     "rapport[4].machines.l3-m2.minutes.reglage",
+     "rapport[6].dock.busy_min",
+     "rapport[8].machines.l1-m1.minutes.attente_matiere"
+    ],
+    "texte_libre": false,
+    "texte": "Semaine passée : 2 081 produits contrôlés, 230 rebuts."
+   },
+   {
+    "nombre": "455",
+    "chemin": "etat.last.timeline.events[237][0]",
+    "candidats": [
+     "etat.last.timeline.events[237][0]",
+     "vue_alea.rapport_semaine.packed.cases",
+     "rapport[0].packed.cases"
+    ],
+    "texte_libre": false,
+    "texte": "Semaine passée : 455 cartons et 75 palettes."
+   },
+   {
+    "nombre": "75",
+    "chemin": "spec.stations[6].position[0]",
+    "candidats": [
+     "spec.stations[6].position[0]",
+     "spec.stations[10].position[0]",
+     "spec.stations[11].position[1]",
+     "spec.stations[12].position[1]",
+     "spec.stations[13].position[1]"
+    ],
+    "texte_libre": false,
+    "texte": "Semaine passée : 455 cartons et 75 palettes."
+   },
+   {
+    "nombre": "30",
+    "chemin": "spec.products[1].price",
+    "candidats": [
+     "spec.products[1].price",
+     "spec.factory.logistics.pf_capacity_pallets",
+     "spec.factory.protect_buffer",
+     "etat.history[3].wear.l2-m3.run_h",
+     "etat.history[4].wear.l1-m3.run_h"
+    ],
+    "texte_libre": false,
+    "texte": "Entrepôt PF : 9 palettes sur 30."
+   },
+   {
+    "nombre": "126",
+    "chemin": "etat.fs.ofs[8].good",
+    "candidats": [
+     "etat.fs.ofs[8].good",
+     "vue_alea.factory.machines[2].downtime_min",
+     "vue_alea.rapport_semaine.machines.l1-m3.minutes.panne",
+     "rapport[0].machines.l1-m3.minutes.panne",
+     "rapport[5].machines.l1-m3.minutes.panne"
+    ],
+    "texte_libre": false,
+    "texte": "M3 · Soudage a perdu 126 minutes en panne."
+   },
+   {
+    "nombre": "1.2",
+    "chemin": "spec.stations[7].position[1]",
+    "candidats": [
+     "spec.stations[7].position[1]",
+     "spec.stations[8].position[1]",
+     "spec.stations[9].position[1]",
+     "spec.stations[10].position[1]",
+     "vue_alea.usure[0].expected"
+    ],
+    "texte_libre": false,
+    "texte": "M3 · Soudage / M3 · Soudage des équerres / M3 · Soudage des crochets (3 lignes) : 3 panne(s) depuis "
+   },
+   {
+    "nombre": "126",
+    "chemin": "etat.fs.ofs[8].good",
+    "candidats": [
+     "etat.fs.ofs[8].good",
+     "vue_alea.factory.machines[2].downtime_min",
+     "vue_alea.rapport_semaine.machines.l1-m3.minutes.panne",
+     "rapport[0].machines.l1-m3.minutes.panne",
+     "rapport[5].machines.l1-m3.minutes.panne"
+    ],
+    "texte_libre": false,
+    "texte": "Attention : M3 · Soudage a perdu 126 minutes en panne."
+   },
+   {
+    "nombre": "25",
+    "chemin": "spec.events[0].effects.delay_risk",
+    "candidats": [
+     "spec.events[0].effects.delay_risk",
+     "spec.economy.events_probability",
+     "etat.snap.machines.l1-m3.defects",
+     "etat.snap.machines.l2-m2.age_h",
+     "etat.snap.report.machines.l1-m3.defects"
+    ],
+    "texte_libre": false,
+    "texte": "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % "
+   },
+   {
+    "nombre": "112",
+    "chemin": "rapport[3].machines.l3-m3.minutes.attente_matiere",
+    "candidats": [
+     "rapport[3].machines.l3-m3.minutes.attente_matiere",
+     "rapport[4].machines.l1-m3.minutes.arret",
+     "rapport[7].machines.l3-m1.minutes.attente_matiere",
+     "rapport[8].machines.l2-m3.minutes.attente_matiere",
+     "rapport[10].machines.l2-m3.minutes.attente_matiere"
+    ],
+    "texte_libre": false,
+    "texte": "Tabouret d'atelier : stock fini et en-cours à 112, sous le minimum de 119 : lancer des ordres."
+   },
+   {
+    "nombre": "119",
+    "chemin": "spec.products[0].safety_stock",
+    "candidats": [
+     "spec.products[0].safety_stock",
+     "spec.products[1].safety_stock",
+     "spec.products[2].safety_stock",
+     "spec.factory.pf_min",
+     "etat.history[4].by_product[2].quantity"
+    ],
+    "texte_libre": false,
+    "texte": "Tabouret d'atelier : stock fini et en-cours à 112, sous le minimum de 119 : lancer des ordres."
+   },
+   {
+    "nombre": "118",
+    "chemin": "spec.factory.clients[1].demand_per_day",
+    "candidats": [
+     "spec.factory.clients[1].demand_per_day",
+     "etat.history[9].by_product[2].quantity",
+     "etat.snap.counters[1]",
+     "etat.last.timeline.events[80][0]",
+     "etat.last.timeline.events[81][0]"
+    ],
+    "texte_libre": false,
+    "texte": "Étagère murale en acier : stock fini et en-cours à 118, sous le minimum de 119 : lancer des ordres."
+   },
+   {
+    "nombre": "119",
+    "chemin": "spec.products[0].safety_stock",
+    "candidats": [
+     "spec.products[0].safety_stock",
+     "spec.products[1].safety_stock",
+     "spec.products[2].safety_stock",
+     "spec.factory.pf_min",
+     "etat.history[4].by_product[2].quantity"
+    ],
+    "texte_libre": false,
+    "texte": "Étagère murale en acier : stock fini et en-cours à 118, sous le minimum de 119 : lancer des ordres."
+   },
+   {
+    "nombre": "117",
+    "chemin": "etat.history[3].by_product[0].quantity",
+    "candidats": [
+     "etat.history[3].by_product[0].quantity",
+     "debrief.history[3].by_product[0].quantity"
+    ],
+    "texte_libre": false,
+    "texte": "Support mural pour vélo : stock fini et en-cours à 117, sous le minimum de 119 : lancer des ordres."
+   },
+   {
+    "nombre": "119",
+    "chemin": "spec.products[0].safety_stock",
+    "candidats": [
+     "spec.products[0].safety_stock",
+     "spec.products[1].safety_stock",
+     "spec.products[2].safety_stock",
+     "spec.factory.pf_min",
+     "etat.history[4].by_product[2].quantity"
+    ],
+    "texte_libre": false,
+    "texte": "Support mural pour vélo : stock fini et en-cours à 117, sous le minimum de 119 : lancer des ordres."
+   },
+   {
+    "nombre": "25",
+    "chemin": "spec.events[0].effects.delay_risk",
+    "candidats": [
+     "spec.events[0].effects.delay_risk",
+     "spec.economy.events_probability",
+     "etat.snap.machines.l1-m3.defects",
+     "etat.snap.machines.l2-m2.age_h",
+     "etat.snap.report.machines.l1-m3.defects"
+    ],
+    "texte_libre": false,
+    "texte": "Vite : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs "
+   },
+   {
+    "nombre": "30",
+    "chemin": "spec.products[1].price",
+    "candidats": [
+     "spec.products[1].price",
+     "spec.factory.logistics.pf_capacity_pallets",
+     "spec.factory.protect_buffer",
+     "etat.history[3].wear.l2-m3.run_h",
+     "etat.history[4].wear.l1-m3.run_h"
+    ],
+    "texte_libre": false,
+    "texte": "9 palettes en stock sur 30 places."
+   },
+   {
+    "nombre": "25",
+    "chemin": "spec.events[0].effects.delay_risk",
+    "candidats": [
+     "spec.events[0].effects.delay_risk",
+     "spec.economy.events_probability",
+     "etat.snap.machines.l1-m3.defects",
+     "etat.snap.machines.l2-m2.age_h",
+     "etat.snap.report.machines.l1-m3.defects"
+    ],
+    "texte_libre": false,
+    "texte": "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % "
+   },
+   {
+    "nombre": "223500",
+    "chemin": "spec.targets.cash_final",
+    "candidats": [
+     "spec.targets.cash_final",
+     "spec.criteria[3].target",
+     "vue.targets.cash_final",
+     "vue_alea.targets.cash_final",
+     "debrief.kpis[3].target"
+    ],
+    "texte_libre": false,
+    "texte": "Il reste 11 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 223 500 €."
+   },
+   {
+    "nombre": "80",
+    "chemin": "spec.lines[1].trs",
+    "candidats": [
+     "spec.lines[1].trs",
+     "spec.targets.trs",
+     "spec.panels[12].min",
+     "spec.criteria[1].target",
+     "etat.fs.machines[9].hazard"
+    ],
+    "texte_libre": false,
+    "texte": "Il reste 11 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 223 500 €."
+   },
+   {
+    "nombre": "95",
+    "chemin": "spec.targets.otif",
+    "candidats": [
+     "spec.targets.otif",
+     "spec.criteria[0].target",
+     "etat.fs.machines[7].hazard",
+     "etat.last.timeline.events[64][0]",
+     "vue.targets.otif"
+    ],
+    "texte_libre": false,
+    "texte": "Il reste 11 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 223 500 €."
+   },
+   {
+    "nombre": "25",
+    "chemin": "spec.events[0].effects.delay_risk",
+    "candidats": [
+     "spec.events[0].effects.delay_risk",
+     "spec.economy.events_probability",
+     "etat.snap.machines.l1-m3.defects",
+     "etat.snap.machines.l2-m2.age_h",
+     "etat.snap.report.machines.l1-m3.defects"
+    ],
+    "texte_libre": false,
+    "texte": "Vite : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs "
+   },
+   {
+    "nombre": "103",
+    "chemin": "etat.history[1].by_product[1].quantity",
+    "candidats": [
+     "etat.history[1].by_product[1].quantity",
+     "etat.history[4].by_product[0].quantity",
+     "etat.history[6].by_product[2].quantity",
+     "etat.history[11].by_product[2].quantity",
+     "etat.fs.pf.by[2]"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 3 arrêtée 103 min faute de matière."
+   },
+   {
+    "nombre": "14.1",
+    "chemin": "debrief.bottlenecks[0].expected",
+    "candidats": [
+     "debrief.bottlenecks[0].expected",
+     "debrief.bottlenecks[0].expected_without_preventive"
+    ],
+    "texte_libre": false,
+    "texte": "M3 · Soudage / M3 · Soudage des équerres / M3 · Soudage des crochets (3 lignes) : 16 pannes pour 14,"
+   },
+   {
+    "nombre": "1800",
+    "chemin": "preventive_balance.cost",
+    "candidats": [
+     "preventive_balance.cost",
+     "vue_alea.factory.flow.nodes[4].count",
+     "vue_alea.factory.flow.edges[18].count",
+     "debrief.preventive.cost",
+     "rapport[6].reception.accepted"
+    ],
+    "texte_libre": false,
+    "texte": "Préventif : 1 800 € ; réparations et dégâts évités : non chiffrables (écart dans les variations du h"
+   }
+  ]
+ },
+ "C2": {
+  "ok": true,
+  "citations_fausses": []
+ },
+ "C3": {
+  "ok": true,
+  "unmet_fautifs": []
+ },
+ "C5": {
+  "ok": true,
+  "tutoiement": []
+ },
+ "C7": {
+  "ok": true,
+  "aleas_sans_module_joue": [],
+  "plan_apres_fin": [],
+  "agents_informes": [
+   "agent_fournisseur",
+   "agent_pilotage",
+   "agent_direction"
+  ]
+ },
+ "C8": {
+  "ok": true,
+  "cles_non_respectees": [],
+  "cles_changees": []
+ },
+ "C9": {
+  "ok": true,
+  "playable": true,
+  "pilote": {
+   "otif": "atteint",
+   "trs": "atteint",
+   "stockouts": "partiel",
+   "cash": "atteint"
+  },
+  "passif": {
+   "otif": "non_atteint",
+   "trs": "non_atteint",
+   "stockouts": "non_atteint",
+   "cash": "non_atteint"
+  }
+ },
+ "echecs": []
+}

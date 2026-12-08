@@ -208,8 +208,39 @@ def test_clean_unmet_drops_played_modules_and_adds_scope() -> None:
     assert clean_unmet([], "Une usine d'acier.", params, pack) == []
 
 
+def test_clean_unmet_finance_scope_depends_on_the_pack() -> None:
+    brief = "Une entreprise qui suit sa finance et sa comptabilité."
+    usine = GameParams.model_validate(default_params("usine"))
+    assert any("finance" in u for u in clean_unmet([], brief, usine, load_pack("usine")))
+    fin = GameParams.model_validate(default_params("finance_entreprise"))
+    assert not any("finance" in u for u in clean_unmet([], brief, fin, load_pack("finance_entreprise")))
+
+
 async def test_stubborn_model_cannot_repeat_current_enum_value() -> None:
     same = GOOD | {"agent_tone": "mixte"}
     llm, client = _llm(same, GOOD | {"agent_tone": "exigeant"})
     await design_factory(llm, BRIEF, note="Autre ton.", current={"agent_tone": "mixte"})
     assert "mixte" not in client.calls[1]["fmt"]["properties"]["agent_tone"]["enum"]
+
+
+def test_params_from_adds_required_modules() -> None:
+    from gmix.game.spec import load_pack
+    from gmix.llm.factory_design import _params_from
+
+    pack = load_pack("finance_entreprise")
+    out = _params_from("finance_entreprise", pack, {"modules": ["fournisseurs"]}, 1, {})
+    assert out.modules == ["fournisseurs", "financement"]
+    out = _params_from("finance_entreprise", pack, {"modules": ["fournisseurs"]}, 1, {"modules": ["fournisseurs"]})
+    assert out.modules == ["fournisseurs"]
+
+
+def test_with_investment_adds_the_module_for_a_npv_request() -> None:
+    from gmix.game.spec import GameParams, default_params, load_pack
+    from gmix.llm.factory_design import _with_investment
+
+    pack, params = load_pack("finance_entreprise"), GameParams.model_validate(default_params("finance_entreprise"))
+    params = GameParams.model_validate(params.model_dump() | {"modules": ["fournisseurs"]})
+    out = _with_investment(params, "Arbitrer avec la VAN et le délai de récupération", pack, {})
+    assert out.modules == ["fournisseurs", "investissement"]
+    assert _with_investment(params, "Un jeu de stocks", pack, {}).modules == ["fournisseurs"]
+    assert _with_investment(params, "La VAN", pack, {"modules": ["fournisseurs"]}).modules == ["fournisseurs"]

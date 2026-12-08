@@ -52,6 +52,24 @@ const USINE_PARAMS := {
 	"players": [2, 6],
 }
 
+## Parcours `--pack=finance_entreprise` (ADR 0013 §4 bis) : domaine `a_signer`, donc créé par l'administrateur (le jeton
+## « formateur » du parcours est un compte admin) avec `force` ; la finance seule se joue, l'usine tourne en pilote automatique.
+const FINANCE_PARAMS := {
+	"pack": "finance_entreprise",
+	"theme": "industrie",
+	"modules": ["credit_clients", "fournisseurs", "financement", "investissement"],
+	"agents": [],
+	"tone": "exigeant",
+	"difficulty": "equilibre",
+	"events": "rares",
+	"weeks": 10,
+	"products": 1,
+	"options": {"lines": 3},
+	"company": COMPANY,
+	"players": [2, 6],
+}
+const FACTORY_PACKS := ["usine", "finance_entreprise"]
+
 ## Intercepte les erreurs du moteur et des scripts (SCRIPT ERROR, ERROR:) pour les attribuer à l'étape en cours.
 class ErrorCatcher:
 	extends Logger
@@ -80,6 +98,8 @@ class ErrorCatcher:
 var _only: PackedStringArray = []
 var _pack := "atelier"  # --pack=usine : parcours du pack usine
 var _buildings := 0  # --buildings=2|3 (avec --pack=usine) : jeu créé en campus, contrôlé par _check_campus
+var _products := 0  # --products=<n> (avec --pack=usine) : nombre de produits, 0 = valeur du formulaire
+var _clients := 0  # --clients=<m> (avec --pack=usine) : nombre de clients, 0 = défaut du moteur
 var _catcher :=ErrorCatcher.new()
 var _checks := 0
 var _failures: Array[String] = []
@@ -90,7 +110,8 @@ var _ws_members := 0
 var _trainer := ""
 var _player := ""
 var _player2 := ""
-var _accepted := 0  # actions acceptées par l'API dans le lobby du parcours formateur (journal complet du débrief)
+var _debrief_text := ""  # texte de la fenêtre du débrief, gardé par _play_to_the_end
+var _accepted := 0 # actions acceptées par l'API dans le lobby du parcours formateur (journal complet du débrief)
 
 
 func _ready() -> void:
@@ -112,6 +133,8 @@ func _run() -> void:
 	_only = str(args.get("only", "A,B,V")).split(",")
 	_pack = str(args.get("pack", "atelier"))
 	_buildings = int(args.get("buildings", "0"))
+	_products = int(args.get("products", "0"))
+	_clients = int(args.get("clients", "0"))
 	OS.add_logger(_catcher)
 	get_window().size = Vector2i(1280, 720)  # sans fenêtre, la taille serait 64 x 64 : la zone visible et les rayons du curseur divergeraient
 	_stub_presence()
@@ -138,6 +161,8 @@ func _run() -> void:
 		await _player_journey()
 	if _failures.is_empty() and "D" in _only:
 		await _design_journey()
+	if _failures.is_empty() and "R" in _only:
+		await _roles_journey()
 	_finish("")
 
 
@@ -222,9 +247,9 @@ func _trainer_journey() -> void:
 	_begin("A.1c", "Conception par l'IA (pack usine) : refus hors usine, puis conception réelle sans --no-llm")
 	await _check_design(home)
 
-	var params: Dictionary = USINE_PARAMS if _pack == "usine" else MAIN_PARAMS
+	var params: Dictionary = USINE_PARAMS if _pack == "usine" else (FINANCE_PARAMS if _pack == "finance_entreprise" else MAIN_PARAMS)
 	_begin("A.2","Génération par paramètres non par défaut (pack %s)" % _pack)
-	var game: Dictionary = await _generate_campus(home, params) if _buildings > 0 else await _generate(home, params)
+	var game: Dictionary = await _generate_campus(home, params) if _buildings > 0 or _products > 0 or _clients > 0 else await _generate(home, params)
 	if game.is_empty():
 		return
 
@@ -286,12 +311,18 @@ func _trainer_journey() -> void:
 	if _buildings > 0:
 		_check(Session.spec()["world"]["template"] == "campus" and (Session.spec()["world"]["buildings"] as Array).size() == _buildings, "campus de %d bâtiment(s) servi par l'API" % _buildings)
 		_check_campus(world as GmixWorld)
+	if _pack == "finance_entreprise":
+		_begin("A.7f", "Pack finance : vue publique, banque dans le monde, postes, listes de choix, actions, débrief des investissements")
+		await _check_finance(world as GmixWorld)
+		return
 	if _pack == "usine":
-		_begin("A.12u", "Pack usine : semaines simulées jusqu'à la fin, débrief (goulots exigés)")
+		_begin("A.12u","Pack usine : semaines simulées jusqu'à la fin, débrief (goulots exigés)")
 		var factory_back := await _leave_world()
 		if factory_back == null:
 			return
 		await _play_to_the_end(factory_back)
+		if _products > 0:  # §3 bis : une ligne par produit dans l'état public
+			_check(((Session.state().get("factory", {}) as Dictionary).get("by_product", []) as Array).size() == _products, "état public : factory.by_product a %d ligne(s)" % _products)
 		_begin("A.12v", "Pack usine à 8 fournisseurs : les 8 offres de « commander_mp » dans le poste, sans débordement")
 		await _check_eight_suppliers()
 		return
@@ -502,6 +533,9 @@ func _player_journey() -> void:
 	_check((lobby.get("_role_box") as Control).visible and not (lobby.get("_start_button") as Button).visible, "joueur : choix du rôle, pas de « Lancer la partie »")
 
 	_begin("B.2", "Choix du rôle ; un second joueur inscrit par l'API prend un autre rôle et reste absent")
+	# Une entrée avant le lancement efface les rôles déjà choisis (U1) : le second joueur entre d'abord.
+	var me2 := await _raw(_player2, HTTPClient.METHOD_GET, "/api/v1/auth/me")
+	var joined := await _raw(_player2, HTTPClient.METHOD_POST, "/api/v1/lobbies/join", {"code": code})
 	var takes := _buttons(lobby, "Prendre ce rôle")
 	_check(takes.size() == roles.size(), "un bouton « Prendre ce rôle » par rôle", str(takes.size()))
 	if not _click(takes[0], "bouton « Prendre ce rôle » (%s)" % roles[0]["title"]):
@@ -509,8 +543,6 @@ func _player_journey() -> void:
 	_check(await _until(func() -> bool: return Session.my_role() == roles[0]["id"]) != null, "mon rôle est enregistré", Session.my_role())
 	_check(_texts(lobby.get("_roles") as Node).has("Votre rôle"), "la carte du rôle indique « Votre rôle »")
 	_check((lobby.get("_welcome") as Label).text.begins_with("Votre rôle est choisi"), "message : rôle choisi")
-	var me2 := await _raw(_player2, HTTPClient.METHOD_GET, "/api/v1/auth/me")
-	var joined := await _raw(_player2, HTTPClient.METHOD_POST, "/api/v1/lobbies/join", {"code": code})
 	var chosen := await _raw(_player2, HTTPClient.METHOD_PUT, "/api/v1/lobbies/%s/role" % lobby_id, {"game_role": roles[1]["id"]})
 	_check(me2["ok"] and joined["ok"] and chosen["ok"], "second joueur inscrit avec le rôle %s (API)" % roles[1]["title"], str(joined["error"]) + str(chosen["error"]))
 	var other_name := str(me2["data"]["display_name"])
@@ -574,7 +606,8 @@ func _player_journey() -> void:
 		forms = _buttons(tablet, "Valider")
 		_check(not forms.is_empty() and forms.all(func(b: Button) -> bool: return b.disabled), "page d'un autre rôle : formulaires fermés", str(forms.size()))
 		var texts := _texts(tablet)
-		_check(texts.any(func(t: String) -> bool: return t.contains("lecture seule") and t.contains(other_name)), "la page nomme le titulaire et la lecture seule", str(texts.filter(func(t: String) -> bool: return t.contains("lecture"))))
+		# T7 : la lecture seule est dite en tête, le titulaire de chaque action nommé dans une ligne à part
+		_check(texts.any(func(t: String) -> bool: return t.contains("lecture seule")) and texts.any(func(t: String) -> bool: return t.contains(other_name)), "la page dit la lecture seule et nomme le titulaire", str(texts))
 		_check(texts.any(func(t: String) -> bool: return t.contains("revient au rôle") or t.contains("Revient à")), "la raison du refus est affichée")
 		tablet.select_tab(str(mine[0]))
 		await _frames(3)
@@ -626,6 +659,152 @@ func _player_journey() -> void:
 	_check(text.contains("Semaines jouées") and text.contains("S1 : OTIF"), "débrief joueur : semaines jouées et OTIF", text.left(100))
 	_check(_bbcode_leak(text, "").is_empty(), "débrief joueur : aucune balise visible", _bbcode_leak(text, ""))
 	_close_dialog(window as AcceptDialog)
+
+
+# --- parcours R : 6 joueurs, rôles répartis (ADR 0013 §3 ter), `--only=R` ------------------------------------------
+
+
+func _lobby_view(token: String, lobby_id: String) -> Dictionary:
+	var view := await _raw(token, HTTPClient.METHOD_GET, "/api/v1/lobbies/%s" % lobby_id)
+	return view["data"] if view["ok"] else {}
+
+
+## Valeurs minimales valides d'une action : entier au minimum, choix au premier élément de sa source ou de ses options.
+func _action_values(spec: Dictionary, module_id: String, action_id: String) -> Dictionary:
+	var values := {}
+	for module: Dictionary in spec["modules"]:
+		for action: Dictionary in module["actions"]:
+			if module["id"] != module_id or action["id"] != action_id:
+				continue
+			for field: Dictionary in action["fields"]:
+				if field["type"] == "int":
+					values[field["id"]] = field["min"]
+				else:
+					values[field["id"]] = (spec[field["source"]] if field.has("source") and field["source"] != null else field["options"])[0]["id"]
+	return values
+
+
+func _roles_journey() -> void:
+	_begin("R.1", "Pack usine, 6 joueurs rejoignent le lobby : le plan suit le nombre de joueurs")
+	var tokens: Array[String] = [_player, _player2]
+	for i in range(3, 7):
+		tokens.append(OS.get_environment("GMIX_FLOW_PLAYER%d_TOKEN" % i))
+	if not _check(tokens.all(func(t: String) -> bool: return not t.is_empty()), "6 jetons joueurs fournis (GMIX_FLOW_PLAYER..PLAYER6)"):
+		return
+	var params := USINE_PARAMS.duplicate()
+	params["company"] = "QA Rôles"
+	var made := await _raw(_trainer, HTTPClient.METHOD_POST, "/api/v1/games", params, 120.0)
+	if not _check(made["ok"] and made["data"]["status"] == "ready", "jeu usine généré (POST /games)", str(made["error"])):
+		return
+	var spec: Dictionary = made["data"]["spec"]
+	var created := await _raw(_trainer, HTTPClient.METHOD_POST, "/api/v1/lobbies", {"name": "QA rôles %d" % (Time.get_ticks_msec() % 100000), "business_game_id": made["data"]["id"], "advance_mode": "manual"})
+	if not _check(created["ok"], "session créée", str(created["error"])):
+		return
+	var lobby_id := str(created["data"]["id"])
+	var code := str(created["data"]["join_code"])
+	for i in tokens.size():
+		var joined := await _raw(tokens[i], HTTPClient.METHOD_POST, "/api/v1/lobbies/join", {"code": code})
+		var seats: Dictionary = (await _lobby_view(_trainer, lobby_id)).get("seats", {})
+		_check(joined["ok"] and (seats.get("roles", []) as Array).size() == mini(i + 1, 5), "%d joueur(s) : plan à %d rôle(s)" % [i + 1, mini(i + 1, 5)], str(joined["error"]) + str(seats))
+	var view := await _lobby_view(_trainer, lobby_id)
+	var plan: Array = view["seats"]["roles"]
+	var owners: Dictionary = view["seats"]["owners"]
+	var titles := {}
+	for role: Dictionary in spec["roles"]:
+		titles[role["id"]] = role["title"]
+	_check(plan.size() == 5 and owners.size() >= 5 and (owners.values() as Array).all(func(r: Variant) -> bool: return r in plan), "6 joueurs : plan à 5 rôles, chaque action a un titulaire du plan", str(view["seats"]))
+
+	var leave_path := "/api/v1/lobbies/%s/leave" % lobby_id
+	var left := await _raw(tokens[5], HTTPClient.METHOD_POST, leave_path)
+	var after: Dictionary = (await _lobby_view(_trainer, lobby_id)).get("seats", {})
+	_check(left["ok"] and int(after.get("players", 0)) == 5 and (await _lobby_view(tokens[5], lobby_id)).is_empty(), "le joueur 6 quitte : 204, plan à 5 joueurs, salle fermée pour lui", str(left["error"]) + str(after))
+	var again := await _raw(tokens[5], HTTPClient.METHOD_POST, leave_path)
+	_check(again["status"] == 404 or again["status"] == 409, "second départ refusé", str(again["status"]))
+	var back := await _raw(tokens[5], HTTPClient.METHOD_POST, "/api/v1/lobbies/join", {"code": code})
+	_check(back["ok"] and int(((await _lobby_view(_trainer, lobby_id)).get("seats", {}) as Dictionary).get("players", 0)) == 6, "le joueur 6 revient avec le code : 6 joueurs", str(back["error"]))
+
+	_begin("R.2", "Choix de rôle : 422 hors plan, 409 tant qu'un rôle est libre, puis choix des 4 derniers rôles du plan")
+	var outside := (spec["roles"] as Array).filter(func(r: Dictionary) -> bool: return not r["id"] in plan)
+	if not _check(not outside.is_empty(), "la spec déclare un rôle hors du plan à 5"):
+		return
+	var refused := await _raw(tokens[0], HTTPClient.METHOD_PUT, "/api/v1/lobbies/%s/role" % lobby_id, {"game_role": outside[0]["id"]})
+	_check(refused["status"] == 422 and str(refused["error"]).contains("Ce rôle n'est pas proposé à 6 joueurs"), "rôle hors plan : 422 « pas proposé à 6 joueurs »", str(refused["error"]))
+	var first := await _raw(tokens[0], HTTPClient.METHOD_PUT, "/api/v1/lobbies/%s/role" % lobby_id, {"game_role": plan[1]})
+	var taken := await _raw(tokens[1], HTTPClient.METHOD_PUT, "/api/v1/lobbies/%s/role" % lobby_id, {"game_role": plan[1]})
+	_check(first["ok"] and taken["status"] == 409 and str(taken["error"]).contains("déjà pris"), "rôle pris alors qu'un autre est libre : 409", str(taken["error"]))
+	for i in range(1, 4):  # joueurs 2 à 4 : plan[2..4] ; plan[0] reste libre pour le joueur 5, le 6e le double
+		var chose := await _raw(tokens[i], HTTPClient.METHOD_PUT, "/api/v1/lobbies/%s/role" % lobby_id, {"game_role": plan[i + 1]})
+		_check(chose["ok"], "joueur %d prend « %s »" % [i + 1, plan[i + 1]], str(chose["error"]))
+
+	_begin("R.3", "Lancement : rôles attribués, le 6e joueur double « %s »" % plan[0])
+	var started := await _raw(_trainer, HTTPClient.METHOD_POST, "/api/v1/lobbies/%s/start" % lobby_id)
+	_check(started["ok"], "POST /start", str(started["error"]))
+	var members: Array = (await _lobby_view(_trainer, lobby_id)).get("members", [])
+	var held := {}
+	for member: Dictionary in members:
+		held[member["game_role"]] = int(held.get(member["game_role"], 0)) + 1
+	_check(members.size() == 6 and held.size() == 5 and held.get(plan[0]) == 2, "6 joueurs, 5 rôles tenus, « %s » en double" % plan[0], str(held))
+	var role_of := {}  # jeton -> rôle
+	for i in tokens.size():
+		role_of[i] = str((await _lobby_view(tokens[i], lobby_id)).get("my_role"))
+	_check(role_of[0] == plan[1] and role_of[4] == plan[0] and role_of[5] == plan[0], "ordre : choix respectés, joueur 5 le rôle libre, joueur 6 en double", str(role_of))
+	var late := await _raw(tokens[0], HTTPClient.METHOD_PUT, "/api/v1/lobbies/%s/role" % lobby_id, {"game_role": plan[2]})
+	_check(late["status"] == 409, "rôle figé après le lancement : 409", str(late["error"]))
+	var too_late := await _raw(tokens[5], HTTPClient.METHOD_POST, leave_path)
+	_check(too_late["status"] == 409 and str(too_late["error"]).contains("La partie est lancée"), "départ après le lancement : 409", str(too_late["error"]))
+
+	_begin("R.4", "Actions : permise pour son rôle, 409 nommant le rôle pour un autre ; le formateur agit sur chaque rôle")
+	var module_of := {}  # action -> module
+	for module: Dictionary in spec["modules"]:
+		for action: Dictionary in module["actions"]:
+			module_of[action["id"]] = module["id"]
+	var path := "/api/v1/lobbies/%s/actions" % lobby_id
+	for i in [0, 1, 4, 5]:
+		var mine: Array = owners.keys().filter(func(a: String) -> bool: return owners[a] == role_of[i])
+		var other: Array = owners.keys().filter(func(a: String) -> bool: return owners[a] != role_of[i])
+		if not _check(not mine.is_empty() and not other.is_empty(), "joueur %d : une action à lui, une à un autre" % (i + 1)):
+			return
+		var ok := await _raw(tokens[i], HTTPClient.METHOD_POST, path, {"module": module_of[mine[0]], "action": mine[0], "values": _action_values(spec, module_of[mine[0]], mine[0])})
+		_check(ok["ok"], "joueur %d (%s) : « %s » permise" % [i + 1, role_of[i], mine[0]], str(ok["error"]))
+		var no := await _raw(tokens[i], HTTPClient.METHOD_POST, path, {"module": module_of[other[0]], "action": other[0], "values": {}})
+		var message := "Cette action revient au rôle « %s »" % titles[owners[other[0]]]
+		_check(no["status"] == 409 and str(no["error"]).contains(message), "joueur %d : « %s » refusée (409)" % [i + 1, other[0]], str(no["error"]))
+	var done := {}
+	for action: String in owners:
+		if done.has(owners[action]):
+			continue
+		done[owners[action]] = true
+		var by_trainer := await _raw(_trainer, HTTPClient.METHOD_POST, path, {"module": module_of[action], "action": action, "values": _action_values(spec, module_of[action], action)})
+		_check(by_trainer["ok"], "formateur : « %s » (rôle %s)" % [action, owners[action]], str(by_trainer["error"]))
+
+	_begin("R.5", "HUD du joueur 1 : tablette, seules les actions de son rôle sont ouvertes")
+	if not await _sign_in(_player):
+		return
+	var home := await _wait_screen(HOME_SCRIPT)
+	if home == null:
+		return
+	await home.call("_open_lobby", lobby_id)
+	var lobby := await _wait_screen(LOBBY_SCRIPT)
+	if not _check(lobby != null and Session.my_role() == plan[1], "salle rouverte avec mon rôle", Session.my_role()):
+		return
+	var world := await _enter_world(lobby)
+	if world == null:
+		return
+	var tablet := _hud_of(world).get("_tablet") as GmixTablet
+	tablet.instant = true
+	var mine_count := owners.keys().filter(func(a: String) -> bool: return owners[a] == plan[1]).size()
+	var enabled := 0
+	var closed := 0
+	_hud_of(world).open_tablet(str((tablet.call("_tabs") as Array)[0][0]))
+	for tab: Array in tablet.call("_tabs"):
+		tablet.select_tab(str(tab[0]))
+		await _frames(2)
+		for form in _buttons(tablet, "Valider"):
+			if form.disabled:
+				closed += 1
+			else:
+				enabled += 1
+	_check(enabled == mine_count and closed >= owners.size() - mine_count, "formulaires ouverts : %d (attendu %d), grisés : %d" % [enabled, mine_count, closed])
 
 
 # --- parcours D : conception, brouillon F3, régénération ---------------------------------------------------------
@@ -686,6 +865,7 @@ func _design_journey() -> void:
 		(home.get("_design_players_min") as SpinBox).value = 3
 		(home.get("_design_players_max") as SpinBox).value = 4
 		(home.get("_brief") as TextEdit).text = DESIGN_BRIEF
+		var started_ms := Time.get_ticks_msec()
 		if not _click(home.get("_design_button") as Button, "bouton « Concevoir l'usine »"):
 			return
 		var seen: Array[bool] = [false]
@@ -693,6 +873,18 @@ func _design_journey() -> void:
 			seen[0] = seen[0] or "".join(_texts(home.get("_design_state") as Control)).contains(" %) · ")
 			return not (home.get("_design_button") as Button).disabled, 600.0)
 		_check(done != null, "la conception se termine")
+		var took_s := (Time.get_ticks_msec() - started_ms) / 1000.0
+		var job_end := await _raw(_trainer, HTTPClient.METHOD_GET, "/api/v1/games/%s/job" % str(home.get("_design_game")))
+		var stages_ms: Variant = null
+		if job_end["data"] is Dictionary and job_end["data"].get("usage") is Dictionary and job_end["data"]["usage"].get("design") is Dictionary:
+			stages_ms = job_end["data"]["usage"]["design"].get("stages_ms")
+		var per_stage := ""
+		if stages_ms is Dictionary:
+			var parts := PackedStringArray()
+			for stage: String in stages_ms:
+				parts.append("%s %.1f s" % [stage, float(stages_ms[stage]) / 1000.0])
+			per_stage = " ; étapes : %s" % ", ".join(parts)
+		print("  durée de la conception : %.1f s (de la demande au brouillon prêt)%s" % [took_s, per_stage])
 		_check(seen[0], "la progression affiche pourcentage et temps écoulé")
 		game_id = str(home.get("_design_game"))
 		var drafted := await _raw(_trainer, HTTPClient.METHOD_GET, "/api/v1/games/%s" % game_id)
@@ -749,6 +941,125 @@ func _design_journey() -> void:
 		_check(published["data"]["status"] == "ready", "le jeu est publié (prêt)")
 	_click(_button_named(draft, "BackButton"), "bouton « Retour à l'accueil »")
 	_check(await _wait_screen(HOME_SCRIPT) != null, "retour à l'accueil")
+	await _documents_journey()
+
+
+## Dépôt `text/plain` en corps brut (`_raw` n'envoie que du JSON).
+func _upload(token: String, title: String, text: String) -> Dictionary:
+	var http := HTTPRequest.new()
+	add_child(http)
+	var headers := PackedStringArray(["Accept: application/json", "Authorization: Bearer " + token, "Content-Type: text/plain"])
+	var err := http.request_raw(AppConfig.api_base_url + "/api/v1/documents?title=" + title.uri_encode(), headers, HTTPClient.METHOD_POST, text.to_utf8_buffer())
+	if err != OK:
+		http.queue_free()
+		return {"ok": false, "status": 0, "data": null, "error": error_string(err)}
+	var response: Array = await http.request_completed
+	http.queue_free()
+	var parsed: Variant = JSON.parse_string((response[3] as PackedByteArray).get_string_from_utf8())
+	return {"ok": int(response[1]) < 400, "status": int(response[1]), "data": parsed, "error": "HTTP %d" % int(response[1])}
+
+
+## Relit `path` jusqu'à ce que `done` accepte la réponse (pas de sleep fixe : 0,5 s entre deux lectures).
+func _poll(path: String, done: Callable, timeout_s: float) -> Dictionary:
+	var deadline := Time.get_ticks_msec() + int(timeout_s * 1000.0)
+	var last := {}
+	while Time.get_ticks_msec() <= deadline:
+		last = await _raw(_trainer, HTTPClient.METHOD_GET, path)
+		if last["ok"] and done.call(last["data"]):
+			break
+		await get_tree().create_timer(0.5).timeout
+	return last
+
+
+## D.6 (T8 étape 7) : document du formateur, passages validés, conception avec `document_ids`, citation, publication.
+func _documents_journey() -> void:
+	_begin("D.6", "Documents du formateur : dépôt, indexation, passages, citation, publication")
+	var salt := "%d-%d" % [Time.get_unix_time_from_system(), Time.get_ticks_msec()]
+	var para_a := "Note interne %s : le seuil de réapprovisionnement du magasin central est revu chaque lundi par le responsable des achats, qui compare les consommations des quatre dernières semaines avant de lancer une commande groupée. Ce rythme évite les ruptures sur les composants à délai long et limite le stock dormant. Il s'applique à tous les composants critiques de l'atelier." % salt
+	var para_b := "Consigne de sécurité %s : tout arrêt d'une machine pour un réglage est consigné sur la fiche de poste avant la reprise, puis validé par le chef d'équipe. Cette règle d'atelier protège les opérateurs, elle ne remplace pas les procédures du constructeur et doit être relue à chaque changement de série fabriquée." % salt
+	var up := await _upload(_trainer, "Document de test %s" % salt, para_a + "\n\n" + para_b)
+	if not _check(up["status"] == 201 and up["data"]["status"] == "pending", "dépôt : 201 et statut « pending »", str(up["error"])):
+		return
+	var doc_id := str(up["data"]["document_id"])
+	var doc_path := "/api/v1/documents/" + doc_id
+	var again := await _upload(_trainer, "Document de test %s" % salt, para_a + "\n\n" + para_b)
+	_check(again["status"] == 200 and str(again["data"]["document_id"]) == doc_id, "même fichier redéposé : 200 et même document", str(again["error"]))
+	var doc := await _poll(doc_path, func(d: Dictionary) -> bool: return d["status"] != "pending", 60.0)
+	if not _check(doc["ok"] and doc["data"]["status"] == "ingested", "le document passe à « ingested » (worker rag)", str(doc["data"].get("error") if doc["data"] is Dictionary else doc["error"])):
+		return
+	var excerpts: Array = doc["data"]["excerpts"]
+	if not _check(excerpts.size() >= 2 and int(doc["data"]["excerpts_count"]) == excerpts.size(), "au moins deux passages, comptés", str(excerpts.size())):
+		return
+	var first: Dictionary = excerpts[0]
+	var second: Dictionary = excerpts[1]
+	_check(not bool(first["validated"]) and not bool(second["validated"]), "aucun passage n'est validé au départ")
+	var ok1 := await _raw(_trainer, HTTPClient.METHOD_PUT, "%s/excerpts/%d" % [doc_path, int(first["n"])], {"validated": true})
+	_check(ok1["status"] == 200 and ok1["data"]["validated"] == true, "passage 1 validé", str(ok1["error"]))
+	_check((await _raw(_trainer, HTTPClient.METHOD_PUT, "%s/excerpts/9999" % doc_path, {"validated": true}))["status"] == 404, "passage inconnu : 404")
+	if not _player.is_empty():
+		_check((await _raw(_player, HTTPClient.METHOD_GET, "/api/v1/documents"))["status"] == 403, "joueur : GET /documents refusé (403)")
+		_check((await _raw(_player, HTTPClient.METHOD_GET, doc_path))["status"] == 403, "joueur : GET d'un document refusé (403)")
+	var listed := await _raw(_trainer, HTTPClient.METHOD_GET, "/api/v1/documents")
+	_check(listed["ok"] and (listed["data"] as Array).any(func(d: Dictionary) -> bool: return str(d["document_id"]) == doc_id), "GET /documents liste le document")
+
+	# Conception avec document_ids : le jeu est créé tout de suite, la spec vient du worker (repli accepté).
+	var unknown := await _raw(_trainer, HTTPClient.METHOD_POST, "/api/v1/games/designs", {"pack": "usine", "brief": DESIGN_BRIEF, "document_ids": ["00000000-0000-4000-8000-000000000000"]})
+	_check(unknown["status"] == 404, "conception avec un document inconnu : 404", str(unknown["error"]))
+	var design := await _raw(_trainer, HTTPClient.METHOD_POST, "/api/v1/games/designs", {"pack": "usine", "brief": DESIGN_BRIEF, "document_ids": [doc_id]})
+	if not _check(design["status"] == 202, "conception avec document_ids : 202", str(design["error"])):
+		return
+	var game_id := str(design["data"]["game_id"])
+	var game_path := "/api/v1/games/" + game_id
+	var job := await _poll(game_path + "/job", func(j: Dictionary) -> bool: return j["status"] == "succeeded" or j["status"] == "failed", 600.0)
+	_check(job["ok"] and job["data"]["status"] == "succeeded", "la conception se termine", str(job["data"]))
+	var game := await _raw(_trainer, HTTPClient.METHOD_GET, game_path)
+	if not _check(game["ok"] and game["data"]["spec"] is Dictionary and not ((game["data"]["spec"] as Dictionary)["modules"] as Array).is_empty(), "le brouillon porte une spec", str(game["error"])):
+		return
+	_check((game["data"]["document_ids"] as Array).has(doc_id), "le jeu est lié au document (document_ids)")
+
+	# Citation : avec le modèle, l'IA doit citer un passage validé (excerpt_ids des objectifs) ; sans modèle, le repli
+	# ne cite rien et les objectifs du `design` produit sont complétés à la main pour éprouver la publication.
+	var spec: Dictionary = game["data"]["spec"]
+	var design_block: Variant = spec.get("design")
+	if not _check(design_block is Dictionary and not ((design_block as Dictionary).get("objectives", []) as Array).is_empty(), "la spec porte un bloc design avec objectifs"):
+		return
+	var objectives: Array = (design_block as Dictionary)["objectives"]
+	if not _arguments().has("no-llm"):
+		var cited_by_ai := objectives.any(func(o: Dictionary) -> bool: return (o.get("excerpt_ids", []) as Array).any(func(i: Variant) -> bool: return str(i).begins_with(doc_id + "#")))
+		_check(cited_by_ai, "avec le modèle : un objectif cite un passage validé du document")
+	var ids: Array = []
+	var cited: Array = []
+	for excerpt: Dictionary in [first, second]:
+		ids.append("%s#%d" % [doc_id, int(excerpt["n"])])
+		cited.append({"id": ids[-1], "document_id": doc_id, "title": doc["data"]["title"], "text": excerpt["text"], "validated": false})
+	spec["trainer_excerpts"] = cited
+	# Les deux passages sont portés par le premier objectif du design produit (indicateur et notions déjà cohérents).
+	for o: Dictionary in objectives:
+		o["excerpt_ids"] = []
+	(objectives[0] as Dictionary)["excerpt_ids"] = ids
+	var saved := await _raw(_trainer, HTTPClient.METHOD_PUT, game_path + "/spec", spec)
+	_check(saved["ok"], "spec citant deux passages enregistrée", str(saved["error"]) + " " + str(saved["data"]))
+	var forged: Dictionary = spec.duplicate(true)
+	forged["trainer_excerpts"][0]["text"] = "Texte modifié à la main, absent du document."
+	var refused := await _raw(_trainer, HTTPClient.METHOD_PUT, game_path + "/spec", forged)
+	_check(refused["status"] == 422 and str(refused["data"]).contains("Passages du formateur refusés"), "passage modifié : écriture refusée (422)", str(refused["error"]))
+	var blocked := await _raw(_trainer, HTTPClient.METHOD_POST, game_path + "/publish")
+	_check(blocked["status"] == 409 and str(blocked["data"]).contains("Passages du formateur à valider"), "passage non validé : publication refusée (409)", str(blocked["error"]))
+	var ok2 := await _raw(_trainer, HTTPClient.METHOD_PUT, "%s/excerpts/%d" % [doc_path, int(second["n"])], {"validated": true})
+	_check(ok2["status"] == 200, "passage 2 validé", str(ok2["error"]))
+	var published := await _raw(_trainer, HTTPClient.METHOD_POST, game_path + "/publish")
+	if not _check(published["ok"] and published["data"]["status"] == "ready", "les deux passages validés : publication acceptée", str(published["error"]) + " " + str(published["data"])):
+		return
+	var kept: Array = published["data"]["spec"]["trainer_excerpts"]
+	_check(kept.size() == 2 and kept.all(func(e: Dictionary) -> bool: return e["validated"] == true), "la spec publiée recopie validated: true")
+	var review := GameText.game_bbcode(published["data"])
+	_check(review.contains("Passages du formateur cités") and review.contains("validé") and review.contains("non vérifiée par G-mix"), "relecture : « Passages du formateur cités »")
+	var sources: Array = []
+	for e: Dictionary in kept:
+		sources.append({"id": e["id"], "title": e["title"], "n": int(str(e["id"]).get_slice("#", 1)), "text": e["text"]})
+	_check(GameText.debrief_bbcode({"trainer_sources": sources}).contains("Sources du formateur"), "débrief : « Sources du formateur »")
+	_check((await _raw(_trainer, HTTPClient.METHOD_PUT, "%s/excerpts/%d" % [doc_path, int(first["n"])], {"validated": false}))["status"] == 409, "retirer la validation d'un passage cité : 409")
+	_check((await _raw(_trainer, HTTPClient.METHOD_DELETE, doc_path))["status"] == 409, "supprimer un document cité par un jeu publié : 409")
 
 
 func _button_named(root: Node, node_name: String) -> Button:
@@ -790,6 +1101,9 @@ func _check_design(home: Control) -> void:
 		var drafted := await _raw(_trainer, HTTPClient.METHOD_GET, "/api/v1/games/%s" % str(home.get("_design_game")))
 		_check((drafted["data"] as Dictionary).get("status", "") == "draft", "le jeu conçu est un brouillon à relire")
 		_check((drafted["data"] as Dictionary).has("review"), "la revue du brouillon est fournie")
+	mode.select(0)  # retour au formulaire : A.2 clique « Générer »
+	mode.item_selected.emit(0)
+	await _frames(2)
 
 
 func _check_home_form(home: Control) -> bool:
@@ -882,14 +1196,18 @@ func _select_pack(home: Control, pack_id: String) -> void:
 ## `--buildings=n` : le formulaire n'a pas de champ « bâtiments », le jeu est donc créé par POST /games (mêmes clés que le
 ## formulaire, plus `buildings`) ; un refus de l'API (borne du pack, 422) est un échec explicite.
 func _generate_campus(home: Control, params: Dictionary) -> Dictionary:
-	if not _check(_pack == "usine" and _buildings >= 2 and _buildings <= 3, "--buildings=%d : exige --pack=usine et 2 ou 3" % _buildings):
+	if not _check(_pack == "usine" and (_buildings == 0 or (_buildings >= 2 and _buildings <= 3)), "--buildings=%d : exige --pack=usine et 2 ou 3" % _buildings):
 		return {}
 	var body := {
 		"pack": params["pack"], "theme": params["theme"], "modules": params["modules"], "extra_agents": params["agents"],
 		"agent_tone": params["tone"], "difficulty": params["difficulty"], "events": params["events"], "weeks": params["weeks"],
-		"products": params["products"], "options": params["options"], "company_name": params["company"],
-		"players_min": params["players"][0], "players_max": params["players"][1], "buildings": _buildings,
+		"products": _products if _products > 0 else params["products"], "options": params["options"], "company_name": params["company"],
+		"players_min": params["players"][0], "players_max": params["players"][1],
 	}
+	if _buildings > 0:
+		body["buildings"] = _buildings
+	if _clients > 0:
+		body["clients"] = _clients
 	var res := await _raw(_trainer, HTTPClient.METHOD_POST, "/api/v1/games", body, 120.0)
 	if not _check(res["ok"], "création du jeu usine avec %d bâtiments" % _buildings, "refusée par l'API (%s) : limits.buildings du pack usine ?" % res["error"]):
 		return {}
@@ -897,8 +1215,11 @@ func _generate_campus(home: Control, params: Dictionary) -> Dictionary:
 	var detail := await _find_game(_trainer, title)
 	if not _check(not detail.is_empty(), "le jeu est dans GET /games", title):
 		return {}
-	_check(int(detail["spec"]["params"]["buildings"]) == _buildings, "paramètre buildings conservé dans la spec")
-	_check_generated(detail, params)
+	if _buildings > 0:
+		_check(int(detail["spec"]["params"]["buildings"]) == _buildings, "paramètre buildings conservé dans la spec")
+	if _clients > 0:
+		_check(int(detail["spec"]["params"]["clients"]) == _clients, "paramètre clients conservé dans la spec")
+	await _check_generated(detail, params)
 	await home.call("_load_games")
 	await _frames(2)
 	return detail
@@ -940,7 +1261,7 @@ func _generate(home: Control, params: Dictionary) -> Dictionary:
 		var texts := _texts(row as Node)
 		_check(texts.any(func(text: String) -> bool: return text == "prêt" or text.ends_with("[prêt]")), "état « prêt » affiché", str(texts))
 		_check(_button(row as Node, "Lancer une session") != null, "bouton « Lancer une session » sur un jeu prêt")
-	_check_generated(detail, params)
+	await _check_generated(detail, params)
 	return detail
 
 
@@ -965,19 +1286,28 @@ func _check_generated(detail: Dictionary, params: Dictionary) -> void:
 	_check(applied["difficulty"] == params["difficulty"], "difficulté : %s" % params["difficulty"])
 	_check(applied["events"] == params["events"], "aléas : %s" % params["events"])
 	_check(int(applied["weeks"]) == int(params["weeks"]) and int(spec["meta"]["weeks"]) == int(params["weeks"]), "durée : %d semaines" % params["weeks"])
-	_check(int(applied["products"]) == int(params["products"]) and (spec["products"] as Array).size() == int(params["products"]), "%d produits" % params["products"])
+	var n_products := _products if _products > 0 else int(params["products"])  # --products l'emporte sur le formulaire
+	_check(int(applied["products"]) == n_products and (spec["products"] as Array).size() == n_products, "%d produits" % n_products)
 	_check((spec["modules"] as Array).size() == modules.size(), "%d modules dans la spec" % modules.size())
 	if params.has("pack"):
 		_check(applied["pack"] == params["pack"] and spec["meta"]["pack"] == params["pack"], "pack envoyé : %s" % params["pack"])
 		for key: String in params.get("options", {}):
 			_check(applied["options"].get(key) == params["options"][key], "option du pack « %s » : %s" % [key, params["options"][key]])
-	if params.get("pack", "atelier") == "usine":  # un agent parlant par département (10) + les agents en plus, plus des figurants
-		_check((spec["agents"] as Array).size() == 10 + agents.size(), "%d agents dans la spec (10 départements + en plus)" % (10 + agents.size()))
-		_check((spec["factory"]["crew"] as Array).size() > 0 and spec["world"]["template"] == ("campus" if _buildings > 0 else "usine"), "spec usine : figurants et gabarit du monde")
-		_check(int(spec["params"]["options"]["lines"]) == (spec["lines"] as Array).size(), "une ligne de la spec par ligne demandée")
+	if params.get("pack", "atelier") in FACTORY_PACKS:  # un agent parlant par département (10, 13 avec la finance) + les agents en plus, plus des figurants
+		var raw := await _raw(_trainer, HTTPClient.METHOD_GET, "/api/v1/games/options")  # gabarit attendu : minimum de limits.buildings du pack
+		var pack_entry: Array = (raw["data"]["packs"] as Array).filter(func(p: Dictionary) -> bool: return p["id"] == params["pack"])
+		var min_buildings := int(pack_entry[0]["limits"]["buildings"][0]) if not pack_entry.is_empty() and pack_entry[0]["limits"].has("buildings") else 0
+		var talking := 10 + (3 if _pack == "finance_entreprise" else 0)
+		_check((spec["agents"] as Array).size() == talking + agents.size(), "%d agents dans la spec (%d départements + en plus)" % [talking + agents.size(), talking])
+		_check((spec["factory"]["crew"] as Array).size() > 0 and spec["world"]["template"] == ("campus" if _buildings > 0 or min_buildings >= 2 else "usine"), "spec usine : figurants et gabarit du monde")
+		_check(maxi(int(spec["params"]["options"]["lines"]), n_products if _products > 0 else 0) == (spec["lines"] as Array).size(), "une ligne de la spec par ligne demandée (au moins une par produit)")
 	else:
 		_check((spec["agents"] as Array).size() == modules.size() + agents.size(), "%d agents dans la spec (modules + en plus)" % (modules.size() + agents.size()))
-	_check((spec["roles"] as Array).size() == modules.size(), "un rôle par module")
+	var role_ids: Array = (spec["roles"] as Array).map(func(r: Dictionary) -> String: return r["id"])
+	if params.get("pack", "atelier") in FACTORY_PACKS:  # T7 : les rôles du pack s'ajoutent à ceux des modules
+		_check((spec["modules"] as Array).all(func(m: Dictionary) -> bool: return m["role_id"] in role_ids), "le rôle de chaque module est dans la spec")
+	else:
+		_check(role_ids.size() == modules.size(), "un rôle par module")
 	_check(int(spec["meta"]["players"]["min"]) == int(params["players"][0]) and int(spec["meta"]["players"]["max"]) == int(params["players"][1]), "joueurs : %d à %d" % params["players"])
 	var company: String = params.get("company", "")
 	if not company.is_empty():
@@ -1085,7 +1415,7 @@ func _lobby_waiting_then_start(lobby: Control, game: Dictionary) -> bool:
 	_check(not (lobby.get("_advance_button") as Button).visible, "« Simuler la semaine » masqué avant le lancement")
 	_check(not (lobby.get("_debrief_button") as Button).visible, "débrief masqué avant la première semaine")
 	_check((lobby.get("_enter_button") as Button).text == "Observer %s 3D" % GameText.world_noun(spec), "le formateur observe l'atelier")
-	_check(not (lobby.get("_role_box") as Control).visible, "pas de choix de rôle pour le formateur")
+	_check(_buttons(lobby, "Prendre ce rôle").is_empty(), "pas de choix de rôle pour le formateur (il voit au plus le plan)")
 	_check(_texts(lobby.get("_members") as Node).has("Aucun participant"), "aucun participant au départ")
 
 	var before := _ws_states
@@ -1600,6 +1930,98 @@ func _interact_and_panels(world: Node) -> void:
 	_check(not hud.is_modal(), "Fermer referme le débrief")
 
 
+## Pack finance (annexe 0013 §4 bis) : vue publique, site de la banque et son banquier, postes de la finance (semaine 1 :
+## échéanciers vides, listes de choix vides et boutons fermés ; semaine 2 : listes remplies), trois actions jouées depuis le
+## poste (escompte, crédit, investissement), puis les semaines jusqu'au débrief et son bloc « Investissements ».
+func _check_finance(world: GmixWorld) -> void:
+	var spec := Session.spec()
+	var fin: Variant = Session.state().get("finance")
+	if not _check(spec.get("finance") is Dictionary and fin is Dictionary, "spec.finance et state.finance présents"):
+		return
+	var absent := ["receivables", "payables", "loans", "dossiers", "overdraft_limit", "agios", "finance_cost", "targets"].filter(func(key: String) -> bool: return not (fin as Dictionary).has(key))
+	_check(absent.is_empty(), "vue publique de la finance : toutes les clés", str(absent))
+	var offers: Array = spec["finance"]["loan_offers"]
+	var dossiers: Array = spec["finance"]["investments"]
+	_check(not offers.is_empty() and (fin["dossiers"] as Array).size() == dossiers.size() and not dossiers.is_empty(), "un dossier par investissement de la spec (%d), %d offre(s) de prêt" % [dossiers.size(), offers.size()])
+	_check((Session.state()["kpis"] as Dictionary).has("net_cash") and (fin["targets"] as Dictionary).has("net_cash"), "indicateurs financiers et cibles dans l'état public")
+	_check((world.get("_placed") as Array).any(func(entry: Dictionary) -> bool: return entry["asset"] == "bld_bank_branch"), "site de la banque : l'agence est posée dans le monde")
+	_check((world.get("_agents") as Array).any(func(npc: GmixNpc) -> bool: return str(npc.data.get("name")) == "M. Garnier"), "le banquier M. Garnier est dans le monde")
+	var hud := _hud_of(world)
+	for kind: String in ["poste_clients", "poste_fournisseurs", "poste_tresorerie", "bureau_daf"]:  # les postes de l'usine tournent en pilote automatique
+		await _visit_station(hud, _station_of(spec, kind), false)
+	hud.close_panels()
+	var clients := _station_of(spec, "poste_clients")
+	hud.open_station(clients)
+	await _frames(2)
+	_check(_parsed(hud.get("_station_info") as Node).contains("Aucune facture en cours"), "semaine 1 : le poste clients annonce un échéancier vide")
+	var submit := _buttons(hud.get("_station_actions") as Node, "Valider")
+	_check(not submit.is_empty() and submit.all(func(button: Button) -> bool: return button.disabled), "semaine 1 : aucune facture, boutons fermés")
+	hud.close_panels()
+	var week := int(Session.state()["week"])
+	var res := await _raw(_trainer, HTTPClient.METHOD_POST, "%s/advance" % _lobby_url())
+	if not _check(res["ok"], "POST /advance : la semaine 1 est simulée", str(res["error"])):
+		return
+	if not _check(await _until(func() -> bool: return int(Session.state()["week"]) == week + 1, WS_WAIT_S) != null, "l'état public passe à la semaine %d" % (week + 1)):
+		return
+	fin = Session.state()["finance"]
+	var receivables: Array = fin["receivables"]
+	_check(not receivables.is_empty() and receivables.all(func(r: Dictionary) -> bool: return r.has("counterparty") and r.has("due_week") and r["status"] in ["a_echoir", "en_retard"]), "semaine 2 : des créances dans la vue publique (%d)" % receivables.size())
+	_check(not (fin["payables"] as Array).is_empty(), "semaine 2 : des dettes fournisseurs (%d)" % (fin["payables"] as Array).size())
+	for entry: Array in [["poste_clients", "receivables", "Factures clients"], ["poste_fournisseurs", "payables", "Factures fournisseurs"]]:
+		var station := _station_of(spec, entry[0])
+		hud.open_station(station)
+		await _frames(2)
+		var info := _parsed(hud.get("_station_info") as Node)
+		var due: Dictionary = (fin[entry[1]] as Array)[0]
+		_check(info.contains(entry[2]) and info.contains(GameText.money(due["amount"])), "poste %s : l'échéancier affiche la première facture" % entry[0])
+		_check(_bbcode_leak(info, "").is_empty(), "poste %s : aucune balise visible" % entry[0], _bbcode_leak(info, ""))
+		var selects := (hud.get("_station_actions") as Node).find_children("*", "OptionButton", true, false)
+		_check(not selects.is_empty() and selects.all(func(select: OptionButton) -> bool: return select.item_count == (fin[entry[1]] as Array).size()), "poste %s : chaque liste de factures propose les %d facture(s)" % [entry[0], (fin[entry[1]] as Array).size()])
+		if entry[0] == "poste_clients":  # escompte sur la première facture : la créance est marquée payée d'avance
+			var first: Dictionary = (fin["receivables"] as Array)[0]
+			await _submit_form(hud, _buttons(hud.get("_station_actions") as Node, "Valider")[0], "credit_clients", "proposer_escompte")
+			await _frames(2)
+			var now: Array = (Session.state()["finance"]["receivables"] as Array).filter(func(r: Dictionary) -> bool: return r["id"] == first["id"])
+			_check(now.size() == 1 and float(now[0]["amount"]) < float(first["amount"]) and int(now[0]["due_week"]) == int(Session.state()["week"]) + 1, "escompte accordé : la créance baisse et s'encaisse la semaine suivante")
+		hud.close_panels()
+	var treasury := _station_of(spec, "poste_tresorerie")
+	hud.open_station(treasury)
+	await _frames(2)
+	var selects := (hud.get("_station_actions") as Node).find_children("*", "OptionButton", true, false)
+	_check(selects.size() >= 2 and (selects[0] as OptionButton).item_count == offers.size(), "poste de trésorerie : la liste des offres de crédit (%d)" % offers.size())
+	_check(_parsed(hud.get("_station_info") as Node).contains("Aucun prêt en cours"), "poste de trésorerie : aucun prêt avant l'emprunt")
+	await _submit_form(hud, _buttons(hud.get("_station_actions") as Node, "Valider")[0], "financement", "emprunter")
+	await _frames(2)
+	var loans: Array = Session.state()["finance"]["loans"]
+	_check(loans.size() == 1 and _parsed(hud.get("_station_info") as Node).contains(GameText.money(loans[0]["principal"])), "crédit contracté : le prêt est dans la vue publique et le poste (%d)" % loans.size())
+	hud.close_panels()
+	var daf := _station_of(spec, "bureau_daf")
+	hud.open_station(daf)
+	await _frames(2)
+	selects = (hud.get("_station_actions") as Node).find_children("*", "OptionButton", true, false)
+	_check(not selects.is_empty() and (selects[0] as OptionButton).item_count == dossiers.size(), "bureau du DAF : la liste des dossiers (%d)" % dossiers.size())
+	_check(_parsed(hud.get("_station_info") as Node).contains(GameText.money(dossiers[0]["capex"])), "bureau du DAF : le dossier et son investissement")
+	await _submit_form(hud, _buttons(hud.get("_station_actions") as Node, "Valider")[0], "investissement", "investir")
+	await _frames(2)
+	_check((Session.state()["finance"]["dossiers"] as Array)[0]["done"], "investissement réalisé : le dossier est marqué fait")
+	hud.close_panels()
+	var dashboard := GameText.dashboard_bbcode(spec, Session.state())
+	_check(dashboard.contains("Dossiers d'investissement") and dashboard.contains("Prêts en cours") and dashboard.contains("Factures clients"), "tableau de bord : échéanciers, prêts et dossiers")
+	var back := await _leave_world()
+	if back == null:
+		return
+	await _play_to_the_end(back)
+	var report := await _raw(_trainer, HTTPClient.METHOD_GET, "%s/debrief" % _lobby_url())
+	var investments: Array = report["data"].get("investments", []) if report["ok"] else []
+	_check(investments.size() == 1 and investments[0].has("npv_planned") and investments[0].has("text"), "API : le débrief porte l'investissement réalisé", str(investments))
+	var shown := _debrief_text
+	_check(shown.contains("Investissements") and (investments.is_empty() or shown.contains(str(investments[0]["label"]))), "débrief : bloc « Investissements » avec le dossier")
+
+
+func _station_of(spec: Dictionary, kind: String) -> Dictionary:
+	return (spec["stations"] as Array).filter(func(station: Dictionary) -> bool: return station["kind"] == kind)[0]
+
+
 ## Ce que fait l'API pendant que le formateur est dans l'atelier (autre poste, autre onglet) : le HUD reçoit
 ## l'événement par le WebSocket, affiche l'annonce et l'atelier suit l'état public.
 func _remote_advance_seen_by_hud(world: Node) -> void:
@@ -1686,6 +2108,7 @@ func _play_to_the_end(lobby: Control) -> void:
 	if not _check(window != null, "la fenêtre du débrief s'ouvre"):
 		return
 	var text := _all_text(window as Node)
+	_debrief_text = text
 	var api_report := await _raw(_trainer, HTTPClient.METHOD_GET, "%s/debrief" % _lobby_url())
 	_check_debrief_view(window as Node, api_report["data"] if api_report["ok"] else {})
 	_check(text.contains("Semaines jouées"), "débrief : « Semaines jouées »")

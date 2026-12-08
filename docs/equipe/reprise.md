@@ -1,8 +1,20 @@
-# Reprise de session (après /clear) - état au 27/11/2026 (le détail des tranches B date du 06/11)
+# Reprise de session (après /clear) - pause du 07/12/2026, T9 et T10 en cours (voir « Pause du 07/12 » ; le détail des tranches B date du 06/11)
 
 VS Code s'ouvre sur le dossier parent `G_mix-Generateur-Business_Games` (choix de l'utilisateur, 05/11). L'équipe y vit,
 hors git : `../CLAUDE.md` et `../.claude/` (agents, réglages, `ownership.json`), retirés du dépôt le 05/11 (ils restent
 dans l'historique). Commandes à lancer en `.\Business_game-contribution_Romain\scripts\...`.
+
+## Pause du 07/12 : T9 et T10 en cours (remplace toute « Prochaine action » plus ancienne)
+
+T9 et T10 poussées en 6a88071 (08/12) ; le tableau ci-dessous date du 07/12.
+
+| Tranche | Fait | Reste |
+|---|---|---|
+| T9 (ADR 0013 annexe §10) | T9.0 référence ; T9.1 et T9.2a contrat (`spec.py` : `Design.cast`, `TrainerExcerpt.page`, `DesignOrigin.stages_ms`, section `monde`) et `gmix.game.design_pipeline` ; T9.2b tâches `design.*`, prompts, `factory.design` v6 ; T9.2c client ; T9.2d API (`POST /games/designs`, `packs` Kafka, `carry_over`, `page`) ; T9.3 `gmix.llm.design_team.run_design` ; T9.4 worker `generation` ; T9.6 parcours D | passe qa finale (`-Integration`, tous les `-Flow`, `-Tour`) ; commit et push. T9.5 faite : série V3, 11 structures sur 12, finance 4 sur 4, médiane 52 s, maximum 97 s (`ai/evals/results/design-variete-2026-12-07/`) |
+| T10 | `trs_oee` en RAG (36/38) ; D17 `breakdowns_avoided` (24/24 parties jouables) ; refus d'une partie que le passif gagnerait ; alertes `cash_negative` et `event` lues dans les packs ; `occupied_roles` retiré ; champs Clients et Bâtiments ; seuil OTIF dans le pack ; références T4b et T7 régénérées | D8 faite (`trace_numbers` : 0 coïncidence, avant 56 à 72 par jeu) ; `-Tour` final (EX-34) ; `little` et `kingman` (RAG), voir `docs/blocages.md`. **Mesures qa du 07/12** : `-Integration` 1318 ; `-Flow` 824, usine 563, finance 654, `-Design` 100, `-Roles` 55 ; `-Tour` 264 écrans, 0 défaut ; `smoke` OK |
+| Après (état du 08/12) | T9 et T10 poussées (6a88071) | **Décision du 08/12 : Première version maintenant.** T11 poussée en 8c7bffd avec l'étiquette `v1.0.0` (Première version). **D3 signé le 08/12** (par délégation, 49 points conformes, 0 bloquant) : `finance-entreprise` à `audit: signe`, finance ouverte aux formateurs. Restes : D3-16, D3-7 en partie, taux de pénalités à relire au 01/01/2027, réserve sur le RAG 38/38 (voir `docs/blocages.md`) |
+
+Décisions : U4 (modèle 3b partout, 7b seulement à l'évaluation, tâche par tâche) ; U6 (étiquette `v1.0.0`, sans fusion).
 
 ## État
 
@@ -73,11 +85,13 @@ Reporté : D17 (critère « pannes évitées au goulot », refus si le passif ga
 
 Écarts de propriété pour la prochaine rétro : ia-runtime a encore modifié docs/ai-runtime.md ; godot-dev a relancé la pile (`start.ps1 -NoGame`), réservé à devops ; trois agents interrompus le 21/11 par la limite d'API.
 
-**T2 fait le 24/11, à commiter (devops)** : contrats de la § 3.5 de l'ADR 0013 dans `backend/gmix/game/spec.py` : `Building`, `Room`, `World` (gabarit `campus`), `PlannedBuilding`, `Client`, `Finance`, `LoanOffer`, `Investment`, `Due`, `Loan`, `TrainerExcerpt`, plus `DesignRequest.domain` et `document_ids`. Champs facultatifs, `version` reste 2. Annexe `docs/decisions/0013-annexe-contrats.md` nouvelle ; aucun topic Kafka changé ; tests : `backend/tests/test_spec_0013.py` (38).
+**T2 fait le 24/11, commité (b11aa8f)** : contrats de la § 3.5 de l'ADR 0013 dans `backend/gmix/game/spec.py` : `Building`, `Room`, `World` (gabarit `campus`), `PlannedBuilding`, `Client`, `Finance`, `LoanOffer`, `Investment`, `Due`, `Loan`, `TrainerExcerpt`, plus `DesignRequest.domain` et `document_ids`. Champs facultatifs, `version` reste 2. Annexe `docs/decisions/0013-annexe-contrats.md` nouvelle ; aucun topic Kafka changé ; tests : `backend/tests/test_spec_0013.py` (38).
 
 Mesures qa-reviewer, 24/11 : `test.ps1 -Integration` ruff OK, pytest 903 passés, Godot 148 fichiers OK ; `-Flow -NoLlm` 686 vérifications, 0 échec ; `-Flow -NoLlm -Pack usine` 514, 0 échec (nouvelle référence, c'était 428) ; `-Tour` 236 écrans, 0 défaut. Verdict : bon pour commit. Le hash du commit sera noté ensuite.
 
-**Session du 27/11 : corrections, T5, T6 — à commiter**
+**Session du 27/11 : corrections, T5, T6 — commités et poussés (bcf8b89, 8f36f11..bcf8b89)**
+
+Commit bcf8b89 « T5, T6 : campus de 1 à 3 bâtiments, trajets calculés, garde-fou des nombres des PNJ ; corrections D1 ». `test.ps1 -Fast` : 953 passés avant le commit. Avec 1 bâtiment, aucun chiffre de la partie de référence ne change.
 
 | Livré | Détail |
 |---|---|
@@ -87,9 +101,36 @@ Mesures qa-reviewer, 24/11 : `test.ps1 -Integration` ruff OK, pytest 903 passés
 
 Mesures qa-reviewer, 27/11 : `test.ps1 -Integration` 1005 passés, 1 échec corrigé depuis (clé `guard`) ; `-Flow -NoLlm` 687 ; `-Pack usine` 522 ; `-Buildings 3` 530 ; `-Flow -Design` 72 ; `-Tour` 236 écrans, 0 défaut ; `smoke.ps1` OK.
 
-Restes : durées de trajet (kit, palette) sans les pauses (game-designer) ; T4b après T7 ; réserves de D1 ouvertes (R314-2 en traduction, base 365 jours) ; le chariot ne limite pas encore la partie à 4 semaines (recalibrage possible).
+Restes :
+- R314-2 lu seulement en traduction : l'utilisateur doit coller le texte Légifrance.
+- Base de 365 jours des pénalités de retard : hypothèse non sourcée.
+- Durées des kits et des palettes sans les pauses : à noter dans la provenance (game-designer).
+- Le chariot ne limite pas encore une partie de 4 semaines : recalibrage possible si l'utilisateur le veut.
+- `-Integration` et `-Flow` non relancés après le correctif de la route de dialogue (`pop` de `guard` dans `lobbies.py`).
+- Rétrospective `coach-equipe` : [retro-2026-11-27.md](retro-2026-11-27.md), 3 propositions appliquées.
 
-**Prochaine session : T7 (rôles répartis), puis T4b, puis T8 et D2**, selon l'ordre de l'ADR 0013.
+**T4b fait le 27/11 (1 à 3 produits, 1 à 4 clients, correction de l'ingestion RAG, sources de la finance), commitée en 9f5a0a3 et poussée (bcf8b89..9f5a0a3, contribution_Romain).** Détail : docs/game-design.md (section T4b), restes dans docs/blocages.md.
+
+**T7 (rôles de jeu de 1 à 6 joueurs) : faite le 27/11, commitée en b8334ad ; ses restes (route pour quitter un lobby, reprise de la passerelle OpenAI) et les pièces de rechange sont commités en 4c55777.** **T8 (documents du formateur) : faite le 28/11, commitée en a57b248 (4c55777..a57b248)** (docs/roles.md, docs/kafka.md, restes dans docs/blocages.md). **D2 (pack finance_entreprise) : faite le 30/11, commitée en f07023c (section ci-dessous).** Merge du commit d'Amine (b9b9445) en b483971, poussé : conception par l'IA, passerelle compatible OpenAI (docs/ai-runtime.md), tableur SurExel (`check_surexel.gd`, 11 cas, lancé par `-Check`). Détail : docs/roles.md, restes dans docs/blocages.md.
+
+Mesures qa-reviewer, 28/11 : `test.ps1 -Integration` 1138 passés, 0 échec (`test_timeline` sans erreur pour la seconde fois) ; `-Flow` 816 ; `-Flow -Pack usine` 530 ; `-Flow -Pack usine -Products 3 -Clients 4 -Buildings 3` 552 ; `-Flow -Design` 72 ; `-Flow -Roles` 55 ; `-Tour` 256 écrans ; `smoke.ps1` OK.
+
+Restes de T4b : seuil d'OTIF de 90 codé en dur (`game_text.gd`) ; `pf_min` par produit et plafond de produits finis en palettes reportés à D3 ; pas de champ « Clients » au formulaire du formateur (T10) ; faits des PNJ à 3 produits non mesurés par les évaluations.
+
+## D2 faite le 30/11, commitée (f07023c)
+
+Dernier commit poussé : f07023c (a57b248..f07023c). D2 (pack `finance_entreprise`, moteur `gmix.game.finance`, 6 handlers, client, `-Flow -Pack finance_entreprise` 647 vérifications). Détail : docs/game-design.md, restes dans docs/blocages.md (« Restes de D2 »).
+
+**Restes de D2 corrigés, à commiter** : 4 fiches de `knowledge/finance-entreprise/`, pack `finance_entreprise.yaml` (affacturage `source`, délai client BdF 266/5), avertissement de `settings.py` si le `.env` est introuvable (`test_settings_env.py`). Incident de base (devops sur `gmix` au lieu de `gmix_romain`) : règle ajoutée à devops et qa-reviewer, voir docs/blocages.md.
+
+| Autre changement | Détail |
+|---|---|
+| RAG | `rag/ingest.py` supprime l'objet S3 d'une version remplacée ; `test_worker_rag.py` marqué `integration` |
+| Calibrage | 30/11, graines 5 à 8 : pilote 4 objectifs 12/12 (découverte), 11/12 (équilibré), 5/12 (expert) ; passif en échec partout |
+
+**Décision qui attend l'utilisateur** : supprimer ou non 10 anciennes versions de fiches archivées dans le bucket `gmix-knowledge` (liste chez rag-knowledge).
+
+Ordre suivant (ADR 0013) : **T9** (équipe d'agents de conception, citation des passages du formateur par l'IA, `update_params` qui perd les passages), puis D3 (audit de la finance), T10, T11 (Première version).
 
 **Session du 24-26/11 : T3, T4 (sauf T4b), D1 — commité et poussé le 26/11 (8f36f11, push b11aa8f..8f36f11)**
 
@@ -97,14 +138,14 @@ T2 commité et poussé (b11aa8f). T3 fait le 24/11. Validé par qa-reviewer le 2
 
 | Livré | Détail |
 |---|---|
-| T4 (sauf multi-produits) | `layout.place_world` tire de la graine la taille du hall (48 x 30 m plus 0, 4, 8 ou 12 m) et le décor `world.decor` (45 éléments au plus ; `DecorItem`, `Decor` dans `spec.py`) ; `world_fingerprint` : 9 mondes distincts sur 12 graines par secteur ; Godot lit le décor de la spec (repli sur sa graine 42 pour les anciens jeux) ; 3 à 8 fournisseurs (`params.suppliers`) ; types de machine m1 à m4 par rang (`Machine.type`). Produits et clients restent à 1 (bornes du pack `[1,1,1]`) |
-| D1 | `knowledge/finance-entreprise/` : 12 fiches (dont R314-2 et VAN de l'OQLF) ; `ai/evals/finance-entreprise.rag.jsonl` : Rappel@4 14/14 ; `docs/audits/finance-entreprise-conventions.md` : jours calendaires base 365, tout hors taxe, taux `rate_year/52`. Réserves pour D3 : R314-2 lu seulement en traduction (Légifrance refuse la lecture automatique) ; base 365 des pénalités de retard : simple hypothèse |
+| T4 (sauf multi-produits) | `layout.place_world` tire de la graine la taille du hall (48 x 30 m plus 0, 4, 8 ou 12 m) et le décor `world.decor` (45 éléments au plus ; `DecorItem`, `Decor` dans `spec.py`) ; `world_fingerprint` : 9 mondes distincts sur 12 graines par secteur ; Godot lit le décor de la spec (repli sur sa graine 42 pour les anciens jeux) ; 3 à 8 fournisseurs (`params.suppliers`) ; types de machine m1 à m4 par rang (`Machine.type`). Produits et clients étaient à 1 à cette date (bornes du pack `[1,1,1]`, levées en T4b) |
+| D1 | `knowledge/finance-entreprise/` : 12 fiches (dont R314-2 et VAN de l'OQLF) ; `ai/evals/finance-entreprise.rag.jsonl` : Rappel@4 14/14 ; `docs/audits/finance-entreprise-conventions.md` : jours calendaires base 365, tout hors taxe, taux `rate_year/52`. Réserves de D1 levées le 27/11 : R314-2 lu en français sur codes.droit.org ; base 365 : principe sourcé (directive 2011/7/UE), chiffre = convention |
 
 Mesures qa-reviewer, 26/11 : `test.ps1 -Integration` 935 passés, 0 échec, Godot 148 fichiers OK ; `-Flow -NoLlm` 687 ; `-Flow -NoLlm -Pack usine` 522 ; `-Flow -Design` 72, tous à 0 échec ; `-Tour` 236 écrans, 0 défaut ; `smoke.ps1` OK. Verdict : bon pour commit. Le hash sera noté après le commit.
 
 Défauts mineurs ouverts : `test_game_flow.py:174` (test de budget sensible à la charge du poste, moteur-jeu) ; `spec.py:137` `GameParams.products` vaut 3 par défaut alors que le pack usine borne à 1 (à confirmer par l'architecte) ; contrôle `clients >= products` à écrire dans `GameParams` en T4b.
 
-T5 et T6 : faits le 27/11 (bloc ci-dessous). **T4b (multi-produits et clients) vient après T7 et avant D2** (annexe 0013 § 3 bis).
+T5, T6 et T4b : faits le 27/11 (le contrôle `clients >= products` et les bornes ci-dessus sont réglés par T4b).
 
 Écarts pour la rétro : le 24/11, moteur-jeu a fait `git stash` puis `stash pop` (git est à devops) ; rag-knowledge a tenté d'écrire dans `ai/evals/` ; l'ajout d'un contrôle dans `GameParams` a été refusé à l'architecte par les permissions ; le brief de 4a supposait le champ `decor` déjà dans le contrat.
 

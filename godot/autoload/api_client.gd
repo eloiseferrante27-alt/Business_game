@@ -26,6 +26,15 @@ func put_json(path: String, body: Variant = {}) -> Dictionary:
 	return await _request(HTTPClient.METHOD_PUT, path, body)
 
 
+func delete_json(path: String) -> Dictionary:
+	return await _request(HTTPClient.METHOD_DELETE, path, null)
+
+
+## Corps brut (dépôt d'un fichier), `content_type` du fichier.
+func post_bytes(path: String, bytes: PackedByteArray, content_type: String, timeout_s := 0.0) -> Dictionary:
+	return await _request(HTTPClient.METHOD_POST, path, bytes, timeout_s, content_type)
+
+
 func auth_headers() -> PackedStringArray:
 	return PackedStringArray(["Authorization: Bearer " + token]) if not token.is_empty() else PackedStringArray()
 
@@ -47,17 +56,22 @@ func role() -> String:
 	return str(user.get("role", ""))
 
 
-func _request(method: HTTPClient.Method, path: String, body: Variant, timeout_s := 0.0) -> Dictionary:
+func _request(method: HTTPClient.Method, path: String, body: Variant, timeout_s := 0.0, raw_type := "") -> Dictionary:
 	var http := HTTPRequest.new()
 	http.timeout = timeout_s if timeout_s > 0.0 else AppConfig.request_timeout_s
 	add_child(http)
 	var headers := PackedStringArray(["Accept: application/json"])
 	headers.append_array(auth_headers())
-	var payload := ""
-	if body != null:
-		headers.append("Content-Type: application/json")
-		payload = JSON.stringify(body)
-	var err := http.request(AppConfig.api_base_url + path, headers, method, payload)
+	var err: int
+	if body is PackedByteArray:
+		headers.append("Content-Type: " + raw_type)
+		err = http.request_raw(AppConfig.api_base_url + path, headers, method, body)
+	else:
+		var payload := ""
+		if body != null:
+			headers.append("Content-Type: application/json")
+			payload = JSON.stringify(body)
+		err = http.request(AppConfig.api_base_url + path, headers, method, payload)
 	if err != OK:
 		http.queue_free()
 		print("API : requête impossible (%s) : %s" % [path, error_string(err)])

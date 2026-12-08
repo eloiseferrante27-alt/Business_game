@@ -22,6 +22,7 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Text,
+    UniqueConstraint,
     func,
     text,
 )
@@ -261,6 +262,51 @@ class KnowledgeChunk(Base):
     meta: Mapped[dict[str, Any]] = _empty_json()  # page, section…
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBED_DIM))
     tsv: Mapped[str] = mapped_column(TSVECTOR, Computed("to_tsvector('french', content)", persisted=True))
+
+
+class TrainerDocument(Timestamped, Base):
+    """Document déposé par un formateur (ADR 0013 §5 bis). Hors `knowledge_documents` : source non vérifiée."""
+
+    __tablename__ = "trainer_documents"
+    __table_args__ = (UniqueConstraint("owner_id", "sha256", name="uq_trainer_documents_owner_sha256"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(120))
+    media_type: Mapped[str] = mapped_column(String(32))
+    size: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+    object_key: Mapped[str] = mapped_column(String(255))  # gmix-knowledge/formateur/<owner>/<doc>.<ext>
+    status: Mapped[DocStatus] = mapped_column(_pg_enum(DocStatus, "doc_status"), server_default=DocStatus.PENDING.value)
+    error: Mapped[str | None] = mapped_column(String(300))
+    chars: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+
+
+class TrainerDocumentExcerpt(Base):
+    """Passage (600 caractères au plus) d'un document du formateur ; absent de knowledge_chunks donc de search()."""
+
+    __tablename__ = "trainer_document_excerpts"
+
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("trainer_documents.id", ondelete="CASCADE"), primary_key=True
+    )
+    n: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
+    page: Mapped[int | None] = mapped_column(SmallInteger)
+    text: Mapped[str] = mapped_column(String(600))
+    validated: Mapped[bool] = mapped_column(Boolean, server_default="false")  # `text` est ici une colonne
+    validated_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBED_DIM))
+    tsv: Mapped[str] = mapped_column(TSVECTOR, Computed("to_tsvector('french', text)", persisted=True))
+
+
+class GameDocument(Base):
+    __tablename__ = "game_documents"
+
+    game_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("business_games.id", ondelete="CASCADE"), primary_key=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("trainer_documents.id", ondelete="CASCADE"), primary_key=True
+    )
 
 
 class GenerationJob(Timestamped, Base):

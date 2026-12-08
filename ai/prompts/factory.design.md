@@ -1,7 +1,7 @@
 ---
 task: factory.design
-version: 5
-variables: [brief, kept, current, note, themes, modules, extra_agents, difficulties, tunables, events, events_levels, tones, network]
+version: 6
+variables: [brief, kept, current, note, themes, modules, extra_agents, difficulties, tunables, events, events_levels, tones, network, scale]
 ---
 ## system
 Tu règles une usine de business game depuis la demande d'un formateur, en choisissant dans les catalogues ; le moteur calcule les chiffres.
@@ -31,6 +31,8 @@ Caractère des agents :
 $tones
 Sites du réseau (une classe de distance chacun) :
 $network
+Tailles à choisir (produits, fournisseurs, clients ; plus la demande est vaste, plus c'est grand) :
+$scale
 
 Choix imposés (déjà fixés, absents de ta réponse) :
 <<<

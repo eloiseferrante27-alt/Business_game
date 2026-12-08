@@ -48,8 +48,8 @@ design.json et spec.json aplatis :
 | D19 | C4 | « l'écart reste dans les variations du hasard : on ne peut pas dire combien le préventif en a évité » puis « réparations et dégâts évités : environ 0 € » : la somme chiffre à 0 ce qui est déclaré inconnu (factory_game.py l. 273-277 et 703-704). Écrire « non chiffrables (écart dans les variations du hasard) » quand aucun groupe n'est chiffré et qu'un goulot à usure a eu du préventif ; garder 0 € à la forme 1 | J01 | moteur-jeu (correction en cours) | oui pour J01 |
 | D14 (reste) | C10 | « beaucoup d'aléas » (J02) et « aléas fréquents » (J06) → `rares` alors que le pack a `frequents` ; « niveau moyen » → 8 réglages découverte (J03, donc J07) ; brief préventif sans `mtbf_factor` plus sévère (J04) | J02, J03, J04, J06, J07 | ia-runtime | non bloquant, correction exigée |
 | C6 | C6 | « équipementier automobile » → thème industrie | J10 | ia-runtime | non bloquant, correction exigée |
-| D17 (fond) | C9, C10 | Passif de J04 à 0,1 point de TRS du pilote ; la garde est codée en avertissement (generation.py l. 243-247). Critère « pannes évitées au goulot » à coder (spécification ci-dessous) | J04 | moteur-jeu ; game-designer (valeurs) | non bloquant à la graine 404 ; reporté en T3 |
-| D8 | outil | Coïncidences prises pour des origines dans l'outil C1 (non revu au t3) | 10 | ia-runtime | non |
+| D17 (fond) | C9, C10 | **Fait en T10 (07/12)** : critère `breakdowns_avoided` du pack usine (l. 460), cible 50 %, partiel 10 % (marge 40, `calibre`, non sourcés) ; ce qui reste : le mesurer sur J04 au nouvel audit (D3) | J04 | moteur-jeu ; game-designer (valeurs) | non |
+| D8 | outil | Coïncidences prises pour des origines dans l'outil C1. Mesuré le 07/12 sur `audit-2026-11-21-t3` : 56 à 72 des 138 à 158 « trouvés » par jeu (environ 40 %) ont pour chemin une coordonnée du monde, un trajet d'agent, `spec.version`, `meta.players` ou une image de `timeline.frames` (ex. J04 : « Préventif : 1 800 € » → `spec.world.objects[3].cell[0]` = 18 × 100). Spécification du correctif ci-dessous | 10 | ia-runtime (§10 de l'annexe 0013, après T9 et D3) | non |
 
 Corrigés et vérifiés au t3 : D6 (J07, J09, J10), D7, D9 (c) et (d), D13, D15, D16, D18, D14 en partie (J01, J05, J10 :
 réglages ; J07, J08 : la régénération suit la note), garde D17. Plus tôt : D1 à D5, D10 à D12.
@@ -57,7 +57,24 @@ réglages ; J07, J08 : la régénération suit la note), garde D17. Plus tôt : 
 Remarques non exigées : unmet de J10 ambigu (« la demande » = celle du formateur) ; J02, graine 202 : 17 pannes pour
 33,1 attendues à la forme 1, tirage extrême (27 à 37 sur les graines 5 à 11, moteur calé).
 
-## D17 : critère à confier à moteur-jeu (spécification, inchangée)
+## D8 : correctif de C1 à confier à ia-runtime (`gmix/tools/eval_audit_games.py`, `trace_numbers` l. 125-151)
+Causes, toutes lues dans `controles.json` du t3 :
+1. Feuilles sans sens métier dans les sources : `spec.world.*` (position, rotation, cell, area, spawn, sites),
+   `spec.departments[*].grid`, `spec.agents[*].route`, `spec.version`, `spec.meta.players`, `etat.*.timeline.frames`,
+   `*.due_day`. Les écarter du pool (motif sur le chemin, comme `NOTE`).
+2. Règle « × 100 » appliquée à toute valeur : 18 devient 1 800, 1 devient 100. La limiter aux valeurs entre 0 et 1
+   (taux, fiabilités, parts).
+3. Petits entiers (0 à 24 : jours, semaines, lignes, palettes d'un camion) : trouvés partout par hasard. Les ranger à
+   part (`petits_entiers`, comptés mais pas dans `trouves`), pour que C1 ne les donne pas pour tracés.
+4. Après 1 et 2, des valeurs vraiment calculées perdent leur seule « origine » fortuite : coût du préventif
+   (`preventive_balance(spec, state)["cost"]`, factory_game.py l. 1218) et compteurs de la semaine de l'aléa
+   (cartons, palettes). Les ajouter aux sources de l'outil, sans élargir la recherche.
+Critère de fin : C1 rejoué sur les 10 jeux du t3 puis sur `audit-<date>-t9` ; aucun chemin des motifs du point 1 ;
+« 1 800 € » de J04 rattaché à `preventive_balance` ; aucun nouveau « non trouvé » qui soit un calcul juste du moteur
+(0 faux échec) ; tout nouveau « non trouvé » restant est relu par game-designer. Test : un cas par point dans
+`backend/tests/` (ex. 1 800 ne se rattache plus à une cellule de valeur 18).
+
+## D17 : critère à confier à moteur-jeu (spécification d'origine ; codé en T10, valeurs au pack l. 460)
 Si `maintenance` est joué et la forme du goulot > 1 : critère « pannes évitées au goulot » = (attendues − observées) ÷
 attendues (calcul déjà fait au bilan, factory_game.py l. 251-281) ; cible 50 %, partiel 25 % (indicatifs, à calibrer).
 J04, graine 404 : (11,7 − 1) ÷ 11,7 = 91 % ; passif sans préventif : environ 0 (à mesurer). Source : forme de Weibull

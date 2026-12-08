@@ -1,0 +1,135 @@
+{
+ "week": 2,
+ "event": {
+  "id": "hausse_matieres",
+  "title": "Hausse de l'acier",
+  "description": "Les prix d'achat de la matière augmentent de 10 % ; les factures fournisseurs grossissent."
+ },
+ "briefings": {
+  "agent_fournisseur": {
+   "facts": [
+    "Cette semaine, hausse de l'acier : les prix d'achat de la matière augmentent de 10 % ; les factures fournisseurs grossissent.",
+    "0 commande(s) de matière en route, soit 0 palettes."
+   ],
+   "urgent": true,
+   "line": "Il faut agir : Cette semaine, hausse de l'acier : les prix d'achat de la matière augmentent de 10 % ; les factures fournisseurs grossissent."
+  },
+  "agent_reception": {
+   "facts": [
+    "Semaine passée : 1 camion(s) déchargé(s), 6 palettes."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_stock_mp": {
+   "facts": [
+    "Magasin : 6 palettes sur 24 places, 18 libres une fois comptées les 0 en commande."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_production": {
+   "facts": [
+    "Ligne 1 : 18,3 bons par heure mesurés pour 17,4 attendus.",
+    "1 ordre(s) de fabrication ouvert(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_qualite": {
+   "facts": [
+    "Semaine passée : 616 produits contrôlés, 26 rebuts."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_emballage": {
+   "facts": [
+    "Semaine passée : 147 cartons et 24 palettes.",
+    "Entrepôt PF : 7 palettes sur 20."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_maintenance": {
+   "facts": [
+    "M1 · Découpe des tubes a perdu 63 minutes en panne.",
+    "Semaine passée : 1 panne(s) au total.",
+    "M3 · Soudage : 0 panne(s) depuis le début, 0,3 attendue(s) sans entretien d'après son MTBF.",
+    "Pièces de rechange en stock : M1 · Découpe des tubes 2 ; M2 · Cintrage 2 ; M3 · Soudage 2 ; M4 · Montage de l'assise 2.",
+    "Préventif : 1 fait(s), 0 non fait(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_pilotage": {
+   "facts": [
+    "0 commande(s) ouverte(s), dont 0 en retard.",
+    "OTIF à 100 % (objectif 95 %), TRS à 91 % (objectif 80 %)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_entrepot_pf": {
+   "facts": [
+    "7 palettes en stock sur 20 places."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_client": {
+   "facts": [
+    "0 commande(s) attendue(s) chez nous."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_comptabilite": {
+   "facts": [
+    "1 facture(s) client à encaisser, 21 356 €.",
+    "DSO à 7 jours, DPO à 7 jours."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_bureau_daf": {
+   "facts": [
+    "Trésorerie de 14 289 €, trésorerie nette de 14 289 €.",
+    "BFR de 7,6 jours de CA, DSO de 7 jours, DPO de 7 jours.",
+    "Coût net du financement cumulé : 0 €.",
+    "Dossier « Modernisation du poste de soudage » : 15 000 € à investir, VAN de 4 964 € à 8 % ; Dossier « Découpe plus rapide » : 12 000 € à investir, VAN de 3 971 € à 8 %."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_banque": {
+   "facts": [
+    "Découvert autorisé de 10 000 €, utilisé à hauteur de 0 €.",
+    "Agios cumulés : 0 €.",
+    "Offres de crédit : Crédit de trésorerie à 3 mois à un taux nominal de 3,83 % par an, jusqu'à 63 000 € sur 12 semaines ; Prêt d'équipement sur 5 ans à un taux nominal de 3,72 % par an, jusqu'à 15 000 € sur 260 semaines."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_direction": {
+   "facts": [
+    "Cette semaine, hausse de l'acier : les prix d'achat de la matière augmentent de 10 % ; les factures fournisseurs grossissent.",
+    "Il reste 11 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 52 300 €."
+   ],
+   "urgent": true,
+   "line": "Vite : Cette semaine, hausse de l'acier : les prix d'achat de la matière augmentent de 10 % ; les factures fournisseurs grossissent."
+  }
+ },
+ "alerts": [
+  {
+   "id": "event:hausse_matieres",
+   "level": "info",
+   "department_id": null,
+   "module_id": null,
+   "text": "Aléa annoncé pour la semaine qui vient : Hausse de l'acier.",
+   "ref": null,
+   "action": null
+  }
+ ],
+ "forced": false
+}

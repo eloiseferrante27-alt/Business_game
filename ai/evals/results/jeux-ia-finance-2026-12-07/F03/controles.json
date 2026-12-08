@@ -1,0 +1,1056 @@
+{
+ "C1": {
+  "ok": true,
+  "trouves": 84,
+  "petits_entiers": 93,
+  "non_trouves": [],
+  "chemins": [
+   {
+    "nombre": "1.2",
+    "chemin": "pack.difficulties.decouverte.pf_stock_days",
+    "candidats": [
+     "pack.difficulties.decouverte.pf_stock_days"
+    ],
+    "texte_libre": false,
+    "texte": "Une PME soude des équipements en acier pour un distributeur de bricolage. Pendant 12 semaines, votre"
+   },
+   {
+    "nombre": "30",
+    "chemin": "spec.events[3].effects.late_share",
+    "candidats": [
+     "spec.events[3].effects.late_share",
+     "spec.factory.protect_buffer",
+     "spec.finance.customer_terms_days",
+     "spec.finance.customer_late_share",
+     "spec.finance.investments[0].effects.defect_rate"
+    ],
+    "texte_libre": false,
+    "texte": "Une PME soude des équipements en acier pour un distributeur de bricolage. Pendant 12 semaines, votre"
+   },
+   {
+    "nombre": "45",
+    "chemin": "spec.finance.supplier_terms_days",
+    "candidats": [
+     "spec.finance.supplier_terms_days",
+     "etat.history[9].dpo",
+     "debrief.history[9].dpo",
+     "rapport[9].day",
+     "pack.difficulties.decouverte.supplier_terms_days"
+    ],
+    "texte_libre": false,
+    "texte": "Une PME soude des équipements en acier pour un distributeur de bricolage. Pendant 12 semaines, votre"
+   },
+   {
+    "nombre": "80",
+    "chemin": "spec.targets.trs",
+    "candidats": [
+     "spec.targets.trs",
+     "etat.history[6].finance_cost",
+     "vue.targets.trs",
+     "vue_alea.targets.trs",
+     "debrief.kpis[1].target"
+    ],
+    "texte_libre": false,
+    "texte": "Une PME soude des équipements en acier pour un distributeur de bricolage. Pendant 12 semaines, votre"
+   },
+   {
+    "nombre": "35",
+    "chemin": "etat.history[4].dso",
+    "candidats": [
+     "etat.history[4].dso",
+     "etat.history[4].dpo",
+     "etat.history[5].dso",
+     "etat.history[6].dso",
+     "etat.history[7].dso"
+    ],
+    "texte_libre": false,
+    "texte": "En 12 semaines : au plus 0 jour-ligne sans matière, trésorerie nette finale d'au moins 41 400 €, DSO"
+   },
+   {
+    "nombre": "41400",
+    "chemin": "spec.criteria[1].target",
+    "candidats": [
+     "spec.criteria[1].target",
+     "vue.finance.targets.net_cash",
+     "vue_alea.finance.targets.net_cash",
+     "debrief.kpis[5].target",
+     "debrief.criteria[1].target"
+    ],
+    "texte_libre": false,
+    "texte": "En 12 semaines : au plus 0 jour-ligne sans matière, trésorerie nette finale d'au moins 41 400 €, DSO"
+   },
+   {
+    "nombre": "43",
+    "chemin": "spec.criteria[2].target",
+    "candidats": [
+     "spec.criteria[2].target",
+     "etat.history[9].dso",
+     "etat.history[10].dso",
+     "etat.history[11].dso",
+     "etat.last.kpis.dso"
+    ],
+    "texte_libre": false,
+    "texte": "En 12 semaines : au plus 0 jour-ligne sans matière, trésorerie nette finale d'au moins 41 400 €, DSO"
+   },
+   {
+    "nombre": "30",
+    "chemin": "spec.events[3].effects.late_share",
+    "candidats": [
+     "spec.events[3].effects.late_share",
+     "spec.factory.protect_buffer",
+     "spec.finance.customer_terms_days",
+     "spec.finance.customer_late_share",
+     "spec.finance.investments[0].effects.defect_rate"
+    ],
+    "texte_libre": false,
+    "texte": "Chaque vente expédiée devient une facture payable à 30 jours ; chaque livraison de matière, une dett"
+   },
+   {
+    "nombre": "45",
+    "chemin": "spec.finance.supplier_terms_days",
+    "candidats": [
+     "spec.finance.supplier_terms_days",
+     "etat.history[9].dpo",
+     "debrief.history[9].dpo",
+     "rapport[9].day",
+     "pack.difficulties.decouverte.supplier_terms_days"
+    ],
+    "texte_libre": false,
+    "texte": "Chaque vente expédiée devient une facture payable à 30 jours ; chaque livraison de matière, une dett"
+   },
+   {
+    "nombre": "12.4",
+    "chemin": "spec.finance.late_penalty_rate_year",
+    "candidats": [
+     "spec.finance.late_penalty_rate_year",
+     "etat.history[1].wcr_days",
+     "debrief.history[1].wcr_days",
+     "pack.values.finance.taux_penalites.value"
+    ],
+    "texte_libre": false,
+    "texte": "Une facture payée en retard porte des pénalités au taux annuel de 12,4 %, comptées par jour sur 365 "
+   },
+   {
+    "nombre": "365",
+    "chemin": "pack.game_rules[2].text",
+    "candidats": [
+     "pack.game_rules[2].text",
+     "pack.game_rules[2].citation"
+    ],
+    "texte_libre": true,
+    "texte": "Une facture payée en retard porte des pénalités au taux annuel de 12,4 %, comptées par jour sur 365 "
+   },
+   {
+    "nombre": "40",
+    "chemin": "spec.finance.recovery_fee",
+    "candidats": [
+     "spec.finance.recovery_fee",
+     "etat.history[3].finance_cost",
+     "vue.factory.machines[1].rate_h",
+     "vue_alea.factory.machines[1].rate_h",
+     "debrief.history[3].finance_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Une facture payée en retard porte des pénalités au taux annuel de 12,4 %, comptées par jour sur 365 "
+   },
+   {
+    "nombre": "10000",
+    "chemin": "spec.modules[0].actions[0].fields[1].default",
+    "candidats": [
+     "spec.modules[0].actions[0].fields[1].default",
+     "spec.finance.overdraft_limit",
+     "vue.finance.overdraft_limit",
+     "vue_alea.finance.overdraft_limit",
+     "pack.modules.financement.actions[0].fields[1].default"
+    ],
+    "texte_libre": false,
+    "texte": "Le découvert autorisé est de 10 000 € et n'est jamais dépassé : une facture fournisseur arrivée à éc"
+   },
+   {
+    "nombre": "52",
+    "chemin": "etat.history[10].dpo",
+    "candidats": [
+     "etat.history[10].dpo",
+     "etat.fs.machines[1].hazard",
+     "etat.fs.orders[2].day",
+     "etat.fs.orders[2].shipped_day",
+     "etat.last.timeline.events[9][0]"
+    ],
+    "texte_libre": false,
+    "texte": "Les taux des crédits sont des taux nominaux annuels proportionnels : les intérêts de la semaine vale"
+   },
+   {
+    "nombre": "19100",
+    "chemin": "spec.economy.initial_cash",
+    "candidats": [
+     "spec.economy.initial_cash",
+     "spec.criteria[1].partial",
+     "vue.cash",
+     "vue.kpis.cash",
+     "debrief.criteria[1].partial"
+    ],
+    "texte_libre": false,
+    "texte": "Trésorerie nette finale >= 41400.0 (partiel 19100.0)"
+   },
+   {
+    "nombre": "41400",
+    "chemin": "spec.criteria[1].target",
+    "candidats": [
+     "spec.criteria[1].target",
+     "vue.finance.targets.net_cash",
+     "vue_alea.finance.targets.net_cash",
+     "debrief.kpis[5].target",
+     "debrief.criteria[1].target"
+    ],
+    "texte_libre": false,
+    "texte": "Trésorerie nette finale >= 41400.0 (partiel 19100.0)"
+   },
+   {
+    "nombre": "43",
+    "chemin": "spec.criteria[2].target",
+    "candidats": [
+     "spec.criteria[2].target",
+     "etat.history[9].dso",
+     "etat.history[10].dso",
+     "etat.history[11].dso",
+     "etat.last.kpis.dso"
+    ],
+    "texte_libre": false,
+    "texte": "DSO final (jours) <= 43.0 (partiel 50.0)"
+   },
+   {
+    "nombre": "50",
+    "chemin": "spec.factory.machines[0].transfer_min",
+    "candidats": [
+     "spec.factory.machines[0].transfer_min",
+     "spec.factory.machines[1].mttr_h",
+     "spec.factory.machines[1].transfer_min",
+     "spec.factory.machines[2].transfer_min",
+     "spec.factory.machines[3].mttr_h"
+    ],
+    "texte_libre": false,
+    "texte": "DSO final (jours) <= 43.0 (partiel 50.0)"
+   },
+   {
+    "nombre": "35",
+    "chemin": "etat.history[4].dso",
+    "candidats": [
+     "etat.history[4].dso",
+     "etat.history[4].dpo",
+     "etat.history[5].dso",
+     "etat.history[6].dso",
+     "etat.history[7].dso"
+    ],
+    "texte_libre": false,
+    "texte": "Coût net du financement <= -35.0 (partiel None)"
+   },
+   {
+    "nombre": "52",
+    "chemin": "etat.history[10].dpo",
+    "candidats": [
+     "etat.history[10].dpo",
+     "etat.fs.machines[1].hazard",
+     "etat.fs.orders[2].day",
+     "etat.fs.orders[2].shipped_day",
+     "etat.last.timeline.events[9][0]"
+    ],
+    "texte_libre": false,
+    "texte": "Pour un crédit professionnel, le taux annuel est proportionnel au taux de période : intérêts d'une s"
+   },
+   {
+    "nombre": "30",
+    "chemin": "spec.events[3].effects.late_share",
+    "candidats": [
+     "spec.events[3].effects.late_share",
+     "spec.factory.protect_buffer",
+     "spec.finance.customer_terms_days",
+     "spec.finance.customer_late_share",
+     "spec.finance.investments[0].effects.defect_rate"
+    ],
+    "texte_libre": false,
+    "texte": "Entre entreprises, le délai convenu ne peut dépasser 60 jours après la date d'émission de la facture"
+   },
+   {
+    "nombre": "45",
+    "chemin": "spec.finance.supplier_terms_days",
+    "candidats": [
+     "spec.finance.supplier_terms_days",
+     "etat.history[9].dpo",
+     "debrief.history[9].dpo",
+     "rapport[9].day",
+     "pack.difficulties.decouverte.supplier_terms_days"
+    ],
+    "texte_libre": false,
+    "texte": "Entre entreprises, le délai convenu ne peut dépasser 60 jours après la date d'émission de la facture"
+   },
+   {
+    "nombre": "60",
+    "chemin": "spec.factory.machines[0].mtbf_h",
+    "candidats": [
+     "spec.factory.machines[0].mtbf_h",
+     "etat.fs.day",
+     "etat.fs.ids.co",
+     "vue.factory.machines[3].rate_h",
+     "vue_alea.factory.machines[3].rate_h"
+    ],
+    "texte_libre": false,
+    "texte": "Entre entreprises, le délai convenu ne peut dépasser 60 jours après la date d'émission de la facture"
+   },
+   {
+    "nombre": "401",
+    "chemin": "pack.notions.comptes_de_tiers.text",
+    "candidats": [
+     "pack.notions.comptes_de_tiers.text"
+    ],
+    "texte_libre": true,
+    "texte": "Les factures de vente vont au compte 411 « Clients », celles d'achat au compte 401 « Fournisseurs » "
+   },
+   {
+    "nombre": "411",
+    "chemin": "pack.notions.comptes_de_tiers.text",
+    "candidats": [
+     "pack.notions.comptes_de_tiers.text"
+    ],
+    "texte_libre": true,
+    "texte": "Les factures de vente vont au compte 411 « Clients », celles d'achat au compte 401 « Fournisseurs » "
+   },
+   {
+    "nombre": "665",
+    "chemin": "pack.notions.escompte.citation",
+    "candidats": [
+     "pack.notions.escompte.citation",
+     "pack.notions.comptes_de_tiers.text"
+    ],
+    "texte_libre": true,
+    "texte": "Les factures de vente vont au compte 411 « Clients », celles d'achat au compte 401 « Fournisseurs » "
+   },
+   {
+    "nombre": "765",
+    "chemin": "pack.notions.escompte.citation",
+    "candidats": [
+     "pack.notions.escompte.citation",
+     "pack.notions.comptes_de_tiers.text"
+    ],
+    "texte_libre": true,
+    "texte": "Les factures de vente vont au compte 411 « Clients », celles d'achat au compte 401 « Fournisseurs » "
+   },
+   {
+    "nombre": "1960",
+    "chemin": "pack.notions.pannes_par_usure.text",
+    "candidats": [
+     "pack.notions.pannes_par_usure.text"
+    ],
+    "texte_libre": true,
+    "texte": "Réviser ou remplacer à date fixe ne se justifie que si l'équipement s'use avec l'usage : son risque "
+   },
+   {
+    "nombre": "360",
+    "chemin": "spec.factory.clock.breaks[2][0]",
+    "candidats": [
+     "spec.factory.clock.breaks[2][0]",
+     "spec.factory.customer.pickup_window_min[0]",
+     "etat.fs.ofs[0].quantity",
+     "etat.fs.ofs[2].quantity",
+     "etat.fs.ofs[2].out"
+    ],
+    "texte_libre": false,
+    "texte": "Le DSO rapporte les créances clients au chiffre d'affaires par jour, le DPO les dettes fournisseurs "
+   },
+   {
+    "nombre": "40",
+    "chemin": "spec.finance.recovery_fee",
+    "candidats": [
+     "spec.finance.recovery_fee",
+     "etat.history[3].finance_cost",
+     "vue.factory.machines[1].rate_h",
+     "vue_alea.factory.machines[1].rate_h",
+     "debrief.history[3].finance_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Une facture payée en retard porte des pénalités dès le lendemain de l'échéance, sans rappel, plus un"
+   },
+   {
+    "nombre": "30",
+    "chemin": "spec.events[3].effects.late_share",
+    "candidats": [
+     "spec.events[3].effects.late_share",
+     "spec.factory.protect_buffer",
+     "spec.finance.customer_terms_days",
+     "spec.finance.customer_late_share",
+     "spec.finance.investments[0].effects.defect_rate"
+    ],
+    "texte_libre": false,
+    "texte": "Le client tend sa trésorerie : 30 points de risque de retard en plus pour les factures qui échoient."
+   },
+   {
+    "nombre": "100",
+    "chemin": "spec.offers[0].reliability",
+    "candidats": [
+     "spec.offers[0].reliability",
+     "etat.history[0].otif",
+     "etat.history[0].by_product[0].otif",
+     "etat.history[1].otif",
+     "etat.history[1].by_product[0].otif"
+    ],
+    "texte_libre": false,
+    "texte": "Kit tubes et assise en acier · Tubes et Profilés de Lorraine (Nancy) · 1 j · 100 % à l'heure · 12,32"
+   },
+   {
+    "nombre": "12.32",
+    "chemin": "spec.offers[0].unit_cost",
+    "candidats": [
+     "spec.offers[0].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Kit tubes et assise en acier · Tubes et Profilés de Lorraine (Nancy) · 1 j · 100 % à l'heure · 12,32"
+   },
+   {
+    "nombre": "98",
+    "chemin": "spec.offers[1].reliability",
+    "candidats": [
+     "spec.offers[1].reliability"
+    ],
+    "texte_libre": false,
+    "texte": "Kit tubes et assise en acier · Aciers du Rhône (Lyon) · 3 j · 98 % à l'heure · 11,00 €/u. · min. 1 p"
+   },
+   {
+    "nombre": "88",
+    "chemin": "spec.offers[2].reliability",
+    "candidats": [
+     "spec.offers[2].reliability",
+     "etat.history[5].trs",
+     "etat.history[7].trs",
+     "vue_alea.factory.lines[0].production_rate",
+     "debrief.history[5].trs"
+    ],
+    "texte_libre": false,
+    "texte": "Kit tubes et assise en acier · Steel Kits Import (Le Havre) · 5 j · 88 % à l'heure · 9,68 €/u. · min"
+   },
+   {
+    "nombre": "9.68",
+    "chemin": "spec.offers[2].unit_cost",
+    "candidats": [
+     "spec.offers[2].unit_cost"
+    ],
+    "texte_libre": false,
+    "texte": "Kit tubes et assise en acier · Steel Kits Import (Le Havre) · 5 j · 88 % à l'heure · 9,68 €/u. · min"
+   },
+   {
+    "nombre": "100",
+    "chemin": "spec.offers[0].reliability",
+    "candidats": [
+     "spec.offers[0].reliability",
+     "etat.history[0].otif",
+     "etat.history[0].by_product[0].otif",
+     "etat.history[1].otif",
+     "etat.history[1].by_product[0].otif"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 1 · Tabouret d'atelier · 800 u./sem. à 100 %"
+   },
+   {
+    "nombre": "800",
+    "chemin": "spec.lines[0].capacity",
+    "candidats": [
+     "spec.lines[0].capacity",
+     "vue.factory.lines[0].capacity",
+     "vue_alea.factory.lines[0].capacity",
+     "pack.network.distance_classes.national.km",
+     "pack.values.reseau.distance.national.value"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 1 · Tabouret d'atelier · 800 u./sem. à 100 %"
+   },
+   {
+    "nombre": "19100",
+    "chemin": "spec.economy.initial_cash",
+    "candidats": [
+     "spec.economy.initial_cash",
+     "spec.criteria[1].partial",
+     "vue.cash",
+     "vue.kpis.cash",
+     "debrief.criteria[1].partial"
+    ],
+    "texte_libre": false,
+    "texte": "Trésorerie de 19 100 €."
+   },
+   {
+    "nombre": "12000",
+    "chemin": "spec.finance.investments[1].capex",
+    "candidats": [
+     "spec.finance.investments[1].capex",
+     "vue.finance.dossiers[1].capex",
+     "vue_alea.finance.dossiers[1].capex",
+     "pack.values.finance.dossier_decoupe.capex.value"
+    ],
+    "texte_libre": false,
+    "texte": "Dossier « Modernisation du poste de soudage » : 15 000 € à investir, VAN de 4 964 € à 8 % ; Dossier "
+   },
+   {
+    "nombre": "15000",
+    "chemin": "spec.finance.loan_offers[1].max_principal",
+    "candidats": [
+     "spec.finance.loan_offers[1].max_principal",
+     "spec.finance.investments[0].capex",
+     "vue.finance.dossiers[0].capex",
+     "vue_alea.finance.dossiers[0].capex",
+     "pack.values.finance.dossier_soudage.capex.value"
+    ],
+    "texte_libre": false,
+    "texte": "Dossier « Modernisation du poste de soudage » : 15 000 € à investir, VAN de 4 964 € à 8 % ; Dossier "
+   },
+   {
+    "nombre": "3971",
+    "chemin": "vue.finance.dossiers[1].npv",
+    "candidats": [
+     "vue.finance.dossiers[1].npv",
+     "vue_alea.finance.dossiers[1].npv"
+    ],
+    "texte_libre": false,
+    "texte": "Dossier « Modernisation du poste de soudage » : 15 000 € à investir, VAN de 4 964 € à 8 % ; Dossier "
+   },
+   {
+    "nombre": "4964",
+    "chemin": "vue.finance.dossiers[0].npv",
+    "candidats": [
+     "vue.finance.dossiers[0].npv",
+     "vue_alea.finance.dossiers[0].npv"
+    ],
+    "texte_libre": false,
+    "texte": "Dossier « Modernisation du poste de soudage » : 15 000 € à investir, VAN de 4 964 € à 8 % ; Dossier "
+   },
+   {
+    "nombre": "10000",
+    "chemin": "spec.modules[0].actions[0].fields[1].default",
+    "candidats": [
+     "spec.modules[0].actions[0].fields[1].default",
+     "spec.finance.overdraft_limit",
+     "vue.finance.overdraft_limit",
+     "vue_alea.finance.overdraft_limit",
+     "pack.modules.financement.actions[0].fields[1].default"
+    ],
+    "texte_libre": false,
+    "texte": "Découvert autorisé de 10 000 €, utilisé à hauteur de 0 €."
+   },
+   {
+    "nombre": "15000",
+    "chemin": "spec.finance.loan_offers[1].max_principal",
+    "candidats": [
+     "spec.finance.loan_offers[1].max_principal",
+     "spec.finance.investments[0].capex",
+     "vue.finance.dossiers[0].capex",
+     "vue_alea.finance.dossiers[0].capex",
+     "pack.values.finance.dossier_soudage.capex.value"
+    ],
+    "texte_libre": false,
+    "texte": "Offres de crédit : Crédit de trésorerie à 3 mois à un taux nominal de 3,83 % par an, jusqu'à 63 000 "
+   },
+   {
+    "nombre": "260",
+    "chemin": "spec.finance.loan_offers[1].weeks",
+    "candidats": [
+     "spec.finance.loan_offers[1].weeks",
+     "etat.last.timeline.events[28][3].until",
+     "etat.last.timeline.events[29][0]",
+     "pack.values.finance.duree_emprunt.value"
+    ],
+    "texte_libre": false,
+    "texte": "Offres de crédit : Crédit de trésorerie à 3 mois à un taux nominal de 3,83 % par an, jusqu'à 63 000 "
+   },
+   {
+    "nombre": "3.72",
+    "chemin": "spec.finance.loan_offers[1].rate_year",
+    "candidats": [
+     "spec.finance.loan_offers[1].rate_year",
+     "pack.values.finance.taux_emprunt.value"
+    ],
+    "texte_libre": false,
+    "texte": "Offres de crédit : Crédit de trésorerie à 3 mois à un taux nominal de 3,83 % par an, jusqu'à 63 000 "
+   },
+   {
+    "nombre": "3.83",
+    "chemin": "spec.finance.loan_offers[0].rate_year",
+    "candidats": [
+     "spec.finance.loan_offers[0].rate_year",
+     "pack.values.finance.taux_ct.value"
+    ],
+    "texte_libre": false,
+    "texte": "Offres de crédit : Crédit de trésorerie à 3 mois à un taux nominal de 3,83 % par an, jusqu'à 63 000 "
+   },
+   {
+    "nombre": "63000",
+    "chemin": "spec.finance.loan_offers[0].max_principal",
+    "candidats": [
+     "spec.finance.loan_offers[0].max_principal"
+    ],
+    "texte_libre": false,
+    "texte": "Offres de crédit : Crédit de trésorerie à 3 mois à un taux nominal de 3,83 % par an, jusqu'à 63 000 "
+   },
+   {
+    "nombre": "52300",
+    "chemin": "spec.targets.cash_final",
+    "candidats": [
+     "spec.targets.cash_final",
+     "vue.targets.cash_final",
+     "vue_alea.targets.cash_final",
+     "debrief.kpis[3].target"
+    ],
+    "texte_libre": false,
+    "texte": "Il reste 12 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 52 300 €."
+   },
+   {
+    "nombre": "80",
+    "chemin": "spec.targets.trs",
+    "candidats": [
+     "spec.targets.trs",
+     "etat.history[6].finance_cost",
+     "vue.targets.trs",
+     "vue_alea.targets.trs",
+     "debrief.kpis[1].target"
+    ],
+    "texte_libre": false,
+    "texte": "Il reste 12 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 52 300 €."
+   },
+   {
+    "nombre": "95",
+    "chemin": "spec.targets.otif",
+    "candidats": [
+     "spec.targets.otif",
+     "etat.history[9].good_share",
+     "etat.history[10].trs",
+     "etat.history[10].good_share",
+     "vue.targets.otif"
+    ],
+    "texte_libre": false,
+    "texte": "Il reste 12 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 52 300 €."
+   },
+   {
+    "nombre": "17.4",
+    "chemin": "etat.snap.report.lines.l1.expected_h",
+    "candidats": [
+     "etat.snap.report.lines.l1.expected_h",
+     "vue.factory.lines[0].expected_h",
+     "vue_alea.factory.lines[0].expected_h",
+     "vue_alea.rapport_semaine.lines.l1.expected_h",
+     "rapport[0].lines.l1.expected_h"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 1 : 18,3 bons par heure mesurés pour 17,4 attendus."
+   },
+   {
+    "nombre": "18.3",
+    "chemin": "vue_alea.factory.lines[0].real_h",
+    "candidats": [
+     "vue_alea.factory.lines[0].real_h"
+    ],
+    "texte_libre": false,
+    "texte": "Ligne 1 : 18,3 bons par heure mesurés pour 17,4 attendus."
+   },
+   {
+    "nombre": "26",
+    "chemin": "etat.history[7].wear.l1-m3.run_h",
+    "candidats": [
+     "etat.history[7].wear.l1-m3.run_h",
+     "vue_alea.factory.products.rebut",
+     "vue_alea.rapport_semaine.lines.l1.scrap",
+     "debrief.history[7].wear.l1-m3.run_h",
+     "rapport[0].lines.l1.scrap"
+    ],
+    "texte_libre": false,
+    "texte": "Semaine passée : 616 produits contrôlés, 26 rebuts."
+   },
+   {
+    "nombre": "616",
+    "chemin": "vue_alea.factory.machines[3].produced",
+    "candidats": [
+     "vue_alea.factory.machines[3].produced",
+     "vue_alea.factory.flow.nodes[2].count",
+     "vue_alea.factory.flow.nodes[10].count",
+     "vue_alea.factory.flow.edges[6].count",
+     "vue_alea.rapport_semaine.lines.l1.out"
+    ],
+    "texte_libre": false,
+    "texte": "Semaine passée : 616 produits contrôlés, 26 rebuts."
+   },
+   {
+    "nombre": "147",
+    "chemin": "etat.history[0].by_product[0].quantity",
+    "candidats": [
+     "etat.history[0].by_product[0].quantity",
+     "vue_alea.history[0].by_product[0].quantity",
+     "vue_alea.factory.stocks.pf.quantity",
+     "vue_alea.factory.by_product[0].quantity",
+     "vue_alea.factory.products.stock_pf"
+    ],
+    "texte_libre": false,
+    "texte": "Semaine passée : 147 cartons et 24 palettes."
+   },
+   {
+    "nombre": "63",
+    "chemin": "vue_alea.factory.machines[0].downtime_min",
+    "candidats": [
+     "vue_alea.factory.machines[0].downtime_min",
+     "vue_alea.rapport_semaine.machines.l1-m1.minutes.panne",
+     "rapport[0].machines.l1-m1.minutes.panne",
+     "rapport[5].dock.busy_min",
+     "rapport[6].machines.l1-m1.minutes.panne"
+    ],
+    "texte_libre": false,
+    "texte": "M1 · Découpe des tubes a perdu 63 minutes en panne."
+   },
+   {
+    "nombre": "0.3",
+    "chemin": "spec.events[3].effects.late_share",
+    "candidats": [
+     "spec.events[3].effects.late_share",
+     "spec.finance.customer_late_share",
+     "spec.finance.investments[0].effects.defect_rate",
+     "etat.history[0].wear.l1-m3.expected",
+     "etat.history[1].wear.l1-m3.expected"
+    ],
+    "texte_libre": false,
+    "texte": "M3 · Soudage : 0 panne(s) depuis le début, 0,3 attendue(s) sans entretien d'après son MTBF."
+   },
+   {
+    "nombre": "100",
+    "chemin": "spec.offers[0].reliability",
+    "candidats": [
+     "spec.offers[0].reliability",
+     "etat.history[0].otif",
+     "etat.history[0].by_product[0].otif",
+     "etat.history[1].otif",
+     "etat.history[1].by_product[0].otif"
+    ],
+    "texte_libre": false,
+    "texte": "OTIF à 100 % (objectif 95 %), TRS à 91 % (objectif 80 %)."
+   },
+   {
+    "nombre": "80",
+    "chemin": "spec.targets.trs",
+    "candidats": [
+     "spec.targets.trs",
+     "etat.history[6].finance_cost",
+     "vue.targets.trs",
+     "vue_alea.targets.trs",
+     "debrief.kpis[1].target"
+    ],
+    "texte_libre": false,
+    "texte": "OTIF à 100 % (objectif 95 %), TRS à 91 % (objectif 80 %)."
+   },
+   {
+    "nombre": "91",
+    "chemin": "etat.history[0].trs",
+    "candidats": [
+     "etat.history[0].trs",
+     "vue.factory.formulas[1].expected",
+     "vue_alea.kpis.trs",
+     "vue_alea.history[0].trs",
+     "vue_alea.last.kpis.trs"
+    ],
+    "texte_libre": false,
+    "texte": "OTIF à 100 % (objectif 95 %), TRS à 91 % (objectif 80 %)."
+   },
+   {
+    "nombre": "95",
+    "chemin": "spec.targets.otif",
+    "candidats": [
+     "spec.targets.otif",
+     "etat.history[9].good_share",
+     "etat.history[10].trs",
+     "etat.history[10].good_share",
+     "vue.targets.otif"
+    ],
+    "texte_libre": false,
+    "texte": "OTIF à 100 % (objectif 95 %), TRS à 91 % (objectif 80 %)."
+   },
+   {
+    "nombre": "21356",
+    "chemin": "vue_alea.last.revenue",
+    "candidats": [
+     "vue_alea.last.revenue",
+     "vue_alea.finance.receivables[0].amount"
+    ],
+    "texte_libre": false,
+    "texte": "1 facture(s) client à encaisser, 21 356 €."
+   },
+   {
+    "nombre": "14289",
+    "chemin": "etat.history[0].cash",
+    "candidats": [
+     "etat.history[0].cash",
+     "etat.history[0].net_cash",
+     "vue_alea.cash",
+     "vue_alea.kpis.cash",
+     "vue_alea.kpis.net_cash"
+    ],
+    "texte_libre": false,
+    "texte": "Trésorerie de 14 289 €, trésorerie nette de 14 289 €."
+   },
+   {
+    "nombre": "7.6",
+    "chemin": "etat.history[0].wcr_days",
+    "candidats": [
+     "etat.history[0].wcr_days",
+     "vue_alea.kpis.wcr_days",
+     "vue_alea.history[0].wcr_days",
+     "vue_alea.last.kpis.wcr_days",
+     "debrief.history[0].wcr_days"
+    ],
+    "texte_libre": false,
+    "texte": "BFR de 7,6 jours de CA, DSO de 7 jours, DPO de 7 jours."
+   },
+   {
+    "nombre": "12000",
+    "chemin": "spec.finance.investments[1].capex",
+    "candidats": [
+     "spec.finance.investments[1].capex",
+     "vue.finance.dossiers[1].capex",
+     "vue_alea.finance.dossiers[1].capex",
+     "pack.values.finance.dossier_decoupe.capex.value"
+    ],
+    "texte_libre": false,
+    "texte": "Dossier « Modernisation du poste de soudage » : 15 000 € à investir, VAN de 4 964 € à 8 % ; Dossier "
+   },
+   {
+    "nombre": "15000",
+    "chemin": "spec.finance.loan_offers[1].max_principal",
+    "candidats": [
+     "spec.finance.loan_offers[1].max_principal",
+     "spec.finance.investments[0].capex",
+     "vue.finance.dossiers[0].capex",
+     "vue_alea.finance.dossiers[0].capex",
+     "pack.values.finance.dossier_soudage.capex.value"
+    ],
+    "texte_libre": false,
+    "texte": "Dossier « Modernisation du poste de soudage » : 15 000 € à investir, VAN de 4 964 € à 8 % ; Dossier "
+   },
+   {
+    "nombre": "3971",
+    "chemin": "vue.finance.dossiers[1].npv",
+    "candidats": [
+     "vue.finance.dossiers[1].npv",
+     "vue_alea.finance.dossiers[1].npv"
+    ],
+    "texte_libre": false,
+    "texte": "Dossier « Modernisation du poste de soudage » : 15 000 € à investir, VAN de 4 964 € à 8 % ; Dossier "
+   },
+   {
+    "nombre": "4964",
+    "chemin": "vue.finance.dossiers[0].npv",
+    "candidats": [
+     "vue.finance.dossiers[0].npv",
+     "vue_alea.finance.dossiers[0].npv"
+    ],
+    "texte_libre": false,
+    "texte": "Dossier « Modernisation du poste de soudage » : 15 000 € à investir, VAN de 4 964 € à 8 % ; Dossier "
+   },
+   {
+    "nombre": "10000",
+    "chemin": "spec.modules[0].actions[0].fields[1].default",
+    "candidats": [
+     "spec.modules[0].actions[0].fields[1].default",
+     "spec.finance.overdraft_limit",
+     "vue.finance.overdraft_limit",
+     "vue_alea.finance.overdraft_limit",
+     "pack.modules.financement.actions[0].fields[1].default"
+    ],
+    "texte_libre": false,
+    "texte": "Découvert autorisé de 10 000 €, utilisé à hauteur de 0 €."
+   },
+   {
+    "nombre": "15000",
+    "chemin": "spec.finance.loan_offers[1].max_principal",
+    "candidats": [
+     "spec.finance.loan_offers[1].max_principal",
+     "spec.finance.investments[0].capex",
+     "vue.finance.dossiers[0].capex",
+     "vue_alea.finance.dossiers[0].capex",
+     "pack.values.finance.dossier_soudage.capex.value"
+    ],
+    "texte_libre": false,
+    "texte": "Offres de crédit : Crédit de trésorerie à 3 mois à un taux nominal de 3,83 % par an, jusqu'à 63 000 "
+   },
+   {
+    "nombre": "260",
+    "chemin": "spec.finance.loan_offers[1].weeks",
+    "candidats": [
+     "spec.finance.loan_offers[1].weeks",
+     "etat.last.timeline.events[28][3].until",
+     "etat.last.timeline.events[29][0]",
+     "pack.values.finance.duree_emprunt.value"
+    ],
+    "texte_libre": false,
+    "texte": "Offres de crédit : Crédit de trésorerie à 3 mois à un taux nominal de 3,83 % par an, jusqu'à 63 000 "
+   },
+   {
+    "nombre": "3.72",
+    "chemin": "spec.finance.loan_offers[1].rate_year",
+    "candidats": [
+     "spec.finance.loan_offers[1].rate_year",
+     "pack.values.finance.taux_emprunt.value"
+    ],
+    "texte_libre": false,
+    "texte": "Offres de crédit : Crédit de trésorerie à 3 mois à un taux nominal de 3,83 % par an, jusqu'à 63 000 "
+   },
+   {
+    "nombre": "3.83",
+    "chemin": "spec.finance.loan_offers[0].rate_year",
+    "candidats": [
+     "spec.finance.loan_offers[0].rate_year",
+     "pack.values.finance.taux_ct.value"
+    ],
+    "texte_libre": false,
+    "texte": "Offres de crédit : Crédit de trésorerie à 3 mois à un taux nominal de 3,83 % par an, jusqu'à 63 000 "
+   },
+   {
+    "nombre": "63000",
+    "chemin": "spec.finance.loan_offers[0].max_principal",
+    "candidats": [
+     "spec.finance.loan_offers[0].max_principal"
+    ],
+    "texte_libre": false,
+    "texte": "Offres de crédit : Crédit de trésorerie à 3 mois à un taux nominal de 3,83 % par an, jusqu'à 63 000 "
+   },
+   {
+    "nombre": "52300",
+    "chemin": "spec.targets.cash_final",
+    "candidats": [
+     "spec.targets.cash_final",
+     "vue.targets.cash_final",
+     "vue_alea.targets.cash_final",
+     "debrief.kpis[3].target"
+    ],
+    "texte_libre": false,
+    "texte": "Il reste 11 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 52 300 €."
+   },
+   {
+    "nombre": "80",
+    "chemin": "spec.targets.trs",
+    "candidats": [
+     "spec.targets.trs",
+     "etat.history[6].finance_cost",
+     "vue.targets.trs",
+     "vue_alea.targets.trs",
+     "debrief.kpis[1].target"
+    ],
+    "texte_libre": false,
+    "texte": "Il reste 11 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 52 300 €."
+   },
+   {
+    "nombre": "95",
+    "chemin": "spec.targets.otif",
+    "candidats": [
+     "spec.targets.otif",
+     "etat.history[9].good_share",
+     "etat.history[10].trs",
+     "etat.history[10].good_share",
+     "vue.targets.otif"
+    ],
+    "texte_libre": false,
+    "texte": "Il reste 11 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 52 300 €."
+   },
+   {
+    "nombre": "100",
+    "chemin": "spec.offers[0].reliability",
+    "candidats": [
+     "spec.offers[0].reliability",
+     "etat.history[0].otif",
+     "etat.history[0].by_product[0].otif",
+     "etat.history[1].otif",
+     "etat.history[1].by_product[0].otif"
+    ],
+    "texte_libre": false,
+    "texte": "Objectifs atteints : aucune ligne arrêtée faute de matière, OTIF moyen de 100 %, TRS moyen de 90,9 %"
+   },
+   {
+    "nombre": "74357",
+    "chemin": "etat.cash",
+    "candidats": [
+     "etat.cash",
+     "etat.history[11].cash",
+     "etat.last.kpis.cash",
+     "debrief.kpis[3].final",
+     "debrief.history[11].cash"
+    ],
+    "texte_libre": false,
+    "texte": "Objectifs atteints : aucune ligne arrêtée faute de matière, OTIF moyen de 100 %, TRS moyen de 90,9 %"
+   },
+   {
+    "nombre": "90.9",
+    "chemin": "debrief.kpis[1].final",
+    "candidats": [
+     "debrief.kpis[1].final"
+    ],
+    "texte_libre": false,
+    "texte": "Objectifs atteints : aucune ligne arrêtée faute de matière, OTIF moyen de 100 %, TRS moyen de 90,9 %"
+   },
+   {
+    "nombre": "3.9",
+    "chemin": "debrief.bottlenecks[0].expected",
+    "candidats": [
+     "debrief.bottlenecks[0].expected",
+     "debrief.bottlenecks[0].expected_without_preventive"
+    ],
+    "texte_libre": false,
+    "texte": "M3 · Soudage : 0 panne pour 3,9 attendues sans entretien d'après son MTBF ; l'écart reste dans les v"
+   },
+   {
+    "nombre": "600",
+    "chemin": "preventive_balance.cost",
+    "candidats": [
+     "preventive_balance.cost",
+     "debrief.spares.total.purchase",
+     "debrief.preventive.cost"
+    ],
+    "texte_libre": false,
+    "texte": "Préventif : 600 € ; réparations et dégâts évités : non chiffrables (écart dans les variations du has"
+   }
+  ]
+ },
+ "C2": {
+  "ok": false,
+  "citations_fausses": [
+   "règle ventes_a_credit",
+   "règle penalites",
+   "règle taux_nominal"
+  ]
+ },
+ "C3": {
+  "ok": true,
+  "unmet": [
+   "La comptabilité et la finance ne sont pas simulées dans cette usine."
+  ]
+ },
+ "C5": {
+  "ok": true,
+  "tutoiement": []
+ },
+ "C7": {
+  "ok": true,
+  "aleas_sans_module_joue": [],
+  "plan_apres_fin": [],
+  "agents_informes": [
+   "agent_fournisseur",
+   "agent_direction"
+  ]
+ },
+ "C9": {
+  "ok": true,
+  "playable": true,
+  "pilote": {
+   "stockouts": "atteint",
+   "net_cash": "atteint",
+   "dso": "atteint",
+   "finance_cost": "atteint"
+  },
+  "passif": {
+   "stockouts": "non_atteint",
+   "net_cash": "atteint",
+   "dso": "atteint",
+   "finance_cost": "atteint"
+  }
+ },
+ "echecs": [
+  "C2"
+ ]
+}

@@ -1,0 +1,102 @@
+[
+ {
+  "id": "F01",
+  "pack": "finance_entreprise",
+  "difficulty": "decouverte",
+  "weeks": 12,
+  "modules": [
+   "financement",
+   "fournisseurs",
+   "credit_clients"
+  ],
+  "events": "frequents",
+  "s": 20.348,
+  "fallback": false,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "repli",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "echecs": [
+   "C2"
+  ],
+  "otif": 100.0
+ },
+ {
+  "id": "F02",
+  "pack": "finance_entreprise",
+  "difficulty": "expert",
+  "weeks": 12,
+  "modules": [
+   "financement",
+   "fournisseurs",
+   "credit_clients"
+  ],
+  "events": "frequents",
+  "s": 16.434,
+  "fallback": false,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "repli",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "echecs": [
+   "C1",
+   "C2"
+  ],
+  "otif": 100.0
+ },
+ {
+  "id": "F03",
+  "pack": "finance_entreprise",
+  "difficulty": "decouverte",
+  "weeks": 12,
+  "modules": [
+   "financement",
+   "fournisseurs"
+  ],
+  "events": "rares",
+  "s": 23.062,
+  "fallback": false,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "repli",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "echecs": [
+   "C2"
+  ],
+  "otif": 100.0
+ },
+ {
+  "id": "F04",
+  "pack": "finance_entreprise",
+  "difficulty": "expert",
+  "weeks": 12,
+  "modules": [
+   "financement",
+   "fournisseurs",
+   "credit_clients"
+  ],
+  "events": "frequents",
+  "s": 28.776,
+  "fallback": false,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "repli",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "echecs": [
+   "C2"
+  ],
+  "otif": 100.0
+ }
+]

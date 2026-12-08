@@ -1,0 +1,125 @@
+[
+ {
+  "id": "F02",
+  "pack": "finance_entreprise",
+  "fp": "90970d2a5efe",
+  "s": 19.423,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "ia",
+   "cast": "ia",
+   "journey": "repli"
+  },
+  "stages_ms": {
+   "domaine": 1803,
+   "concept": 3264,
+   "simulation": 750,
+   "monde": 3597,
+   "placement": 2017,
+   "personnages": 677,
+   "parcours": 5708,
+   "controle": 1602
+  },
+  "attempts": 7,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "design.world tentative 1 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.fact_check : « Comment le taux nominal et l'actuariel affectent la trésorer » affirme autre chose que sa source, repli",
+   "contrôle concept : la partie en pilote automatique n'atteint pas ses critères"
+  ],
+  "buildings": [
+   [
+    "hall_production",
+    [
+     "production",
+     "qualite",
+     "emballage",
+     "maintenance",
+     "pilotage",
+     "comptabilite",
+     "bureau_daf"
+    ]
+   ],
+   [
+    "entrepot",
+    [
+     "entrepot_pf",
+     "stock_mp",
+     "quai",
+     "reception"
+    ]
+   ]
+  ],
+  "counts": [
+   1,
+   1,
+   3
+  ],
+  "clients": 0,
+  "title": "Ateliers Métal Loire · Équipement en acier",
+  "unmet": []
+ },
+ {
+  "id": "F04",
+  "pack": "finance_entreprise",
+  "fp": "90970d2a5efe",
+  "s": 30.29,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "ia",
+   "cast": "ia",
+   "journey": "repli"
+  },
+  "stages_ms": {
+   "domaine": 629,
+   "concept": 3475,
+   "simulation": 1284,
+   "monde": 3703,
+   "placement": 1901,
+   "personnages": 6807,
+   "parcours": 10387,
+   "controle": 2100
+  },
+  "attempts": 7,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "design.world tentative 1 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.fact_check : « Comment l'utilisation de l'affacturage peut-elle affecter la » affirme autre chose que sa source, repli"
+  ],
+  "buildings": [
+   [
+    "hall_production",
+    [
+     "production",
+     "qualite",
+     "emballage",
+     "maintenance",
+     "pilotage",
+     "comptabilite",
+     "bureau_daf"
+    ]
+   ],
+   [
+    "entrepot",
+    [
+     "entrepot_pf",
+     "quai",
+     "stock_mp",
+     "reception"
+    ]
+   ]
+  ],
+  "counts": [
+   1,
+   1,
+   3
+  ],
+  "clients": 0,
+  "title": "Métallerie du Val · Équipement en acier",
+  "unmet": []
+ }
+]

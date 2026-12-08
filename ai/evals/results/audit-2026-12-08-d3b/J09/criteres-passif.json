@@ -1,0 +1,78 @@
+[
+ {
+  "id": "otif",
+  "label": "OTIF moyen",
+  "unit": "%",
+  "op": ">=",
+  "target": 95.0,
+  "partial": 90.0,
+  "final": 0.0,
+  "verdict": "non_atteint",
+  "series": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "worst_week": 1,
+  "event": null
+ },
+ {
+  "id": "trs",
+  "label": "TRS moyen",
+  "unit": "%",
+  "op": ">=",
+  "target": 80.0,
+  "partial": 75.0,
+  "final": 0.0,
+  "verdict": "non_atteint",
+  "series": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "worst_week": 1,
+  "event": null
+ },
+ {
+  "id": "stockouts",
+  "label": "Jours-ligne arrêtés faute de matière (sur la partie)",
+  "unit": "",
+  "op": "<=",
+  "target": 0.0,
+  "partial": 6.0,
+  "final": 0,
+  "verdict": "non_atteint",
+  "series": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "worst_week": 1,
+  "event": null
+ },
+ {
+  "id": "cash",
+  "label": "Trésorerie finale",
+  "unit": "€",
+  "op": ">=",
+  "target": 87200.0,
+  "partial": 38000.0,
+  "final": -11396,
+  "verdict": "non_atteint",
+  "series": [
+   24473,
+   15506,
+   6538,
+   -2429,
+   -11396
+  ],
+  "worst_week": 5,
+  "event": null
+ }
+]

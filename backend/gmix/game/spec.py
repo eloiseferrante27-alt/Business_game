@@ -6,6 +6,7 @@ ADR 0008 : la spec porte aussi la conception par l'IA (design, tools, tutorial, 
 contient que des choix dans les listes du pack ; ici sont refusés tout chiffre ou lien dans un texte conçu, toute
 référence inconnue et toute interface au-delà des limites de lisibilité `UI_LIMITS`."""
 
+import copy
 import re
 import uuid
 from functools import lru_cache
@@ -31,7 +32,7 @@ ValueStatus = Literal["source", "calibre", "exemple"]
 EventKind = Literal[
     "of_lance", "kit_livre", "lot_termine", "panne", "reparation_debut", "reparation_fin", "preventif", "reglage",
     "changement_outil", "livraison_mp", "non_conforme", "rebut", "palette", "commande_client", "expedition", "agent",
-    "camion_arrive", "camion_part",
+    "camion_arrive", "camion_part", "attente_piece",
 ]  # fmt: skip
 Side = Literal["nord", "sud", "est", "ouest"]
 # Rôles des objets d'un bloc (ADR 0009) ; `Role` désigne déjà les rôles des joueurs
@@ -46,7 +47,8 @@ MENU_SELECTOR = r"^(station:[a-z_]{2,30}|agent:[a-z0-9_]{2,30}|agent:\*|site:[a-
 SOURCE_LINE = re.compile(r"^> Source : (.+)$", re.MULTILINE)
 Point = tuple[float, float]
 Rect = tuple[float, float, float, float]  # x_min, z_min, x_max, z_max (m, repère du monde Godot)
-# Toutes les clés de premier niveau de engine.public_state (un test garde l'égalité) : un panneau peut lire chacune
+# Clés de premier niveau de public_state d'une spec usine (un test garde l'égalité) : un panneau peut lire chacune.
+# `finance` n'y est pas : racine permise et présente seulement si spec.finance (annexe 0013 §4 bis, écart 1).
 PUBLIC_ROOTS = frozenset(
     {"status", "week", "weeks", "cash", "overdraft", "kpis", "targets", "history", "stocks", "components", "lines",
      "pending", "settings", "event", "last", "log", "briefings", "factory", "alerts"}
@@ -76,7 +78,7 @@ FIXABLE = frozenset(
 # Monde à plusieurs bâtiments (ADR 0013 §3.5, annexe 0013 §2) : types de règle de zonage du pack
 ZONING_KINDS = ("together", "apart", "same_building", "max_walk_m")
 # Module finance du moteur factory (ADR 0013 §3.5, annexe 0013 §4) : actif si spec.finance est présent
-FINANCE_INDICATORS = ("net_cash", "wcr_days", "dso", "dpo", "agios")
+FINANCE_INDICATORS = ("net_cash", "wcr_days", "dso", "dpo", "agios", "finance_cost")  # finance_cost : annexe §4 bis
 FINANCE_ACTIONS = frozenset(
     {"proposer_escompte", "relancer_client", "affacturer", "payer_fournisseur", "emprunter", "investir"}
 )  # fmt: skip
@@ -95,7 +97,7 @@ def forbidden_in_text(text: str) -> bool:
 # Indicateurs du débrief par moteur (ids de engine.debrief()["kpis"]) ; défini ici : pas d'import circulaire
 INDICATORS = {
     "weekly": ("otif", "trs", "stockouts", "cash"),
-    "factory": ("otif", "trs", "stockouts", "cash", "good_share"),
+    "factory": ("otif", "trs", "stockouts", "cash", "good_share", "breakdowns_avoided"),
 }
 RATIONALE_KEYS = frozenset({"modules", "difficulty", "tunings", "events", "agents", "panels", "tutorial", "debrief"})
 UI_LIMITS = {  # lisibilité garantie (godot.ps1 -Tour à 4 tailles de fenêtre)
@@ -225,14 +227,17 @@ class GameParams(BaseModel):
         """Champs de l'ADR 0013 : refusés si le pack ne les déclare pas (une contrainte n'est jamais ignorée)."""
         errors = []
         limits = pack.get("limits", {})
-        for key in ("suppliers", "clients", "buildings"):
-            value = getattr(self, key)
+        # annexe 0013 §3 bis, complément 11 : clients None = un par produit, contrôlé si le pack déclare limits.clients
+        clients = self.products if self.clients is None and "clients" in limits else self.clients
+        for key, value in (("suppliers", self.suppliers), ("clients", clients), ("buildings", self.buildings)):
             if value is None:
                 continue
             if key not in limits:
                 errors.append(f"{key} : non réglable pour le pack {self.pack}")
             elif not limits[key][0] <= value <= limits[key][1]:
                 errors.append(f"{key} : entre {limits[key][0]} et {limits[key][1]} pour le pack {self.pack}")
+        if "clients" in limits and clients is not None and clients < self.products:
+            errors.append(f"clients : au moins un par produit ({self.products} produits, {clients} clients)")
         if self.ambiance is not None and self.ambiance not in pack.get("ambiances", {}):
             errors.append(f"ambiance inconnue du pack {self.pack} : {self.ambiance}")
         archetypes = pack.get("building_archetypes", {})
@@ -287,6 +292,8 @@ class Component(BaseModel):
     initial_stock: int = Field(ge=0)
     safety_stock: int = Field(ge=0)
     product_id: str
+    # usine (annexe 0013 §3 bis, complément 2) : palette de cette matière ; None = logistics.units_per_pallet_mp
+    units_per_pallet: int | None = Field(default=None, gt=0)
 
 
 class Supplier(BaseModel):
@@ -340,6 +347,7 @@ class Action(BaseModel):
     id: str
     label: str
     fields: list[ActionField]
+    autopilot: str | None = None  # T7 : journal si cette action seule est en pilote automatique ; None : du module
 
 
 class Module(BaseModel):
@@ -359,6 +367,15 @@ class Role(BaseModel):
     mission: str
     module_id: ModuleId
     department_id: Code | None = None  # ADR 0010 annexe §5 : page de la tablette de ce rôle
+    # T7 (annexe 0013 §3 ter) : ids d'action de spec.modules ; vide : celles de module_id (qui en tient au moins une)
+    actions: list[str] = Field(default_factory=list)
+
+
+class RolePlan(BaseModel):
+    """Rôles tenus à `players` joueurs (annexe 0013 §3 ter) ; le plan couvre chaque action une fois."""
+
+    players: int = Field(ge=1, le=6)
+    roles: list[str] = Field(min_length=1, max_length=6)
 
 
 class Criterion(BaseModel):
@@ -777,8 +794,16 @@ class FactoryCosts(BaseModel):
     preventive_per_intervention: float = Field(ge=0)
     operator_per_h: float = Field(ge=0)
     damage_per_failure: float = Field(
-        default=0, ge=0, description="€ de dégâts ajoutés à chaque réparation (pack : maintenance.cout_degats_panne)"
+        default=0, ge=0, description="€ de dégâts hors pièce ajoutés à chaque réparation (pièce : spares.price)"
     )
+
+
+class SpareParts(BaseModel):
+    """Pièces de rechange par type de machine (annexe 0013 §3 quater) ; absent : réparation sans attente de pièce."""
+
+    price: float = Field(ge=0, description="€ par pièce, payés à la commande (pack : maintenance.pieces.prix)")
+    lead_days: int = Field(ge=1, le=5, description="jours ouvrés de livraison, à l'ouverture (maintenance.pieces.*)")
+    service_level: float = Field(gt=0, lt=1, description="niveau de service du stock S* du pilote (loi de Poisson)")
 
 
 class InitialOrder(BaseModel):
@@ -802,6 +827,8 @@ class Factory(BaseModel):
     )
     mp_safety_days: float = Field(default=1, ge=0, description="stock de sécurité matière (jours) du point de commande")
     initial_order: InitialOrder | None = None
+    # matières c2 et c3 (annexe 0013 §3 bis, complément 3) : une commande initiale par matière, initial_order compris
+    initial_orders: list[InitialOrder] = Field(default_factory=list, max_length=2)
     bom: list[BomItem] = Field(min_length=1)
     machines: list[Machine] = Field(min_length=1)
     crew: list[CrewMember] = Field(default_factory=list)
@@ -811,6 +838,7 @@ class Factory(BaseModel):
     clients: list[Client] = Field(default_factory=list, max_length=4)
     resources: Resources = Field(default_factory=Resources)
     costs: FactoryCosts
+    spares: SpareParts | None = None  # None : comportement d'avant pieces_rechange, action sans effet
     protect_buffer: int = Field(
         default=30, ge=1, le=500, description="table devant le goulot en mode tampon_avant (proteger_goulot)"
     )
@@ -838,6 +866,8 @@ class Investment(BaseModel):
     annual_cash_flow: float  # flux net annuel attendu (estimation du dossier d'investissement)
     residual_value: float = Field(default=0, ge=0)
     effects: dict[str, float] = Field(default_factory=dict, description="champ de Machine -> facteur (>0)")
+    # True : effets sur la machine de même rang de chaque ligne ; capex et flux sont alors ceux de toutes les lignes
+    all_lines: bool = False
 
 
 class Finance(BaseModel):
@@ -865,6 +895,7 @@ class Due(BaseModel):
     counterparty: str  # Client.id (« c1 » si Factory.clients est vide) ou Supplier.id
     amount: float = Field(gt=0)
     due_week: int = Field(ge=1)
+    terms_week: int = Field(ge=1)  # échéance du contrat ; jours de retard = 7 x max(0, semaine payée - terms_week)
     late: bool = False  # échéance dépassée : due_week reportée (retard client tiré à l'échéance, ou dette impayée)
 
 
@@ -946,7 +977,7 @@ COUNTERS = ["mp", *get_args(ProductState)]  # ordre fixe des compteurs d'un inst
 # Clés de données de chaque type d'événement (annexe 0007 §3) : toutes présentes, `null` seulement où c'est indiqué
 EVENT_DATA = {
     **dict.fromkeys(("of_lance", "kit_livre", "lot_termine"), {"line_id", "quantity"}),
-    "panne": {"duration_min"},
+    **dict.fromkeys(("panne", "attente_piece"), {"duration_min"}),  # attente_piece : sujet = machine
     **dict.fromkeys(("reparation_debut", "reparation_fin"), {"by"}),
     "preventif": {"by", "duration_min"},
     **dict.fromkeys(("reglage", "changement_outil"), {"duration_min"}),
@@ -1051,7 +1082,7 @@ class TutorialStep(BaseModel):
 
 
 class DesignObjective(BaseModel):
-    id: Code
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]{1,29}$")  # chiffres permis : o1, o2 (T9)
     verb: Bloom
     text: str = Field(min_length=10, max_length=140)  # complément du verbe : « le goulot de chaque ligne »
     notion_ids: list[str] = Field(min_length=1, max_length=3)
@@ -1069,6 +1100,7 @@ class TrainerExcerpt(BaseModel):
     title: str = Field(min_length=1, max_length=120)  # titre du document
     text: str = Field(min_length=1, max_length=600)
     validated: bool = False  # coché par le formateur ; publication refusée (422) si un passage cité ne l'est pas
+    page: int | None = Field(default=None, ge=1)  # page du document, recopiée du passage (T9) ; « page n »
 
     @model_validator(mode="after")
     def _id(self) -> "TrainerExcerpt":
@@ -1079,7 +1111,7 @@ class TrainerExcerpt(BaseModel):
 
 
 class DebriefQuestion(BaseModel):
-    id: Code
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]{1,29}$")  # q1, q2 (T9)
     text: str = Field(min_length=15, max_length=200)
     objective_id: str
     notion_id: str  # une notion de l'objectif
@@ -1106,10 +1138,11 @@ class DesignOrigin(BaseModel):
     repairs: list[str] = Field(default_factory=list, max_length=30)
     warnings: list[str] = Field(default_factory=list, max_length=30)
     edits: int = 0
+    stages_ms: dict[DesignStage, int] = Field(default_factory=dict)  # durée de chaque étape jouée (T9)
 
 
 class Design(BaseModel):
-    """spec.design : présent seulement si le concept vient de l'IA (ADR 0008)."""
+    """spec.design : présent pour tout jeu sorti d'un job de conception, sections en repli comprises (T9)."""
 
     version: Literal[1] = 1
     brief: str = Field(min_length=20, max_length=2000)
@@ -1121,6 +1154,7 @@ class Design(BaseModel):
     unmet: list[str] = Field(default_factory=list, max_length=3)  # chacune <= 120 caractères
     rationale: dict[str, str] = Field(default_factory=dict)  # clés RATIONALE_KEYS, <= 160 caractères
     playability: dict[str, Any] = Field(default_factory=dict)  # sortie de design.playability
+    cast: list[CastAgent] = Field(default_factory=list, max_length=8)  # sortie de l'étape personnages (T9)
     origin: DesignOrigin
 
     @model_validator(mode="after")
@@ -1163,13 +1197,12 @@ class DesignRequest(BaseModel):
 
 # F3 de l'usine (ADR 0012 §1, livraison v0 en un appel factory.design) : clés de GameParams que régénère chaque
 # section ; toutes les autres, graine du jeu comprise, restent celles du jeu
-# Section « monde » (ADR 0013 §3.5) : ajoutée en T9 avec design.world, pas avant (elle ne régénérerait rien) :
-# FactorySection += "monde" ; FACTORY_SECTIONS["monde"] = frozenset({"world_plan", "ambiance"}) (annexe 0013 §5)
-FactorySection = Literal["entreprise", "objectifs", "personnages"]
+FactorySection = Literal["entreprise", "objectifs", "personnages", "monde"]  # monde : T9 (annexe 0013 §5 ter)
 FACTORY_SECTIONS: dict[str, frozenset[str]] = {
     "entreprise": frozenset({"theme", "company_name"}),
     "objectifs": frozenset({"difficulty", "tunings", "events", "event_plan"}),
     "personnages": frozenset({"agent_tone", "extra_agents"}),
+    "monde": frozenset({"buildings", "world_plan", "ambiance"}),
 }
 assert all(keys <= set(GameParams.model_fields) for keys in FACTORY_SECTIONS.values())
 
@@ -1283,6 +1316,7 @@ class SimSpec(BaseModel):
     game_rules: list[GameRule] = Field(default_factory=list)
     finance: Finance | None = None  # module finance du moteur factory (ADR 0013) ; None : inactif
     trainer_excerpts: list[TrainerExcerpt] = Field(default_factory=list, max_length=10)  # passages cités (T8)
+    role_plans: list[RolePlan] = Field(default_factory=list)  # T7 ; vide : un seul plan, tous les spec.roles
 
     @model_validator(mode="after")
     def _references(self) -> "SimSpec":
@@ -1323,6 +1357,7 @@ class SimSpec(BaseModel):
             f"ligne {line.id} : produit inconnu" for line in self.lines if line.product_id not in ids["products"]
         ]
         errors += [f"module {m.id} : rôle inconnu" for m in self.modules if m.role_id not in ids["roles"]]
+        errors += self._role_errors()
         errors += [
             f"agent {a.id} : module inactif" for a in self.agents if a.module_id and a.module_id not in ids["modules"]
         ]
@@ -1360,13 +1395,14 @@ class SimSpec(BaseModel):
         posted = {s.kind for s in self.stations}
         if len({p.id for p in self.panels}) != len(self.panels):
             errors.append("identifiants de panneau en double")
+        roots = PUBLIC_ROOTS | ({"finance"} if self.finance else set())  # annexe 0013 §4 bis, écart 1
         for panel in self.panels:
-            if panel.source.split(".")[0] not in PUBLIC_ROOTS:
+            if panel.source.split(".")[0] not in roots:
                 errors.append(f"panneau {panel.id} : source inconnue {panel.source}")
             errors += [
                 f"panneau {panel.id} : cible inconnue {c.target}"
                 for c in panel.columns
-                if c.target and c.target.split(".")[0] not in PUBLIC_ROOTS
+                if c.target and c.target.split(".")[0] not in roots
             ]
             errors += [f"panneau {panel.id} : aucun poste de type {k}" for k in panel.station_kinds if k not in posted]
         errors += panel_errors(self.panels) + self._ui_errors(ids) + self._text_errors()
@@ -1375,6 +1411,31 @@ class SimSpec(BaseModel):
         if errors:
             raise ValueError("; ".join(errors[:10]))
         return self
+
+    def _role_errors(self) -> list[str]:
+        """Rôles répartis entre joueurs (annexe 0013 §3 ter) : actions des rôles, plans à n joueurs."""
+        actions = [a.id for m in self.modules for a in m.actions]
+        errors = [f"action {a} : identifiant en double" for a in sorted({a for a in actions if actions.count(a) > 1})]
+        by_module = {m.id: {a.id for a in m.actions} for m in self.modules}
+        owned = {r.id: set(r.actions) or by_module.get(r.module_id, set()) for r in self.roles}
+        for role in self.roles:
+            errors += [f"rôle {role.id} : action inconnue {a}" for a in role.actions if a not in actions]
+            if role.actions and not owned[role.id] & by_module.get(role.module_id, set()):
+                errors.append(f"rôle {role.id} : module {role.module_id} sans action de ce rôle")
+        players = [p.players for p in self.role_plans]
+        twice = sorted({n for n in players if players.count(n) > 1})
+        errors += [f"plans de rôles : {n} joueurs en double" for n in twice]
+        for plan in self.role_plans:
+            where = f"plan à {plan.players} joueurs"
+            errors += [f"{where} : rôle inconnu {r}" for r in plan.roles if r not in owned]
+            for a in dict.fromkeys(actions):
+                held = sum(a in owned.get(r, ()) for r in plan.roles)
+                if held != 1:
+                    errors.append(f"{where} : action {a} " + ("sans rôle" if not held else f"tenue par {held} rôles"))
+        if self.role_plans:  # un rôle de module reste exigé par `Module.role_id`, même hors des plans
+            planned = {r for p in self.role_plans for r in p.roles} | {m.role_id for m in self.modules}
+            errors += [f"rôle {r.id} : dans aucun plan" for r in self.roles if r.id not in planned]
+        return errors
 
     def _indicators(self) -> tuple[str, ...]:
         base = INDICATORS["factory" if self.factory else "weekly"]
@@ -1448,10 +1509,14 @@ class SimSpec(BaseModel):
         for what, items in (("offre de prêt", finance.loan_offers), ("investissement", finance.investments)):
             if len({x.id for x in items}) != len(items):
                 errors.append(f"{what} : identifiants en double")
-        machines = {m.id for m in self.factory.machines}
+        machines = {m.id: m for m in self.factory.machines}
         for inv in finance.investments:
             if inv.machine_id not in machines:
                 errors.append(f"investissement {inv.id} : machine inconnue {inv.machine_id}")
+            elif inv.all_lines:  # annexe 0013 §4 bis : une machine de ce rang sur chaque ligne
+                rank = machines[inv.machine_id].rank
+                bare = {m.line_id for m in machines.values()} - {m.line_id for m in machines.values() if m.rank == rank}
+                errors += [f"investissement {inv.id} : ligne {li} sans machine de rang {rank}" for li in sorted(bare)]
             errors += [f"investissement {inv.id} : effet {k} inconnu ou facteur non positif"
                        for k, v in inv.effects.items() if k not in MACHINE_EFFECTS or v <= 0]  # fmt: skip
         return errors
@@ -1608,8 +1673,28 @@ class SimSpec(BaseModel):
             texts += [("contexte", d.context)] + [(f"objectif {o.id}", o.text) for o in d.objectives]
             texts += [(f"question {q.id}", q.text) for q in d.debrief] + [("non couvert", u) for u in d.unmet]
             texts += [(f"justification {k}", v) for k, v in d.rationale.items()]
+            texts += [(f"personnage {c.agent_id}", f"{c.name} {c.backstory}") for c in d.cast]
         return [f"{where} : ni chiffre ni lien dans un texte conçu" for where, text in texts
                 if forbidden_in_text(text)]  # fmt: skip
+
+    def _cast_errors(self, design: Design, pack: dict[str, Any]) -> list[str]:
+        """design.cast : PNJ de spec.agents, sans doublon, caractère du pack, fiche recopiée dans spec.agents."""
+        agents = {a.id: a for a in self.agents}
+        traits = set(pack.get("personalities", {}))
+        errors, seen = [], set()
+        for c in design.cast:
+            if c.agent_id in seen:
+                errors.append(f"personnage en double : {c.agent_id}")
+            seen.add(c.agent_id)
+            agent = agents.get(c.agent_id)
+            if agent is None:
+                errors.append(f"personnage inconnu : {c.agent_id}")
+                continue
+            if c.personality not in traits:
+                errors.append(f"caractère inconnu : {c.personality}")
+            if (agent.name, agent.personality.id, agent.backstory) != (c.name, c.personality, c.backstory):
+                errors.append(f"personnage {c.agent_id} : différent de spec.agents")
+        return errors
 
     def _design_errors(self, pack: dict[str, Any], ids: dict[str, set[str]]) -> list[str]:
         """Cohérence de spec.design avec les modules, notions et indicateurs de la spec et du pack."""
@@ -1639,6 +1724,7 @@ class SimSpec(BaseModel):
             declared = [pack_notions[n]["indicators"] for n in o.notion_ids if "indicators" in pack_notions.get(n, {})]
             if declared and o.indicator not in {i for allowed in declared for i in allowed}:
                 errors.append(f"objectif {o.id} : l'indicateur {o.indicator} n'illustre aucune de ses notions")
+        errors += self._cast_errors(design, pack)
         by_id = {o.id: o for o in design.objectives}
         for q in design.debrief:
             objective = by_id.get(q.objective_id)
@@ -1659,13 +1745,22 @@ class SimSpec(BaseModel):
         for name, (start, end) in (
             ("créneau d'enlèvement du client", factory.customer.pickup_window_min),
             ("créneau de livraison du fournisseur", factory.logistics.delivery_window_min),
+            *((f"créneau d'enlèvement du client {c.id}", c.pickup_window_min) for c in factory.clients),
         ):
             if not 0 <= start < end <= day:
                 errors.append(f"{name} : 0 <= début < fin <= {day} minutes attendu")
         if factory.product_id not in ids["products"]:
             errors.append(f"usine : produit inconnu {factory.product_id}")
-        if factory.initial_order and factory.initial_order.offer_id not in {o.id for o in self.offers}:
-            errors.append(f"usine : commande initiale sur une offre inconnue {factory.initial_order.offer_id}")
+        # annexe 0013 §3 bis, complément 3 : offres connues, une commande initiale par matière au plus
+        component_of = {o.id: o.component_id for o in self.offers}
+        ordered: list[str] = []
+        for order in ([factory.initial_order] if factory.initial_order else []) + factory.initial_orders:
+            if order.offer_id not in component_of:
+                errors.append(f"usine : commande initiale sur une offre inconnue {order.offer_id}")
+            else:
+                ordered.append(component_of[order.offer_id])
+        errors += [f"usine : une commande initiale par matière au plus ({c})" for c in sorted(set(ordered))
+                   if ordered.count(c) > 1]  # fmt: skip
         if not any(b.product_id for b in factory.bom):  # nomenclature unique : un seul produit fabriqué
             errors += [
                 f"ligne {line.id} : produit {line.product_id} différent de celui de l'usine ({factory.product_id})"
@@ -1682,12 +1777,27 @@ class SimSpec(BaseModel):
             for b in factory.bom
             if b.component_id not in ids["components"] or (b.product_id and b.product_id not in ids["products"])
         ]
+        # annexe 0013 §3 bis, complément 1 : factory.Plant ne joue qu'une matière par produit, jamais partagée
+        bom_by_product: dict[str, list[str]] = {}
+        for b in factory.bom:
+            bom_by_product.setdefault(b.product_id or factory.product_id, []).append(b.component_id)
+        errors += [f"usine : produit {p} : une seule matière ({len(c)} articles)"
+                   for p, c in sorted(bom_by_product.items()) if len(c) > 1]  # fmt: skip
+        users: dict[str, set[str]] = {}
+        for product, components in bom_by_product.items():
+            for component in components:
+                users.setdefault(component, set()).add(product)
+        errors += [f"usine : matière {c} partagée par {' et '.join(sorted(makers))}"
+                   for c, makers in sorted(users.items()) if len(makers) > 1]  # fmt: skip
         clients = [c.id for c in factory.clients]
         if len(set(clients)) != len(clients):
             errors.append("identifiants de client en double")
         site_ids = {s.id for s in self.world.sites}
         errors += [f"client {c.id} : produit ou site inconnus" for c in factory.clients
                    if c.product_id not in ids["products"] or (c.site_id and c.site_id not in site_ids)]  # fmt: skip
+        if factory.clients:  # complément 7 : chaque produit a au moins un client
+            served = {c.product_id for c in factory.clients}
+            errors += [f"usine : produit {p} sans client" for p in sorted(ids["products"] - served)]
         machine_ids = [m.id for m in factory.machines]
         if len(set(machine_ids)) != len(machine_ids):
             errors.append("identifiants de machine en double")
@@ -1712,11 +1822,13 @@ class SimSpec(BaseModel):
         return errors
 
 
-def _resolve_citations(notions: dict[str, Any], domain: str) -> None:
-    """Citation de chaque notion qui désigne une fiche (`source:`), lue dans son en-tête « > Source : »."""
+def _resolve_citations(notions: dict[str, Any], *domains: str) -> None:
+    """Citation de chaque notion qui désigne une fiche (`source:`), lue dans son en-tête « > Source : ». Plusieurs
+    domaines : le premier qui a la fiche (une valeur héritée d'une base se cite dans le domaine de la base)."""
     for notion in notions.values():
         if "citation" not in notion and "source" in notion:
-            path = REPO_ROOT / "knowledge" / domain / f"{notion['source']}.md"
+            files = [REPO_ROOT / "knowledge" / d / f"{notion['source']}.md" for d in domains]
+            path = next((f for f in files if f.is_file()), files[0])
             match = SOURCE_LINE.search(path.read_text(encoding="utf-8"))
             if match is None:
                 raise ValueError(f"{path.name} : ligne « > Source : » absente")
@@ -1742,10 +1854,60 @@ def load_pack(pack_id: str) -> dict[str, Any]:
     path = get_settings().gmix_ai_dir / "packs" / f"{pack_id}.yaml"
     if not re.fullmatch(CODE_PATTERN, pack_id) or not path.is_file():
         raise ValueError(f"pack inconnu : {pack_id}")
-    pack = yaml.safe_load(path.read_text(encoding="utf-8"))
+    own = yaml.safe_load(path.read_text(encoding="utf-8"))
+    pack = _inherit(pack_id, own) if "base" in own else own
     _check_pack(pack_id, pack)
-    _resolve_citations(pack.get("notions", {}), pack.get("domain", "supply-chain"))
+    # la base est déjà citée dans son domaine : seules les notions du fichier le sont, avec le domaine du fichier
+    mine = {k: pack["notions"][k] for k in own.get("notions", {})}
+    _resolve_citations(mine, own.get("domain", "supply-chain"))
     return pack
+
+
+def _deep_merge(base: dict[str, Any], own: dict[str, Any]) -> dict[str, Any]:
+    """Fusion profonde : le fichier l'emporte, une liste ou un scalaire remplace."""
+    for key, value in own.items():
+        if isinstance(value, dict) and isinstance(base.get(key), dict):
+            _deep_merge(base[key], value)
+        else:
+            base[key] = value
+    return base
+
+
+def _inherit(pack_id: str, own: dict[str, Any]) -> dict[str, Any]:
+    """Héritage `base: {pack, replace, append}` (annexe 0013 §4 bis, point 7) : copie profonde de la base, puis
+    `replace` remplace, `append` met les listes bout à bout (ids de département uniques), le reste est fusionné."""
+    spec = own["base"]
+    fail = lambda why: ValueError(f"pack {pack_id} : base {why}")  # noqa: E731
+    replace, append = spec.get("replace", []), spec.get("append", [])
+    try:
+        parent = load_pack(spec["pack"])
+    except ValueError as exc:
+        if str(exc).startswith("pack inconnu"):
+            raise fail(f"inconnue : {spec['pack']}") from exc
+        raise
+    if "base" in parent:
+        raise fail(f"{spec['pack']} a elle-même une base")
+    if parent.get("engine") != own.get("engine"):
+        raise fail(f"{spec['pack']} : moteur différent ({parent.get('engine')} et {own.get('engine')})")
+    if both := set(replace) & set(append):
+        raise fail(f": clé à la fois dans replace et append : {', '.join(sorted(both))}")
+    merged = copy.deepcopy(parent)
+    merged["base"] = spec  # gardée : une petite-fille est refusée
+    for key, value in own.items():
+        if key == "base":
+            continue
+        if key in append:
+            if not isinstance(value, list) or not isinstance(merged.get(key), list):
+                raise fail(f": append sur une non-liste : {key}")
+            merged[key] = merged[key] + value
+        elif key in replace or not isinstance(value, dict):
+            merged[key] = value
+        else:
+            merged[key] = _deep_merge(merged.get(key) or {}, value)
+    ids = [d["id"] for d in merged.get("departments", [])]
+    if dup := sorted({i for i in ids if ids.count(i) > 1}):
+        raise fail(f": département en double : {', '.join(dup)}")
+    return merged
 
 
 def _check_pack(pack_id: str, pack: dict[str, Any]) -> None:
@@ -1763,6 +1925,11 @@ def _check_pack(pack_id: str, pack: dict[str, Any]) -> None:
     names = [s["kind"] for s in stations]
     if len(set(names)) != len(names) or "machine" in names:
         raise ValueError(f"pack {pack_id} : type de poste en double ou réservé (« machine » est créé par machine)")
+    wear = pack.get("criteria", {}).get("breakdowns_avoided")  # D17, lu par generation.apply_rules
+    if wear is not None:
+        allowed = {"label", "op", "target", "unit", "margin", "applies_when", "rule", "status", "note"}
+        if not {"label", "op", "target", "rule"} <= set(wear) <= allowed or wear["op"] != ">=":
+            raise ValueError(f"pack {pack_id} : criteria.breakdowns_avoided : clés {sorted(allowed)}, op >=")
     try:
         _check_design_keys(pack_id, pack)
         _check_world_keys(pack_id, pack)

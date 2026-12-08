@@ -1,0 +1,109 @@
+{
+ "week": 1,
+ "event": null,
+ "briefings": {
+  "agent_fournisseur": {
+   "facts": [
+    "1 commande(s) de matière en route, soit 2 palettes."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_reception": {
+   "facts": [
+    "Prochaine livraison attendue dans 2 jour(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_stock_mp": {
+   "facts": [
+    "3 palettes en stock et 2 en commande, sous le point de commande de 7 : il faut commander.",
+    "Magasin : 3 palettes sur 24 places, 19 libres une fois comptées les 2 en commande."
+   ],
+   "urgent": true,
+   "line": "Vite : 3 palettes en stock et 2 en commande, sous le point de commande de 7 : il faut commander."
+  },
+  "agent_production": {
+   "facts": [
+    "0 ordre(s) de fabrication ouvert(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_qualite": {
+   "facts": [
+    "Aucun produit contrôlé pour l'instant."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_emballage": {
+   "facts": [
+    "Entrepôt PF : 3 palettes sur 20."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_maintenance": {
+   "facts": [
+    "Aucune panne depuis le début de la partie."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_pilotage": {
+   "facts": [
+    "0 commande(s) ouverte(s), dont 0 en retard.",
+    "Stock fini et en-cours à 58, sous le minimum de 116 : lancer des ordres."
+   ],
+   "urgent": true,
+   "line": "Attention : Stock fini et en-cours à 58, sous le minimum de 116 : lancer des ordres."
+  },
+  "agent_entrepot_pf": {
+   "facts": [
+    "3 palettes en stock sur 20 places."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_client": {
+   "facts": [
+    "0 commande(s) attendue(s) chez nous."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_comptabilite": {
+   "facts": [],
+   "urgent": false,
+   "line": null
+  },
+  "agent_bureau_daf": {
+   "facts": [
+    "Trésorerie de 13 100 €.",
+    "Coût net du financement cumulé : 0 €.",
+    "Dossier « Modernisation du poste de soudage » : 15 000 € à investir, VAN de 4 964 € à 8 % ; Dossier « Découpe plus rapide » : 12 000 € à investir, VAN de 3 971 € à 8 %."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_banque": {
+   "facts": [
+    "Découvert autorisé de 4 000 €, utilisé à hauteur de 0 €.",
+    "Agios cumulés : 0 €.",
+    "Offres de crédit : Crédit de trésorerie à 3 mois à un taux nominal de 3,83 % par an, jusqu'à 52 000 € sur 12 semaines ; Prêt d'équipement sur 5 ans à un taux nominal de 3,72 % par an, jusqu'à 15 000 € sur 260 semaines."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_direction": {
+   "facts": [
+    "Il reste 12 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 22 600 €."
+   ],
+   "urgent": false,
+   "line": null
+  }
+ },
+ "alerts": []
+}

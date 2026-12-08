@@ -12,11 +12,9 @@ def _running(spec):
     return engine.start(spec, engine.initial_state(spec))
 
 
-def _act(spec, state, module, action, values, *, role=None, occupied=(), manager=False):
+def _act(spec, state, module, action, values, *, role=None, manager=False):
     actor = {"user_id": "u1", "name": "Alice", "role": role}
-    return engine.act(
-        spec, state, module, action, values, actor=actor, manager=manager or role is None, occupied_roles=set(occupied)
-    )
+    return engine.act(spec, state, module, action, values, actor=actor, manager=manager or role is None)
 
 
 def _offer(spec, component_id, profile):

@@ -1,0 +1,144 @@
+{
+ "week": 2,
+ "event": {
+  "id": "retard_transport",
+  "title": "Perturbations routières",
+  "description": "Travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+ },
+ "briefings": {
+  "agent_fournisseur": {
+   "facts": [
+    "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière.",
+    "9 commande(s) de matière en route, soit 10 palettes."
+   ],
+   "urgent": true,
+   "line": "Attention : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+  },
+  "agent_reception": {
+   "facts": [
+    "Semaine passée : 13 camion(s) déchargé(s), 18 palettes.",
+    "Les camions ont attendu un quai 32 minutes en tout.",
+    "Prochaine livraison attendue dans 0 jour(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_stock_mp": {
+   "facts": [
+    "Les 3 lignes ont été arrêtées 143 minutes au total faute de matière.",
+    "Magasin : 10 palettes sur 24 places, 4 libres une fois comptées les 10 en commande.",
+    "Tubes et platines de support : 3 palettes en stock ; Tubes et platines en acier : 3 palettes en stock ; Flans d'acier : 4 palettes en stock."
+   ],
+   "urgent": true,
+   "line": "Il faut agir : Les 3 lignes ont été arrêtées 143 minutes au total faute de matière."
+  },
+  "agent_production": {
+   "facts": [
+    "Ligne 1 (Support de roue de secours) : 16,6 bons par heure mesurés pour 15,8 attendus.",
+    "Ligne 2 (Traverse de pare-chocs) : 16,9 bons par heure mesurés pour 15,8 attendus.",
+    "Ligne 3 (Support de batterie) : 16,8 bons par heure mesurés pour 15,8 attendus.",
+    "3 ordre(s) de fabrication ouvert(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_qualite": {
+   "facts": [
+    "Semaine passée : 2 064 produits contrôlés, 241 rebuts."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_emballage": {
+   "facts": [
+    "Semaine passée : 450 cartons et 74 palettes.",
+    "Entrepôt PF : 10 palettes sur 30."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_maintenance": {
+   "facts": [
+    "M3 · Soudage des platines a perdu 126 minutes en panne.",
+    "Semaine passée : 5 panne(s) au total.",
+    "M3 · Soudage des platines / M3 · Soudage (3 lignes) : 4 panne(s) depuis le début, 2,9 attendue(s) sans entretien d'après son MTBF.",
+    "Pièces de rechange en stock : M1 · Découpe des tubes / M2 · Cintrage / M1 · Découpe des flans 5 ; M2 · Cintrage / M1 · Découpe des tubes / M2 · Emboutissage 4 ; M3 · Soudage des platines / M3 · Soudage 4 ; M4 · Perçage des fixations / M4 · Perçage 3.",
+    "Préventif : 3 fait(s), 0 non fait(s)."
+   ],
+   "urgent": true,
+   "line": "Attention : M3 · Soudage des platines a perdu 126 minutes en panne."
+  },
+  "agent_pilotage": {
+   "facts": [
+    "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière.",
+    "0 commande(s) ouverte(s), dont 0 en retard.",
+    "Support de batterie : stock fini et en-cours à 91, sous le minimum de 116 : lancer des ordres.",
+    "OTIF à 100 % (objectif 95 %), TRS à 84 % (objectif 80 %)."
+   ],
+   "urgent": true,
+   "line": "Vite : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+  },
+  "agent_entrepot_pf": {
+   "facts": [
+    "10 palettes en stock sur 30 places.",
+    "Support de roue de secours : 4 palettes ; Traverse de pare-chocs : 5 palettes ; Support de batterie : 2 palettes."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_client": {
+   "facts": [
+    "0 commande(s) attendue(s) chez nous."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_direction": {
+   "facts": [
+    "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière.",
+    "Il reste 11 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 236 000 €."
+   ],
+   "urgent": true,
+   "line": "Vite : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+  }
+ },
+ "alerts": [
+  {
+   "id": "starved:l1",
+   "level": "critical",
+   "department_id": "stock_mp",
+   "module_id": "pilotage",
+   "text": "Ligne 1 arrêtée 29 min faute de matière.",
+   "ref": "line:l1",
+   "action": null
+  },
+  {
+   "id": "starved:l2",
+   "level": "critical",
+   "department_id": "stock_mp",
+   "module_id": "pilotage",
+   "text": "Ligne 2 arrêtée 110 min faute de matière.",
+   "ref": "line:l2",
+   "action": null
+  },
+  {
+   "id": "starved:l3",
+   "level": "critical",
+   "department_id": "stock_mp",
+   "module_id": "pilotage",
+   "text": "Ligne 3 arrêtée 4 min faute de matière.",
+   "ref": "line:l3",
+   "action": null
+  },
+  {
+   "id": "event:retard_transport",
+   "level": "info",
+   "department_id": null,
+   "module_id": null,
+   "text": "Aléa annoncé pour la semaine qui vient : Perturbations routières.",
+   "ref": null,
+   "action": null
+  }
+ ],
+ "forced": true
+}

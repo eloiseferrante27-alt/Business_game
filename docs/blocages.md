@@ -57,6 +57,39 @@ Mis à jour le 2026-11-06 (ordre de travail validé par l'utilisateur, voir docs
    les serveurs de partie) quand les parties à distance seront testées. Avant cela : jeton de
    rafraîchissement (ADR 0004).
 
+Restes de T8 et D2 (28/11) :
+
+| Reste | Détail |
+|---|---|
+| `update_params` perd les passages cités | corrigé en T9 (`carry_over`) |
+| Régénération de section (07/12) | passe encore par l'ancien `design_factory`, pas par `run_design` |
+| `little` et `kingman` (RAG) | sans diagnostic |
+| Série FC (`design.fact_check`, désactivée par défaut : `gmix_design_fact_check`) | non mesurée |
+| Citation d'un passage validé | l'IA n'est pas tenue de le citer (garantie absente) |
+| Parcours D.6 | suppose que le premier module de la conception soit `pilotage` |
+| 7 objets orphelins sous `formateur/` (RustFS) | en attente de la décision de l'utilisateur |
+| Documents d'un jeu après sa conception | pas de route pour les changer |
+| Citations | n'indiquent pas la page |
+| Bandeau | pas de pastille de cible pour `net_cash`, `dso` et `finance_cost` |
+
+Restes de D2 (30/11) :
+
+| Reste | Détail |
+|---|---|
+| Sources ajoutées (30/11) | 4 fiches dans `knowledge/finance-entreprise/` (Bulletin BdF 266/5, affacturage CCI, €STR, coût des fonds propres BdF) ; coût de l'affacturage passé à `source` ; délai client de 45 jours appuyé sur le Bulletin BdF 266/5 (42 jours ; 43,9 dans l'industrie) ; évaluation finance toujours 14/14 |
+| Choix de jeu, non sourcés (`calibre`) | escompte 1 %, relance à 15 € et 7 jours (au lieu de 14), plafonds, durée du prêt, dossiers fictifs (capex et flux), effet de la relance ; taux d'actualisation 8 % : la fiche de 2017 n'est qu'un repère |
+| Pilote | n'affacture jamais tant que l'escompte est possible |
+| Investissement | les écarts de VAN viennent surtout du financement, pas du flux du dossier |
+| Passif | tient parfois la cible de trésorerie nette ; c'est le critère des ruptures qui le fait échouer |
+| Bucket `gmix-knowledge` | 10 anciennes versions de fiches archivées, en attente de la décision de l'utilisateur |
+| D3 (audit finance, `docs/audits/liste-a-signer-d3.md`) | **signé le 08/12** par délégation de l'utilisateur, sur vérification de game-designer (49 points conformes, 0 bloquant) ; `finance-entreprise` à `audit: signe`, finance ouverte aux formateurs. D3-11, D3-12, D3-13, D3-14 et D3-15 corrigés. Mesures du 08/12 : 576 parties sans modèle, 0 erreur, 0 passif gagnant ; 8 parties de finance conçues par l'IA, `financement` toujours présent, aucune phrase fausse |
+| D3-16 (non bloquant) | le parcours conçu par l'IA est remplacé par le repli dans 100 % des parties de finance, à cause du fact-check (repli justifié : phrases fausses ou dégradées) ; le parcours IA n'apporte rien en finance pour l'instant |
+| D3-7 (non bloquant, en partie) | `investissement` ajouté quand le brief parle de VAN ; `unmet` ne signale ni le TRI, ni le délai de récupération, ni la défaillance d'un client |
+| Taux de pénalités de retard | à relire au 1er janvier 2027 ; l'audit est à refaire à cette date |
+| RAG supply-chain 38/38 | réserve : atteint par des lignes d'équivalence ajustées aux questions (`little`, `kingman`) |
+
+Incident du 30/11 (corrigé) : un contrôle de devops a interrogé la base `gmix` au lieu de `gmix_romain` (adresse écrite à la main ou autre interpréteur) et en a conclu à tort qu'aucune fiche de la finance n'était en base, en supprimant des objets du stockage. Corrigé par la règle ajoutée à `devops` et `qa-reviewer` (passer par `gmix.settings.get_settings()`, citer la base, vérifier `POSTGRES_DB` avant toute suppression) et par l'avertissement de `settings.py` si le `.env` du dépôt est introuvable (test `test_settings_env.py`).
+
 ## Points ouverts du 2026-10-23
 
 | Point | Détail | À prévenir |
@@ -114,4 +147,7 @@ Risques associés :
 - Quels autres domaines simuler après la supply chain ? Décidé le 21/11 (ADR 0013 §6.2) : un second domaine jouable avant la Première version, la finance d'entreprise (trésorerie et BFR d'une PME) ; choix fait en D0 (`finance-entreprise`, moteur `factory`) ; reste ouvert : les autres domaines (mécaniques à coder pour chacun).
 - Notion `rupture_de_stock` (ai/simulation.yaml) : elle dit « la vente est perdue », ce que sa fiche ne dit pas (appui : wikipedia-en-safety-stock l. 9). À vérifier par game-designer.
 - Courbe de valeur du stock de l'usine écartée (pas de coût de possession, pas de coût de revient des produits finis) ; à défaut, des quantités en fin de semaine.
+- T4b (27/11), restes : `test_timeline.py` instable en suite complète (corrigée le 27/11 par la fixture `_release_db_pool` de `conftest.py`, confirmée sur 2 passages, 28/11) ; seuil d'OTIF de 90 codé en dur dans `game_text.gd` ; `pf_min` par produit (`Product.safety_stock`) et plafond de produits finis en palettes reportés à l'audit D3 ; le formulaire du formateur n'a pas de champ « Clients » (API seule, jusqu'à T10) ; faits des PNJ à 3 produits non mesurés par les évaluations (elles jouent 1 produit).
+- T7 (27/11), restes : prix d'une pièce de rechange (150 €) et délai J+1 non sourcés (`calibre`) ; journal des événements du moteur non affiché dans le client ; la répartition préventif / réparations est `calibre`, non sourcée ; licence de l'open data ROME non confirmée (à vérifier) ; la passerelle OpenAI n'a pas de limite de contexte ; le nombre de vérifications de `-Flow` varie de 1 ou 2 d'un passage à l'autre.
+- Finance (27/11) : R314-2 lu en français sur codes.droit.org, réserve levée ; base 365 jours : principe sourcé (directive 2011/7/UE, intérêts simples par jour), le chiffre 365 reste une convention.
 - Le moteur pourrait calculer `history[].starved`, `.down`, `.costs`, `.failures` pour des courbes de causes (non fait).

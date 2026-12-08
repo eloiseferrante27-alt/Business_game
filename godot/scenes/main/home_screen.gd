@@ -9,12 +9,13 @@ const ROLE_NAMES := {"player": "joueur", "trainer": "formateur", "admin": "admin
 const GAME_STATUS := {"draft": "brouillon", "generating": "conception en cours", "ready": "prêt", "failed": "échec"}
 const DESIGN_EXAMPLE := "Une usine de fabrication de vélos électriques qui peine à tenir ses délais : deux lignes d'assemblage, des pannes fréquentes sur la ligne de soudure et des fournisseurs de batteries parfois en retard."
 ## Étapes de la conception (GET /games/{id}/job, `stage`) dans l'ordre, avec leur libellé.
-const DESIGN_STAGES := [["brief", "Lecture de votre brief"], ["concept", "Idée générale du scénario"], ["simulation", "Construction de la simulation"], ["checks", "Vérifications"], ["done", "Jeu prêt à relire"]]
+const DESIGN_STAGES := [["brief", "Lecture de votre brief"], ["domaine", "Choix du domaine"], ["concept", "Idée générale du scénario"], ["simulation", "Construction de la simulation"], ["monde", "Plan du monde"], ["placement", "Placement des bâtiments"], ["personnages", "Personnages"], ["parcours", "Parcours pédagogique"], ["controle", "Vérifications"], ["done", "Jeu prêt à relire"]]
 const DESIGN_POLL_S := 2.0  # l'API ne relaie pas encore generation.* par le WebSocket : interrogation
 const LOBBY_STATUS :={"ready": "ouvert", "running": "en cours", "closed": "terminé", "draft": "brouillon"}
 
 var _status: Label
 var _tabs: TabContainer
+var _documents: GmixDocumentsPanel
 var _code_field: LineEdit
 var _games: VBoxContainer
 var _games_load := 0  # génération du chargement de « Mes jeux » (abandon des chargements périmés)
@@ -36,6 +37,8 @@ var _difficulty_select: OptionButton
 var _events_select: OptionButton
 var _weeks: SpinBox
 var _products: SpinBox
+var _clients: SpinBox
+var _buildings: SpinBox
 var _company: LineEdit
 var _players_min: SpinBox
 var _players_max: SpinBox
@@ -45,6 +48,8 @@ var _mode_select: OptionButton  # 0 : par paramètres (défaut), 1 : conception 
 var _design: VBoxContainer  # colonne du mode « Concevoir avec l'IA »
 var _brief: TextEdit
 var _design_button: Button
+var _domain_select: OptionButton  # « Domaine » : 0 = choisi par l'IA, puis les packs du moteur factory
+var _domain_ids: Array = []
 var _design_state: VBoxContainer  # avancement puis résultat de la conception
 var _design_fixed: VBoxContainer  # contraintes imposables à l'IA (F1) : remplies quand les options du pack arrivent
 var _locks: Dictionary = {}  # clé de DesignRequest.fixed -> [CheckBox « Imposer », Callable de lecture]
@@ -237,6 +242,12 @@ func _build_generation_form() -> void:
 	_products = _spin(limits["products"][0], limits["products"][1], limits["products"][2], 1)
 	if limits["products"][1] > limits["products"][0]:  # un pack à produit unique n'en demande pas le nombre
 		_form_row(box, "Produits", _products, false)
+	_clients = _spin(limits.get("clients", [1, 1, 1])[0], limits.get("clients", [1, 1, 1])[1], limits.get("clients", [1, 1, 1])[2], 1)
+	if _clients.max_value > _clients.min_value:  # absent ou fixe : champ masqué, rien envoyé
+		_form_row(box, "Clients", _clients, false)
+	_buildings = _spin(limits.get("buildings", [1, 1, 1])[0], limits.get("buildings", [1, 1, 1])[1], limits.get("buildings", [1, 1, 1])[2], 1)
+	if _buildings.max_value > _buildings.min_value:
+		_form_row(box, "Bâtiments", _buildings, false)
 	_option_getters = {}
 	_option_controls = {}
 	for option: Dictionary in pack.get("params", []):
@@ -381,6 +392,9 @@ func _build_design_panel() -> void:
 	_brief.custom_minimum_size.y = 110
 	_brief.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_design.add_child(_brief)
+	_domain_select = OptionButton.new()
+	_domain_select.add_item("Choisi par l'IA d'après votre demande")
+	_form_row(_design, "Domaine", _domain_select, false)
 	var row := Ui.flow(_design)
 	_design_button = Ui.button("Concevoir avec l'IA", _design_start, true, "play")
 	row.add_child(_design_button)
@@ -389,12 +403,21 @@ func _build_design_panel() -> void:
 	_design_fixed = Ui.vbox(_design, 8)
 	_schema = GmixWorldSchema.new()
 	_design.add_child(_schema)
+	_documents = GmixDocumentsPanel.new()
+	_design.add_child(_documents)
 
 
 ## F1 : ce que le formateur impose à l'IA (`fixed`) ; une valeur non cochée est laissée au modèle. Les joueurs partent toujours.
 func _build_fixed_form() -> void:
 	Ui.clear(_design_fixed)
 	_locks = {}
+	_domain_select.clear()
+	_domain_select.add_item("Choisi par l'IA d'après votre demande")
+	_domain_ids = []
+	for entry: Dictionary in _options.get("packs", []):
+		if str(entry.get("engine", "factory")) == "factory":  # `engine` supposé dans les options ; absent : proposé
+			_domain_ids.append(str(entry["id"]))
+			_domain_select.add_item(str(entry.get("label", entry["id"])))
 	var found: Array = (_options.get("packs", []) as Array).filter(func(entry: Dictionary) -> bool: return entry["id"] == "usine")
 	if found.is_empty():
 		return
@@ -466,13 +489,21 @@ func _design_start() -> void:
 		var value: Variant = (_locks[key][1] as Callable).call()
 		if (_locks[key][0] as CheckBox).button_pressed and not str(value).is_empty():
 			fixed[key] = value
-	var body := {"pack": "usine", "brief": _brief.text.strip_edges(), "fixed": fixed}
+	var domain := "" if _domain_select.selected < 1 else str(_domain_ids[_domain_select.selected - 1])
+	if not domain.is_empty() and domain != "usine":
+		fixed = {}  # les champs du formulaire sont ceux du pack usine
+	var body := {"pack": domain if not domain.is_empty() else "usine", "brief": _brief.text.strip_edges(), "fixed": fixed}
+	if not domain.is_empty():
+		body["domain"] = domain
 	if _design_players_min != null:
 		if _design_players_min.value > _design_players_max.value:
 			_message("Le nombre minimal de joueurs dépasse le maximum.", true)
 			return
 		body["players_min"] = int(_design_players_min.value)
 		body["players_max"] = int(_design_players_max.value)
+	var doc_ids := _documents.ingested_ids()
+	if not doc_ids.is_empty():
+		body["document_ids"] = doc_ids  # 5 au plus ; lus par l'IA en T9, jamais source d'une valeur
 	_design_button.disabled = true
 	_design_started_ms = Time.get_ticks_msec()
 	var res: Dictionary = await Api.post_json("/api/v1/games/designs", body)
@@ -768,6 +799,10 @@ func _generate() -> void:
 		"players_min": int(_players_min.value),
 		"players_max": int(_players_max.value),
 	}
+	if _clients.max_value > _clients.min_value:
+		body["clients"] = int(_clients.value)
+	if _buildings.max_value > _buildings.min_value:
+		body["buildings"] = int(_buildings.value)
 	if not _option_getters.is_empty():
 		var chosen := {}
 		for option_id: String in _option_getters:
@@ -777,7 +812,8 @@ func _generate() -> void:
 	if not company.is_empty():
 		body["company_name"] = company
 	_generate_button.disabled = true
-	var res: Dictionary = await Api.post_json("/api/v1/games", body)
+	var forced: bool = pack.get("audit") == "a_signer" and Api.role() == "admin"  # pack non audité : l'administrateur passe avec force (audité)
+	var res: Dictionary = await Api.post_json("/api/v1/games?force=true" if forced else "/api/v1/games", body)
 	_generate_button.disabled = false
 	if not res["ok"]:
 		_message(res["error"], true)
