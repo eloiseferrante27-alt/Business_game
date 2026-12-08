@@ -1,12 +1,15 @@
 # Audit D3 : finance d'entreprise et valeurs de T4, T5, T7 (exigence n° 1)
 Audit d'exactitude final du second domaine (ADR 0013, l. 284 ; annexe 0013 § 10, « D3 »). Partie sans modèle, relue
-par game-designer le 2026-12-07. Pack `finance_entreprise` (sha256 778fe6251fbebd8cac26cb074f40a0dca46172b35fa2f2fec3dcdb2bebdd4db8,
-copie de travail après les notes de provenance du 07/12), pack `usine` (sha256 49a22a0d24aa15bd6b79ffd430ea7d863338c041e8cc0d8e489c36b40c92216e),
-code du commit a68fe37 (07/12/2026) plus copie de travail. Conventions de calcul : `finance-entreprise-conventions.md`
+par game-designer le 2026-12-07, jeux relancés le 2026-12-08. Pack `finance_entreprise` (sha256
+6873217a1991860074134a1ec604e9b9dacfd2d94a88104716add0090be1322b, copie de travail du 08/12), pack `usine` (sha256
+b87c6d37bffd077139a5856eb204fcdc6076a5a7622ebb6d8a4fdee9b0a6f35b, copie de travail du 08/12, note de `BREAKDOWNS_MIN`),
+code du commit 6a88071 (07/12/2026) plus copie de travail. Conventions de calcul : `finance-entreprise-conventions.md`
 (D1). Protocole des jeux conçus par l'IA : `protocole-jeux-ia.md` (version 1).
 
-**État au 2026-12-07 : non signée.** 49 points relus : 45 conformes, 4 à corriger (D3-1 à D3-4). Il reste aussi l'étape
-des jeux conçus par l'équipe d'agents (§ 7). `ai/domains.yaml` garde `finance-entreprise: audit: a_signer`.
+**État au 2026-12-08 (seconde passe) : non signée.** Partie sans modèle : 49 points conformes. D3-5, D3-6 levés et
+vérifiés ; D3-8, D3-9, D3-10 corrigés et vérifiés ; D3-7 et D3-12 non bloquants. **2 défauts bloquants nouveaux**
+(D3-11, D3-13 : équilibre de la finance, critère C9). La délégation de signature ne s'applique pas.
+`ai/domains.yaml` garde `finance-entreprise: audit: a_signer`.
 
 Statuts : `source` = fiche du corpus `knowledge/finance-entreprise/` (ligne « > Source : ») ou texte officiel relu ;
 `calibre` = choix de jeu, dit comme tel au joueur (« l'autorisation de cette banque », « la condition de ce
@@ -35,7 +38,7 @@ contrat », « dossier fictif »), jamais comme une donnée réelle ; `exemple` 
 | 17 | Indemnité forfaitaire 40 € | règle `penalites` | source | D441-5 relu le 2026-12-07 (§ 2) | conforme |
 | 18 | Taux d'actualisation 8 % | VAN des dossiers | calibre | taux de la direction (OQLF) ; entre la dette 3,72 % et le coût des fonds propres 9,2 % (BdF Bloc-notes n° 32, 2017) | conforme |
 | 19 | Dossiers : capex 15 000 et 12 000 € par ligne, 5 ans | tableau `dossiers` | calibre | dossiers fictifs (recherche du 30/11 : aucune source publique) | conforme |
-| 20 | Flux du dossier soudage 5 000 € par an et par ligne | tableau, débrief | calibre | **mesure du 07/12 : 3 à 4,5 fois plus** (§ 4) | à corriger (D3-4) |
+| 20 | Flux du dossier soudage 5 000 € par an et par ligne | tableau, débrief | calibre | mesure refaite le 07/12 après la correction de la variation de stock : équilibré 8 798 à 22 630 € pour 2 lignes (10 000 € au dossier), découverte 2 808 à 7 800 €, expert jusqu'à 54 569 € (§ 4) ; note du pack mise à jour le 08/12 | corrigé, vérifié (D3-4) |
 | 21 | Flux du dossier découpe 4 000 € par an et par ligne | tableau, débrief | calibre | piège du goulot ; mesuré 2 865 à 7 160 € pour 2 lignes ; note corrigée le 07/12 (« bien plus faible », pas « nul ») | conforme |
 | 22 | Durée de partie 10 à 12 semaines | partie | calibre | premier encaissement en semaine 6, 8 ou 10 | conforme |
 | 23 | Trésorerie initiale 3 / 3 / 2,5 semaines | partie | calibre | jouabilité (passif en échec) | conforme |
@@ -48,9 +51,9 @@ contrat », « dossier fictif »), jamais comme une donnée réelle ; `exemple` 
 | 30 | Direction financière dans le hall, banque à 5 km | monde | calibre / source | U3 = A (28/11) ; ROME M1205 ; agence locale indicative | conforme |
 | 31 | Rôles finance (7 intitulés) | rôles | source | ROME v62 (19/10/2026), open data lue le 2026-11-28 ; découpage des actions `calibre` | conforme |
 | 32 | VAN des dossiers (9 927,10 € et 7 941,68 € à 2 lignes) | tableau, Julien, débrief | source | recalculée à la main (§ 4), écart 0,00 € | conforme |
-| 33 | « Sans joueur : » des modules `credit_clients` et `financement`, règle `pilote_automatique` | aide, carte des rôles (game_text.gd l. 560) | - | **faux face au code** (D3-1) | corrigé le 2026-12-07 (D3-1) |
-| 34 | Julien : « Frais financiers nets cumulés » | dialogue (fait du moteur) | - | contredit le n° 26 et l'annexe 0013 § 4 bis, point 3 (D3-2) | à corriger (D3-2) |
-| 35 | Banquier : « à 3,83 % par an » | dialogue (fait du moteur) | - | sans « nominal » : contredit D1 § 3 et le commentaire du département `banque` (D3-3) | à corriger (D3-3) |
+| 33 | « Sans joueur : » des modules `credit_clients` et `financement`, règle `pilote_automatique` | aide, carte des rôles (game_text.gd l. 560) | - | **faux face au code** (D3-1) | corrigé, vérifié le 2026-12-08 : pack l. 772-825 = finance.pilot ; textes relus dans les jeux F01-F04 |
+| 34 | Julien : « Frais financiers nets cumulés » | dialogue (fait du moteur) | - | contredit le n° 26 et l'annexe 0013 § 4 bis, point 3 (D3-2) | corrigé, vérifié le 2026-12-08 : factory_game.py l. 1517 « Coût net du financement cumulé » |
+| 35 | Banquier : « à 3,83 % par an » | dialogue (fait du moteur) | - | sans « nominal » : contredit D1 § 3 et le commentaire du département `banque` (D3-3) | corrigé, vérifié le 2026-12-08 : l. 1532 « à un taux nominal de 3,83 % par an » |
 
 ## 2. Délais légaux relus le 2026-12-07
 Légifrance refuse la lecture automatique : texte lu dans la reprise de codes.droit.org
@@ -116,20 +119,49 @@ Partie : `finance_entreprise`, équilibré, graine 5, 12 semaines, 2 lignes. `sp
 | N° | Défaut, preuve | Correction proposée | Propriétaire | Bloquant |
 |---|---|---|---|---|
 | D3-1 | Textes « Sans joueur » faux. `finance.pilot` (finance.py l. 165-173) escompte et affacture tant que le manque G > 0, et emprunte à partir de la semaine 2 sur la pire semaine prévue ; le pack dit « aucun escompte proposé » (`credit_clients`), « aucune facture cédée » et « sous la moitié du découvert autorisé » (`financement`, module et actions) ; la règle `pilote_automatique` omet l'affacturage | `credit_clients` : « relance de chaque facture en retard ; escompte proposé sur une facture à plus de 3 semaines de l'échéance quand la trésorerie prévue manque ». `financement` : « crédit de trésorerie dès la semaine 2, calé sur la pire semaine prévue plus une semaine de décaissements, arrondi au millier, dans le plafond ; affacturage des factures si le manque reste ». Règle : « … escompte ou affacturage si le manque est proche … ». Textes, aucun chiffre. **Corrigé le 2026-12-07** (textes acceptés par l'orchestrateur, délégation de l'utilisateur) : ces textes posés dans le pack (modules, actions `proposer_escompte`, `emprunter`, `affacturer`, règle) | game-designer (`ai/packs/finance_entreprise.yaml`) | oui (levé) |
-| D3-2 | factory_game.py l. 1511 : « Frais financiers nets cumulés » ; l'annexe 0013 § 4 bis, point 3 garde « Coût net du financement » faute de classement PCG relu (n° 26) | « Coût net du financement cumulé : … » ; test du texte | moteur-jeu | oui |
-| D3-3 | factory_game.py l. 1526 : « à 3,83 % par an » ; D1 § 3 : « taux nominal annuel » | « au taux nominal annuel de 3,83 % » | moteur-jeu | non, correction exigée |
-| D3-4 | Flux du dossier soudage (5 000 € par an et par ligne) contre flux mesuré 14 757 à 22 735 € par an et par ligne (graines 5 à 8) : le débrief affiche « VAN de 93 576 € (prévue : 9 927 €) » sans explication ; la note (« 2 % de matière, 100 € par semaine ») était fausse (corrigée le 07/12) | 1) moteur-jeu : dire quel effet produit le flux (rebuts x 0,3, MTBF x 1,5, ventes perdues du rejeu de base ?), sur 1 à 3 lignes et 3 profils ; 2) puis décision de chiffre (à demander) : recaler le flux du dossier près de la médiane mesurée, ou garder un dossier prudent et ajouter au débrief la leçon « le dossier sous-estimait les pannes évitées au goulot » | moteur-jeu (mesure), game-designer (valeur, après accord) | oui |
+| D3-2 | factory_game.py l. 1511 : « Frais financiers nets cumulés » ; l'annexe 0013 § 4 bis, point 3 garde « Coût net du financement » faute de classement PCG relu (n° 26) | « Coût net du financement cumulé : … » ; test du texte | moteur-jeu | oui (levé le 08/12 ; test : D3-10) |
+| D3-3 | factory_game.py l. 1526 : « à 3,83 % par an » ; D1 § 3 : « taux nominal annuel » | « au taux nominal annuel de 3,83 % » | moteur-jeu | non (levé le 08/12) |
+| D3-4 | Flux du dossier soudage (5 000 € par an et par ligne) contre flux mesuré 14 757 à 22 735 € par an et par ligne (graines 5 à 8) : le débrief affiche « VAN de 93 576 € (prévue : 9 927 €) » sans explication ; la note (« 2 % de matière, 100 € par semaine ») était fausse (corrigée le 07/12) | 1) moteur-jeu : dire quel effet produit le flux (rebuts x 0,3, MTBF x 1,5, ventes perdues du rejeu de base ?), sur 1 à 3 lignes et 3 profils ; 2) puis décision de chiffre (à demander) : recaler le flux du dossier près de la médiane mesurée, ou garder un dossier prudent et ajouter au débrief la leçon « le dossier sous-estimait les pannes évitées au goulot » | moteur-jeu (mesure), game-designer (valeur, après accord) | oui (levé le 08/12 : marge corrigée de la variation de stock, flux équilibré proche du dossier, débrief nuancé, note du pack à jour ; aucun chiffre changé) |
+| D3-5 | `unmet` faux dans 3 jeux finance sur 4 (F02, F03, F04) : « La comptabilité et la finance ne sont pas simulées dans cette usine. » ; factory_design.py l. 32 applique la règle de mots-clés quel que soit le pack choisi (C4 f) | ne pas appliquer cette règle quand le pack choisi est `finance_entreprise` ; relancer F02 à F04 (graine + 1000) | ia-runtime | oui (levé : corrigé, vérifié le 08/12, F01 à F04 rejoués deux fois, graines du jeu V et + 1000 : `unmet` vide 8 fois sur 8, phrase absente) |
+| D3-6 | J04 refusé (C9) : D17 absent, 3,9 pannes attendues au goulot sous `BREAKDOWNS_MIN = 4` (generation.py l. 211-214) ; le passif atteint les 4 critères, `playable` faux | décision à prendre : seuil (mesure des graines 1 à 36 à refaire) ou conception plus sévère (D14, `mtbf_factor`) ; puis relance de J04 | moteur-jeu ; game-designer (valeur) ; ia-runtime (D14) | oui (levé : `BREAKDOWNS_MIN = 3`, note usine.yaml ; J04 rejoué le 08/12 : C9 passe, pilote 5/5 atteints, passif `trs` et `breakdowns_avoided` partiels) |
+| D3-7 | F02 et F04 : brief centré sur la VAN ou le financement d'une ligne, module `investissement` non joué ; TRI, délai de récupération, défaillance client absents de `unmet` (C10) | concept : jouer `investissement` quand le brief cite VAN, rendement ou investissement ; déclarer les notions non simulées | ia-runtime | non (non corrigé ; le 08/12, F04 joue `investissement` mais son titre cite le « taux de rendement » et `unmet` reste vide) |
+| D3-8 | Étape « monde » en repli 4 fois sur 4 pour la finance (« buildings : entre 2 et 3 ») ; titres avec anglicismes (« stockouts », « cash flow ») | prompt du monde et des titres | ia-runtime ; moteur-jeu (`complete_world`) | non (corrigé, vérifié pour le monde : repli 1 fois sur 4 aux graines du jeu V (F02), 0 sur 4 à + 1000 ; « stockouts » reste dans le titre de F02) |
+| D3-9 | Outil `eval_audit_games` (C1) : nombres négatifs comparés sans signe (F02 : -37 500) ; sommes du moteur non reconnues (J08 : 143 = 142,86 min, vérifié à la main) ; faux échecs | signe et sommes dans `trace_numbers` | ia-runtime | non (corrigé, vérifié : J08 passe C1 le 08/12) |
+| D3-10 | Tests des textes D3-2 et D3-3 : aucun test n'exige « Coût net du financement cumulé » ni « nominal » (test_factory_finance.py l. 372 retire « un taux nominal de » avant de comparer) | deux assertions | moteur-jeu | non (corrigé, vérifié : assertions l. 356 et 377 de `test_factory_finance.py`, 24 tests passent le 08/12 ; l. 356 n'exige que le début « Coût net du financement ») |
+| D3-12 | Outil (C1) : J09 le 08/12, « Stock fini et en-cours à 223 » non retrouvé ; vérifié à la main : 125 (stock PF) + 48 + 50 (en-cours de l1 et l2), semaine 2 = 223, fait juste (factory_game.py l. 1428-1432) ; somme de deux feuilles différentes, faux échec | reconnaître `quantity + wip` dans `trace_numbers` | ia-runtime | non |
+| D3-11 | Passif gagnant dans le pack finance. Sans modèle (`generate`, découverte, 12 sem., graines 5 à 12, aléas rares et fréquents, 15 jeux de modules) : passif gagnant 60 fois sur 240 ; `fournisseurs` seul, `investissement` seul, ou les deux : 4 graines sur 4 en découverte et en équilibre ; `credit_clients` seul : graine 8 (découverte), 5 (équilibre). Avec le modèle : F01 à graine + 1000 (`fournisseurs`, `credit_clients`) : le passif atteint les 4 critères, `playable` faux, et `run_design` ne fait que l'avertir (design_team.py l. 386-388). Un passif qui retient le rôle `fournisseurs` atteint « 0 jour sans matière » : à expliquer | 1) moteur-jeu : cause (matière initiale, pilote des modules non joués) et mesure ; 2) puis, au choix (à décider) : cibles ou valeurs du pack (game-designer), jeux de modules exigés (au moins `credit_clients` ou `financement`), ou passif gagnant = refus avec relance du concept | moteur-jeu ; game-designer (valeurs) ; ia-runtime (relance) | oui |
+| D3-13 | F03 (graine du jeu V, découverte, `financement` + `fournisseurs`) : le pilote n'a que « partiel » sur le DSO, contre « atteint » exigé en découverte (C9) ; sans modèle, 0 sur 240 : la cause tient aux paramètres choisis par le modèle | moteur-jeu : refaire la spec de F03 (`run_design`, entrées F03 de ai/evals/design.variete.jsonl, qwen2.5:3b : sortie identique sur deux lancements le 08/12) et dire pourquoi le pilote manque une cible calée sur lui | moteur-jeu | oui |
+
+Corrigés par game-designer le 2026-12-08 (pack finance) : citations des règles `ventes_a_credit`, `penalites`,
+`taux_nominal` au format « Fiche <nom> : … » (C2 ; 0 fautive sur les 4 specs régénérées) ; tutoriel `indicateurs`
+(« le DPO et les agios face à leur cible » : ils n'en ont pas) ; notes des flux des dossiers (D3-4).
 
 ## 7. Reste avant la signature
-1. D3-1 à D3-4 corrigés et revérifiés (tests de pack, `test.ps1 -Fast`, nouveau débrief à la main).
-2. Jeux conçus par l'équipe d'agents (après la passe qa) : protocole `protocole-jeux-ia.md` sur les 4 jeux finance de la
-   série V et les 10 jeux rejoués (`ai/evals/results/audit-<date>-t9/`, dont les 7 « respect de la demande à
-   améliorer ») ; fiches `jeux-ia/*-d3.md` ; `eval_audit_games` sans échec ; D17 mesuré sur J04.
-3. Mesures de moteur-jeu (annexe § 10, D3.2) : calibrage finance, graines 5 à 8, pilote contre passif.
-4. Échéance : taux de pénalités et plancher valables jusqu'au 31/12/2026 ; à relire au 1er janvier 2027.
+1. D3-11 et D3-13 corrigés ; puis F01 à F04 relancés (graines du jeu V et + 1000) avec C9 sur chacun, et la grille
+   sans modèle (découverte et équilibre, 15 jeux de modules) sans passif gagnant. (D3-5 et D3-6 levés le 08/12.)
+2. Mesures de moteur-jeu (annexe § 10, D3.2) : calibrage finance, graines 5 à 8, pilote contre passif.
+3. Échéance : taux de pénalités et plancher valables jusqu'au 31/12/2026 ; à relire au 1er janvier 2027.
+4. Remarque de conception (non bloquante) : dans les 4 jeux finance, le passif atteint trésorerie nette, DSO et coût du
+   financement (aucune vente, aucun achat) ; il n'échoue que par le manque de matière.
+
+## 8. Jeux conçus par l'équipe d'agents (2026-12-07, qwen2.5:3b)
+- Finance, série V3 (F01 à F04, `run_design`, mêmes entrées que `eval_design_variety`) :
+  ai/evals/results/jeux-ia-finance-2026-12-07/. F01 conforme après correction du pack ; F02, F03, F04 refusés (D3-5).
+  Fiches : jeux-ia/F01-d3.md à F04-d3.md.
+- Usine, protocole J01 à J10 (`eval_audit_games`) : ai/evals/results/audit-2026-12-07-d3/ (resume-1.md, resume-2.md).
+  8 sans échec automatique ; J08 : C1, faux échec (D3-9) ; J04 : C9, refusé (D3-6, fiche jeux-ia/J04-d3.md). Textes des
+  J lus seulement sur J04 et J08.
+
+## 9. Seconde passe (2026-12-08, qwen2.5:3b)
+- Finance : `eval_design_variety --only F01,F02,F03,F04 --label d3b` (ai/evals/results/design-variete-2026-12-08/d3b.md),
+  puis `run_design` avec pilote et passif sur les graines du jeu V et + 1000. `unmet` vide 8 fois sur 8 (D3-5 levé) ;
+  repli du monde 1 sur 4 (F02), puis 0 sur 4. C9 : F01, F02, F04 passent aux graines du jeu V ; F03 échoue (D3-13) ;
+  à + 1000, F01 a un passif gagnant (D3-11).
+- Usine : `eval_audit_games`, J01 à J10 (ai/evals/results/audit-2026-12-08-d3b/resume.md). 9 sans échec automatique ;
+  J04 passe C9 et J08 passe C1. J09 : C1, faux échec (D3-12, 223 vérifié à la main).
 
 ## Signature
-Non signée. Forme prévue, seulement si aucun point ne reste « à corriger » : « signée par délégation de l'utilisateur,
+Non signée au 2026-12-08 (seconde passe) : D3-11 et D3-13 bloquants. Forme prévue, seulement si aucun point ne reste « à corriger » : « signée par délégation de l'utilisateur,
 le <date>, après vérification de <qui> ». Puis `ai/domains.yaml` : `finance-entreprise: audit: signe` (annexe § 10, D3.4).
 
 Relu par game-designer le 2026-12-07 (partie sans modèle).

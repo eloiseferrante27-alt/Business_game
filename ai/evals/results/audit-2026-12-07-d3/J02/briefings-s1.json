@@ -1,0 +1,138 @@
+{
+ "week": 1,
+ "event": null,
+ "briefings": {
+  "agent_fournisseur": {
+   "facts": [
+    "0 commande(s) de matière en route, soit 0 palettes."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_reception": {
+   "facts": [
+    "Aucun camion attendu pour l'instant."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_stock_mp": {
+   "facts": [
+    "Tubes et platines de support : 6 palettes en stock et 0 en commande, sous le point de commande de 7 : il faut commander.",
+    "Tubes et platines en acier : 6 palettes en stock et 0 en commande, sous le point de commande de 7 : il faut commander.",
+    "Flans d'acier : 5 palettes en stock et 0 en commande, sous le point de commande de 6 : il faut commander.",
+    "Magasin : 17 palettes sur 24 places, 7 libres une fois comptées les 0 en commande.",
+    "Tubes et platines de support : 6 palettes en stock ; Tubes et platines en acier : 6 palettes en stock ; Flans d'acier : 5 palettes en stock."
+   ],
+   "urgent": true,
+   "line": "Il faut agir : Tubes et platines de support : 6 palettes en stock et 0 en commande, sous le point de commande de 7 : il faut commander."
+  },
+  "agent_production": {
+   "facts": [
+    "0 ordre(s) de fabrication ouvert(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_qualite": {
+   "facts": [
+    "Aucun produit contrôlé pour l'instant."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_emballage": {
+   "facts": [
+    "Entrepôt PF : 18 palettes sur 30."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_maintenance": {
+   "facts": [
+    "Aucune panne depuis le début de la partie."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_pilotage": {
+   "facts": [
+    "0 commande(s) ouverte(s), dont 0 en retard."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_entrepot_pf": {
+   "facts": [
+    "18 palettes en stock sur 30 places.",
+    "Support de roue de secours : 6 palettes ; Traverse de pare-chocs : 6 palettes ; Support de batterie : 6 palettes."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_client": {
+   "facts": [
+    "0 commande(s) attendue(s) chez nous."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_direction": {
+   "facts": [
+    "Il reste 12 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 242 300 €."
+   ],
+   "urgent": false,
+   "line": null
+  }
+ },
+ "alerts": [
+  {
+   "id": "reorder:c1",
+   "level": "warning",
+   "department_id": "stock_mp",
+   "module_id": "pilotage",
+   "text": "Matière : 6 palettes en stock, 0 en commande, point de commande 7.",
+   "ref": "mp:c1",
+   "action": {
+    "module_id": "pilotage",
+    "action_id": "commander_mp",
+    "values": {
+     "offer": "o2",
+     "pallets": 1
+    }
+   }
+  },
+  {
+   "id": "reorder:c2",
+   "level": "warning",
+   "department_id": "stock_mp",
+   "module_id": "pilotage",
+   "text": "Matière : 6 palettes en stock, 0 en commande, point de commande 7.",
+   "ref": "mp:c2",
+   "action": {
+    "module_id": "pilotage",
+    "action_id": "commander_mp",
+    "values": {
+     "offer": "o10",
+     "pallets": 1
+    }
+   }
+  },
+  {
+   "id": "reorder:c3",
+   "level": "warning",
+   "department_id": "stock_mp",
+   "module_id": "pilotage",
+   "text": "Matière : 5 palettes en stock, 0 en commande, point de commande 6.",
+   "ref": "mp:c3",
+   "action": {
+    "module_id": "pilotage",
+    "action_id": "commander_mp",
+    "values": {
+     "offer": "o18",
+     "pallets": 2
+    }
+   }
+  }
+ ]
+}

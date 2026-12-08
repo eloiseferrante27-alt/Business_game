@@ -1,0 +1,88 @@
+{
+ "params": {
+  "pack": "usine",
+  "theme": "automobile",
+  "modules": [
+   "pilotage"
+  ],
+  "extra_agents": [],
+  "agent_tone": "mixte",
+  "difficulty": "decouverte",
+  "weeks": 10,
+  "events": "rares",
+  "products": 1,
+  "options": {
+   "lines": 3
+  },
+  "company_name": null,
+  "players_min": 2,
+  "players_max": 6,
+  "seed": 505,
+  "tunings": {},
+  "event_plan": [],
+  "network": {
+   "fournisseur_economique": "national"
+  },
+  "suppliers": 5,
+  "clients": 2,
+  "buildings": null,
+  "ambiance": null,
+  "world_plan": []
+ },
+ "fallback": false,
+ "reasons": [],
+ "attempts": 1,
+ "unmet": [],
+ "model": "qwen2.5:3b",
+ "prompt_version": 6,
+ "prompt_tokens": 1321,
+ "completion_tokens": 196,
+ "duration_ms": 2469,
+ "load_ms": 11,
+ "brief_sha256": "21dc03f0c39b75ea0f90a5d2b001d566976593031046b5705db953da78cdb370",
+ "essais": [
+  {
+   "params": {
+    "pack": "usine",
+    "theme": "automobile",
+    "modules": [
+     "pilotage"
+    ],
+    "extra_agents": [],
+    "agent_tone": "mixte",
+    "difficulty": "decouverte",
+    "weeks": 10,
+    "events": "rares",
+    "products": 1,
+    "options": {
+     "lines": 3
+    },
+    "company_name": null,
+    "players_min": 2,
+    "players_max": 6,
+    "seed": 505,
+    "tunings": {},
+    "event_plan": [],
+    "network": {
+     "fournisseur_economique": "national"
+    },
+    "suppliers": 5,
+    "clients": 2,
+    "buildings": null,
+    "ambiance": null,
+    "world_plan": []
+   },
+   "fallback": false,
+   "reasons": [],
+   "attempts": 1,
+   "unmet": [],
+   "model": "qwen2.5:3b",
+   "prompt_version": 6,
+   "prompt_tokens": 1321,
+   "completion_tokens": 196,
+   "duration_ms": 2469,
+   "load_ms": 11,
+   "brief_sha256": "21dc03f0c39b75ea0f90a5d2b001d566976593031046b5705db953da78cdb370"
+  }
+ ]
+}

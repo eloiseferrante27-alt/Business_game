@@ -1,0 +1,37 @@
+{
+ "sections": {
+  "domain": "ia",
+  "concept": "ia",
+  "world": "repli",
+  "cast": "ia",
+  "journey": "ia"
+ },
+ "stages_ms": {
+  "domaine": 1623,
+  "concept": 3259,
+  "simulation": 675,
+  "monde": 4634,
+  "personnages": 489,
+  "parcours": 9126,
+  "controle": 539
+ },
+ "unmet": [],
+ "reasons": [
+  "design.world tentative 1 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+  "design.world tentative 2 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+  "design.world tentative 3 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+  "design.world : repli après 3 tentatives"
+ ],
+ "warnings": [
+  "objectif o1 : indicateur remplacé par dso",
+  "objectif o3 : indicateur remplacé par dso",
+  "objectif o4 : indicateur remplacé par dso",
+  "design.fact_check non activée : les textes conçus ne sont pas relus par le modèle"
+ ],
+ "attempts": 7,
+ "model": "qwen2.5:3b",
+ "tokens": 6751,
+ "duration_ms": 20348,
+ "pack": "finance_entreprise",
+ "fallback": false
+}

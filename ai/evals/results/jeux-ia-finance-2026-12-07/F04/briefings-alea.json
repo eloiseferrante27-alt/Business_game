@@ -1,0 +1,148 @@
+{
+ "week": 2,
+ "event": {
+  "id": "commande_exceptionnelle",
+  "title": "Commandes exceptionnelles du client",
+  "description": "Le client commande 15 % de plus cette semaine : plus de ventes, donc plus de créances à financer."
+ },
+ "briefings": {
+  "agent_fournisseur": {
+   "facts": [
+    "Cette semaine, commandes exceptionnelles du client : le client commande 15 % de plus cette semaine : plus de ventes, donc plus de créances à financer.",
+    "1 commande(s) de matière en route, soit 6 palettes.",
+    "Des palettes ont été refusées au contrôle la semaine passée : réclamation à traiter."
+   ],
+   "urgent": true,
+   "line": "Il faut agir : Cette semaine, commandes exceptionnelles du client : le client commande 15 % de plus cette semaine : plus de ventes, donc plus de créances à financer."
+  },
+  "agent_reception": {
+   "facts": [
+    "120 produits de matière mis en quarantaine : palettes non conformes.",
+    "Semaine passée : 2 camion(s) déchargé(s), 8 palettes.",
+    "Prochaine livraison attendue dans 1 jour(s)."
+   ],
+   "urgent": true,
+   "line": "Attention : 120 produits de matière mis en quarantaine : palettes non conformes."
+  },
+  "agent_stock_mp": {
+   "facts": [
+    "La ligne a été arrêtée 27 minutes faute de matière.",
+    "Magasin : 4 palettes sur 24 places, 14 libres une fois comptées les 6 en commande."
+   ],
+   "urgent": true,
+   "line": "Il faut agir : La ligne a été arrêtée 27 minutes faute de matière."
+  },
+  "agent_production": {
+   "facts": [
+    "Ligne 1 : 17,4 bons par heure mesurés pour 15,8 attendus.",
+    "1 ordre(s) de fabrication ouvert(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_qualite": {
+   "facts": [
+    "Semaine passée : 715 produits contrôlés, 85 rebuts."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_emballage": {
+   "facts": [
+    "Semaine passée : 157 cartons et 26 palettes.",
+    "Entrepôt PF : 6 palettes sur 20."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_maintenance": {
+   "facts": [
+    "M1 · Poinçonnage a perdu 63 minutes en panne.",
+    "Semaine passée : 1 panne(s) au total.",
+    "M3 · Soudage des renforts : 0 panne(s) depuis le début, 1 attendue(s) sans entretien d'après son MTBF.",
+    "Pièces de rechange en stock : M1 · Poinçonnage 3 ; M2 · Pliage 3 ; M3 · Soudage des renforts 3 ; M4 · Montage des crochets 2.",
+    "Préventif : 1 fait(s), 0 non fait(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_pilotage": {
+   "facts": [
+    "0 commande(s) ouverte(s), dont 0 en retard.",
+    "OTIF à 100 % (objectif 95 %), TRS à 87 % (objectif 80 %)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_entrepot_pf": {
+   "facts": [
+    "6 palettes en stock sur 20 places."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_client": {
+   "facts": [
+    "0 commande(s) attendue(s) chez nous."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_comptabilite": {
+   "facts": [
+    "1 facture(s) client à encaisser, 19 040 €.",
+    "DSO à 7 jours, DPO à 7 jours."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_bureau_daf": {
+   "facts": [
+    "Trésorerie de 10 787 €, trésorerie nette de 10 787 €.",
+    "BFR de 6,4 jours de CA, DSO de 7 jours, DPO de 7 jours.",
+    "Coût net du financement cumulé : 0 €.",
+    "Dossier « Modernisation du poste de soudage » : 15 000 € à investir, VAN de 4 964 € à 8 % ; Dossier « Découpe plus rapide » : 12 000 € à investir, VAN de 3 971 € à 8 %."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_banque": {
+   "facts": [
+    "Découvert autorisé de 4 000 €, utilisé à hauteur de 0 €.",
+    "Agios cumulés : 0 €.",
+    "Offres de crédit : Crédit de trésorerie à 3 mois à un taux nominal de 3,83 % par an, jusqu'à 59 000 € sur 12 semaines ; Prêt d'équipement sur 5 ans à un taux nominal de 3,72 % par an, jusqu'à 15 000 € sur 260 semaines."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_direction": {
+   "facts": [
+    "Cette semaine, commandes exceptionnelles du client : le client commande 15 % de plus cette semaine : plus de ventes, donc plus de créances à financer.",
+    "Il reste 11 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 54 700 €."
+   ],
+   "urgent": true,
+   "line": "Il faut agir : Cette semaine, commandes exceptionnelles du client : le client commande 15 % de plus cette semaine : plus de ventes, donc plus de créances à financer."
+  }
+ },
+ "alerts": [
+  {
+   "id": "starved:l1",
+   "level": "critical",
+   "department_id": "stock_mp",
+   "module_id": null,
+   "text": "Ligne 1 arrêtée 27 min faute de matière.",
+   "ref": "line:l1",
+   "action": null
+  },
+  {
+   "id": "event:commande_exceptionnelle",
+   "level": "info",
+   "department_id": null,
+   "module_id": null,
+   "text": "Aléa annoncé pour la semaine qui vient : Commandes exceptionnelles du client.",
+   "ref": null,
+   "action": null
+  }
+ ],
+ "forced": false
+}

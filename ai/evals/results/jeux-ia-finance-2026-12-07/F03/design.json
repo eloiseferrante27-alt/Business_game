@@ -1,0 +1,37 @@
+{
+ "sections": {
+  "domain": "ia",
+  "concept": "ia",
+  "world": "repli",
+  "cast": "ia",
+  "journey": "ia"
+ },
+ "stages_ms": {
+  "domaine": 860,
+  "concept": 2917,
+  "simulation": 936,
+  "monde": 4696,
+  "personnages": 7921,
+  "parcours": 4948,
+  "controle": 780
+ },
+ "unmet": [
+  "La comptabilité et la finance ne sont pas simulées dans cette usine."
+ ],
+ "reasons": [
+  "design.world tentative 1 : plan du monde : reception et quai dans deux bâtiments (règle together) | plan du monde : entrepot_pf et quai dans deux bâtiments (règle together)",
+  "design.world tentative 2 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+  "design.world tentative 3 : plan du monde : reception et quai dans deux bâtiments (règle together) | plan du monde : entrepot_pf et quai dans deux bâtiments (règle together)",
+  "design.world : repli après 3 tentatives"
+ ],
+ "warnings": [
+  "objectif o1 : indicateur remplacé par dso",
+  "design.fact_check non activée : les textes conçus ne sont pas relus par le modèle"
+ ],
+ "attempts": 7,
+ "model": "qwen2.5:3b",
+ "tokens": 6813,
+ "duration_ms": 23062,
+ "pack": "finance_entreprise",
+ "fallback": false
+}

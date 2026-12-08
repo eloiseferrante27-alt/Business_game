@@ -208,6 +208,14 @@ def test_clean_unmet_drops_played_modules_and_adds_scope() -> None:
     assert clean_unmet([], "Une usine d'acier.", params, pack) == []
 
 
+def test_clean_unmet_finance_scope_depends_on_the_pack() -> None:
+    brief = "Une entreprise qui suit sa finance et sa comptabilité."
+    usine = GameParams.model_validate(default_params("usine"))
+    assert any("finance" in u for u in clean_unmet([], brief, usine, load_pack("usine")))
+    fin = GameParams.model_validate(default_params("finance_entreprise"))
+    assert not any("finance" in u for u in clean_unmet([], brief, fin, load_pack("finance_entreprise")))
+
+
 async def test_stubborn_model_cannot_repeat_current_enum_value() -> None:
     same = GOOD | {"agent_tone": "mixte"}
     llm, client = _llm(same, GOOD | {"agent_tone": "exigeant"})

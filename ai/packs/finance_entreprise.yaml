@@ -250,15 +250,16 @@ game_rules:
       Chaque vente expédiée devient une facture payable à {customer_terms_days:g} jours ; chaque livraison de matière,
       une dette payable à {supplier_terms_days:g} jours.
     citation: >-
-      Code de commerce L441-10, I : délai convenu de 60 jours au plus après la date d'émission de la facture (fiche
-      code-commerce-l441-10-d441-5-delais-paiement).
+      Fiche code-commerce-l441-10-d441-5-delais-paiement : Code de commerce L441-10, I, délai convenu de 60 jours au
+      plus après la date d'émission de la facture.
   - id: penalites
     text: >-
       Une facture payée en retard porte des pénalités au taux annuel de {late_penalty_pct} %, comptées par jour sur
       365 jours, plus une indemnité forfaitaire de {recovery_fee} €.
     citation: >-
-      Code de commerce L441-10, II et D441-5 ; taux BCE + 10 points au 2e semestre 2026 (service-public.fr F23211) ;
-      base 365 : convention du jeu (directive 2011/7/UE : intérêts simples par jour).
+      Fiche code-commerce-l441-10-d441-5-delais-paiement : Code de commerce L441-10, II et D441-5 ; taux BCE + 10
+      points au 2e semestre 2026 (service-public.fr F23211) ; base 365 : convention du jeu (directive 2011/7/UE :
+      intérêts simples par jour).
   - id: relance
     text: >-
       Une facture client en retard non relancée est payée {customer_late_weeks:g} semaines après son échéance ;
@@ -272,8 +273,8 @@ game_rules:
       Les taux des crédits sont des taux nominaux annuels proportionnels : les intérêts de la semaine valent le
       capital fois le taux annuel divisé par 52.
     citation: >-
-      Code de la consommation R314-2 : taux annuel proportionnel au taux de période pour le crédit professionnel
-      (fiche code-consommation-r314-2-teg-credits-professionnels).
+      Fiche code-consommation-r314-2-teg-credits-professionnels : Code de la consommation R314-2, taux annuel
+      proportionnel au taux de période pour le crédit professionnel.
   # Règle du pilote de la finance (game-designer, 30/11 ; codée par moteur-jeu le 30/11 dans finance.pilot(spec,
   # state, played, weekly_costs, mp), le `last` de la semaine w - 1 étant transmis), au début de la semaine w, sur
   # l'état d'avant la simulation ; C = coûts payés comptant et M = matière de la semaine w - 1 (rien
@@ -565,14 +566,14 @@ values:
     unit: € par an et par ligne
     status: calibre
     note: >-
-      Estimation du dossier : moins de rebuts au goulot (taux de défaut x 0,3) et moins de pannes (MTBF x 1,5),
-      soit environ 2 % de matière en moins (environ 100 € par semaine et par ligne en équilibré). VAN du dossier
-      à 8 % sur 5 ans : -15 000 + 5 000 x 3,99271 = 4 963,55 €. Flux à remesurer par moteur-jeu (voir mesures).
-      Chiffre de jeu, dérivé des effets du dossier sur l'usine simulée, pas d'une donnée réelle (30/11).
-      Mesure de l'audit D3 (07/12, débrief réel, équilibré, 2 lignes, investi en semaine 2, graines 5 à 8) : flux
-      mesuré 29 515 à 45 469 € par an pour 2 lignes, soit 3 à 4,5 fois le flux du dossier (10 000 €) ; VAN mesurée
-      87 846 à 151 544 € pour 9 927,10 € prévus. Le « 2 % de matière, 100 € par semaine » ci-dessus ne tient pas :
-      flux du dossier à recaler ou écart à expliquer au débrief (liste-a-signer-d3.md, point D3-4).
+      Estimation du dossier : moins de rebuts au goulot (taux de défaut x 0,3) et moins de pannes (MTBF x 1,5).
+      VAN du dossier à 8 % sur 5 ans : -15 000 + 5 000 x 3,99271 = 4 963,55 €. Chiffre de jeu, dérivé des effets
+      du dossier sur l'usine simulée, pas d'une donnée réelle (30/11). Mesure de l'audit D3, refaite le 07/12 après
+      la correction de la variation de stock (factory_game._replay_margins ; investi en semaine 2, 12 semaines,
+      graines 5 à 8) : équilibré 5 366 à 7 670 € par an à 1 ligne, 8 798 à 22 630 € à 2 lignes (10 000 € au
+      dossier) ; découverte 2 808 à 7 800 € (pannes plus rares) ; expert 8 195 à 54 569 € (pannes plus fréquentes,
+      le MTBF x 1,5 y vaut plus). Le dossier vaut pour le niveau équilibré ; le débrief dit que l'écart mesuré sur
+      quelques semaines dépend des pannes tirées au sort (liste-a-signer-d3.md, D3-4).
   finance.dossier_decoupe.capex:
     value: 12000
     unit: € par ligne
@@ -591,9 +592,10 @@ values:
       Flux annoncé par le dossier (« 30 % de capacité en plus sur la découpe ») : VAN de dossier
       -12 000 + 4 000 x 3,99271 = 3 970,84 €, positive. Piège voulu : m1 n'est pas le goulot et l'usine est
       limitée par la demande ; le flux mesuré attendu est nul (notion goulot du pack usine). Le débrief compare.
-      Mesure de l'audit D3 (07/12, mêmes conditions que dossier_soudage.flux) : flux mesuré 2 865 à 7 160 € par an
-      pour 2 lignes (8 000 € au dossier), non nul ; VAN mesurée -12 560 € à 3 graines sur 4, +4 589 € à la graine 8.
-      Le piège tient le plus souvent, pas toujours : « attendu nul » est à lire « bien plus faible que le dossier ».
+      Mesure de l'audit D3, refaite le 07/12 (mêmes conditions que dossier_soudage.flux) : équilibré, 2 lignes,
+      998 à 7 160 € par an (8 000 € au dossier), VAN mesurée -20 014 à +4 589 €, négative à 3 graines sur 4 ; sur
+      36 cas (1 à 3 lignes, 3 niveaux) la VAN mesurée est négative 30 fois. Le piège tient le plus souvent, pas
+      toujours : « attendu nul » est à lire « bien plus faible que le dossier ».
   # --- Organisation, monde, partie -----------------------------------------------------------------------------
   finance.duree_partie:
     status: calibre
@@ -1126,7 +1128,7 @@ tools:
 
 tutorial:
   - {id: indicateurs, title: Vos indicateurs, anchor: "panel:bandeau_finance",
-     text: "Le bandeau montre la trésorerie nette, le DSO, le DPO et les agios face à leur cible."}
+     text: "Le bandeau montre la trésorerie nette, le DSO, le coût net du financement et les jours sans matière face à leur cible, puis le DPO et les agios."}
   - {id: factures, title: Les factures clients, anchor: "station:poste_clients",
      text: "Chaque vente expédiée devient une facture payée à l'échéance ; une facture en retard se relance ici."}
   - {id: banque, title: La banque, anchor: "dept:banque",

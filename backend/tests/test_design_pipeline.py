@@ -86,6 +86,15 @@ def test_complete_world_puts_an_omitted_department_in_the_first_accepting_buildi
     GameParams(**(params() | fields))
 
 
+def test_complete_world_gives_an_empty_building_a_department_instead_of_dropping_it() -> None:  # D3-8
+    raw = {"ambiance": "zone_industrielle", "buildings": [
+        {"archetype": "hall_production", "department_ids": INTERIOR},
+        {"archetype": "entrepot", "department_ids": []},
+    ]}  # fmt: skip
+    fields, errors = dp.complete_world(raw, USINE, params(buildings=2))
+    assert errors == [] and fields["buildings"] == 2 and all(b["department_ids"] for b in fields["world_plan"])
+
+
 def test_complete_world_reports_a_refused_plan() -> None:
     raw = two_buildings()
     raw["buildings"][1]["archetype"] = "hall_production"  # archétype en double

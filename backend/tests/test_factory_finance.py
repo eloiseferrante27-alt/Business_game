@@ -353,6 +353,7 @@ def test_direction_facts_say_cash_wcr_costs_and_the_npv_of_each_file(played_game
     facts = _facts_of(spec, state, "finance_direction")
     _no_dotted_decimal(facts)
     assert facts[0].startswith("Trésorerie de ") and any("BFR de " in f and "DSO" in f for f in facts)
+    assert any(f.startswith("Coût net du financement") for f in facts)  # D3-10
     dossier = engine.public_state(spec, state)["finance"]["dossiers"][0]
     assert any(f"Dossier « {dossier['label']} »" in f and engine.money(dossier["npv"]) in f for f in facts)
     state["cash"] = -spec["finance"]["overdraft_limit"] * 0.9
@@ -373,6 +374,7 @@ def test_bank_facts_say_overdraft_agios_offers_and_loans(played_game) -> None:
         for f in facts
     )
     assert any("Capital restant dû" in f and "5 000 €" in f for f in facts)
+    assert any("taux nominal" in f for f in facts)  # D3-10
     agent = next(a for a in spec["agents"] if a.get("facts") == "finance_banque")
     assert engine.public_state(spec, state)["briefings"][agent["id"]]["urgent"] is False
     state["cash"] = -spec["finance"]["overdraft_limit"] - 1

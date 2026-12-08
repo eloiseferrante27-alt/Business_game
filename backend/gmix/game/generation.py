@@ -208,7 +208,7 @@ def apply_rules(spec: dict[str, Any], source: dict[str, Any], pilot: dict[str, f
     labels = CRITERION_LABELS | ({"stockouts": FACTORY_STOCKOUTS} if spec.get("factory") else {})
     candidates = {"otif": (t["otif"], ">="), "trs": (t["trs"], ">="), "stockouts": (t["stockouts"], "<="),
                   "cash": (t["cash_final"], ">=")}  # fmt: skip
-    wear = margins.get("breakdowns_avoided")  # D17 : seulement si maintenance jouée et >= 4 pannes attendues (pilote)
+    wear = margins.get("breakdowns_avoided")  # D17 : seulement si maintenance jouée et >= 3 pannes attendues (pilote)
     if wear and spec.get("factory") and any(m["id"] == "maintenance" for m in spec["modules"]):
         if factory_game.breakdowns_avoided(spec, _pilot_state(spec))[1] >= BREAKDOWNS_MIN:
             candidates["breakdowns_avoided"] = (wear["target"], ">=")
@@ -264,7 +264,7 @@ def unsourced(spec: dict[str, Any]) -> list[dict[str, Any]]:
 _AUTOPILOT_CACHE: dict[str, dict[str, Any]] = {}  # shortcut: en mémoire du processus, 8 entrées
 
 
-BREAKDOWNS_MIN = 4  # pannes attendues au goulot (pilote) en dessous desquelles D17 ne s'applique pas
+BREAKDOWNS_MIN = 3  # pannes attendues au goulot (pilote) sous lesquelles D17 ne s'applique pas (D3-6 : 4 -> 3)
 PASSIVE_WINS_WARNING = (
     "Attention : un joueur qui ne fait rien atteint les objectifs de ce jeu (le pilotage tourne en automatique). "
     "Ajoutez le module Pilotage ou durcissez les objectifs."

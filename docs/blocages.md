@@ -82,7 +82,11 @@ Restes de D2 (30/11) :
 | Investissement | les écarts de VAN viennent surtout du financement, pas du flux du dossier |
 | Passif | tient parfois la cible de trésorerie nette ; c'est le critère des ruptures qui le fait échouer |
 | Bucket `gmix-knowledge` | 10 anciennes versions de fiches archivées, en attente de la décision de l'utilisateur |
-| D3 | audit de la finance à faire avant de signer le domaine |
+| D3 (audit finance, `docs/audits/liste-a-signer-d3.md`, 08/12) | ouvert ; D3-1 à D3-6 et D3-8 à D3-10 corrigés et vérifiés. La finance reste réservée à l'admin (`audit: a_signer`) dans la Première version |
+| D3-11 (bloquant) | pack finance : un joueur passif gagne, dans 60 parties sur 240 en découverte, et toujours quand seuls `fournisseurs` ou `investissement` sont joués |
+| D3-13 (bloquant) | F03 en découverte : le pilote n'obtient qu'un partiel sur le DSO (paramètres choisis par le modèle) |
+| D3-7 (non bloquant) | la VAN n'est pas reliée au module `investissement` |
+| D3-12 (non bloquant) | faux échec de C1 sur J09 (somme 125 + 48 + 50) |
 
 Incident du 30/11 (corrigé) : un contrôle de devops a interrogé la base `gmix` au lieu de `gmix_romain` (adresse écrite à la main ou autre interpréteur) et en a conclu à tort qu'aucune fiche de la finance n'était en base, en supprimant des objets du stockage. Corrigé par la règle ajoutée à `devops` et `qa-reviewer` (passer par `gmix.settings.get_settings()`, citer la base, vérifier `POSTGRES_DB` avant toute suppression) et par l'avertissement de `settings.py` si le `.env` du dépôt est introuvable (test `test_settings_env.py`).
 

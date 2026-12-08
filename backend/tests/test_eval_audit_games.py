@@ -58,6 +58,14 @@ def test_trace_numbers_reads_french_decimal_in_debrief_and_wear() -> None:
     }
 
 
+def test_trace_numbers_d3_9_sum_of_a_series_and_negative_sign() -> None:
+    lines = ["Les 3 lignes ont été arrêtées 143 minutes au total.", "Trésorerie : -37 500 €."]
+    stops = {"lines": {"A": {"stockout_min": 100.0}, "B": {"stockout_min": 42.86}, "C": {"stockout_min": 0}}}
+    found, missing, _ = trace_numbers(lines, {"rapport": [stops], "etat": {"cash": -37500}})
+    by = {r["nombre"]: r["chemin"] for r in found}
+    assert not missing and by["143"] == "somme(rapport[0].lines.*.stockout_min)" and by["37500"] == "etat.cash"
+
+
 def test_trace_numbers_d8_no_coincidence() -> None:
     sources = {
         "spec": {"world": {"objects": [{"cell": [18, 7]}]}, "version": 30, "meta": {"players": 50}, "rate": 0.3},

@@ -456,7 +456,7 @@ criteria:
       pilote (generation.py), donc tout coût nouveau du pilote (pièces, possession) déplace la cible, le critère et
       le texte de game_rules.objectifs ; 6 références sur 12 changées le 28/11/2026, attendu. Le recomplètement des
       pièces est corrigé depuis (maintenance.pieces.niveau_service) : références régénérées le 28/11 après ce correctif.
-  # D17 (audit T0, docs/audits/liste-a-signer.md), lu par generation.apply_rules (BREAKDOWNS_MIN = 4).
+  # D17 (audit T0, docs/audits/liste-a-signer.md), lu par generation.apply_rules (BREAKDOWNS_MIN = 3).
   breakdowns_avoided:
     label: Pannes évitées au goulot
     op: ">="

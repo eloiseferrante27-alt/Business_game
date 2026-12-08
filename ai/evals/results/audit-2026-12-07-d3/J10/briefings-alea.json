@@ -1,0 +1,114 @@
+{
+ "week": 2,
+ "event": {
+  "id": "retard_transport",
+  "title": "Perturbations routières",
+  "description": "Travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+ },
+ "briefings": {
+  "agent_fournisseur": {
+   "facts": [
+    "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière.",
+    "2 commande(s) de matière en route, soit 11 palettes."
+   ],
+   "urgent": true,
+   "line": "Vite : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+  },
+  "agent_reception": {
+   "facts": [
+    "Semaine passée : 4 camion(s) déchargé(s), 20 palettes.",
+    "Les camions ont attendu un quai 35 minutes en tout.",
+    "Prochaine livraison attendue dans 1 jour(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_stock_mp": {
+   "facts": [
+    "Magasin : 10 palettes sur 24 places, 3 libres une fois comptées les 11 en commande."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_production": {
+   "facts": [
+    "Ligne 1 : 17,6 bons par heure mesurés pour 16 attendus.",
+    "Ligne 2 : 17,7 bons par heure mesurés pour 16 attendus.",
+    "Ligne 3 : 16,6 bons par heure mesurés pour 16 attendus.",
+    "3 ordre(s) de fabrication ouvert(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_qualite": {
+   "facts": [
+    "Semaine passée : 2 119 produits contrôlés, 247 rebuts."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_emballage": {
+   "facts": [
+    "72 produits bons attendent d'être emballés.",
+    "Semaine passée : 450 cartons et 74 palettes.",
+    "Entrepôt PF : 9 palettes sur 20."
+   ],
+   "urgent": true,
+   "line": "Attention : 72 produits bons attendent d'être emballés."
+  },
+  "agent_maintenance": {
+   "facts": [
+    "M3 · Soudage des équerres a perdu 126 minutes en panne.",
+    "Semaine passée : 3 panne(s) au total.",
+    "M3 · Soudage des équerres (3 lignes) : 2 panne(s) depuis le début, 1,2 attendue(s) sans entretien d'après son MTBF.",
+    "Pièces de rechange en stock : M1 · Découpe laser 3 ; M2 · Pliage 3 ; M3 · Soudage des équerres 3 ; M4 · Ébavurage et perçage 2.",
+    "Préventif : 3 fait(s), 0 non fait(s)."
+   ],
+   "urgent": true,
+   "line": "Vite : M3 · Soudage des équerres a perdu 126 minutes en panne."
+  },
+  "agent_pilotage": {
+   "facts": [
+    "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière.",
+    "0 commande(s) ouverte(s), dont 0 en retard.",
+    "OTIF à 100 % (objectif 95 %), TRS à 86 % (objectif 80 %)."
+   ],
+   "urgent": true,
+   "line": "Il faut agir : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+  },
+  "agent_entrepot_pf": {
+   "facts": [
+    "9 palettes en stock sur 20 places."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_client": {
+   "facts": [
+    "0 commande(s) attendue(s) chez nous."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_direction": {
+   "facts": [
+    "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière.",
+    "Il reste 11 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 195 400 €."
+   ],
+   "urgent": true,
+   "line": "Il faut agir : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+  }
+ },
+ "alerts": [
+  {
+   "id": "event:retard_transport",
+   "level": "info",
+   "department_id": null,
+   "module_id": null,
+   "text": "Aléa annoncé pour la semaine qui vient : Perturbations routières.",
+   "ref": null,
+   "action": null
+  }
+ ],
+ "forced": false
+}

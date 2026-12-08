@@ -183,6 +183,19 @@ def complete_world(
                                               for x in r.get("blocks", [])}), None)  # fmt: skip
         if home is not None:
             home["department_ids"].append(d)
+    for b in plan:  # D3-8 : un bâtiment vide reçoit un département du plus chargé (si son archétype l'accepte)
+        accepted = {x for r in kinds.get(b["archetype"], {}).get("rooms", {}).values() for x in r.get("blocks", [])}
+        full = max(plan, key=lambda p: len(p["department_ids"]))
+        cands = [d for d in reversed(full["department_ids"]) if d in accepted][: len(full["department_ids"]) - 1]
+        for n in range(1, len(cands) + 1) if not b["department_ids"] else ():  # plus petit lot valide
+            trial = [{**p, "department_ids": [d for d in p["department_ids"] if p is b or d not in cands[:n]]
+                      + (cands[:n] if p is b else [])} for p in plan]  # fmt: skip
+            try:
+                GameParams(**(params | {"world_plan": trial, "buildings": len(plan)}))
+            except ValueError:
+                continue
+            plan[:] = trial
+            break
     plan = [b for b in plan if b["department_ids"]]
     fields = {"world_plan": plan, "buildings": len(plan), "ambiance": raw.get("ambiance")}
     try:

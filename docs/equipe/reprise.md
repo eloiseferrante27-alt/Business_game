@@ -6,13 +6,13 @@ dans l'historique). Commandes à lancer en `.\Business_game-contribution_Romain\
 
 ## Pause du 07/12 : T9 et T10 en cours (remplace toute « Prochaine action » plus ancienne)
 
-Dernier commit f2c215b ; **tout ce qui suit n'est pas commité**. Dernier `test.ps1 -Fast` vert (1224 passés).
+T9 et T10 poussées en 6a88071 (08/12) ; le tableau ci-dessous date du 07/12.
 
 | Tranche | Fait | Reste |
 |---|---|---|
 | T9 (ADR 0013 annexe §10) | T9.0 référence ; T9.1 et T9.2a contrat (`spec.py` : `Design.cast`, `TrainerExcerpt.page`, `DesignOrigin.stages_ms`, section `monde`) et `gmix.game.design_pipeline` ; T9.2b tâches `design.*`, prompts, `factory.design` v6 ; T9.2c client ; T9.2d API (`POST /games/designs`, `packs` Kafka, `carry_over`, `page`) ; T9.3 `gmix.llm.design_team.run_design` ; T9.4 worker `generation` ; T9.6 parcours D | passe qa finale (`-Integration`, tous les `-Flow`, `-Tour`) ; commit et push. T9.5 faite : série V3, 11 structures sur 12, finance 4 sur 4, médiane 52 s, maximum 97 s (`ai/evals/results/design-variete-2026-12-07/`) |
-| T10 | `trs_oee` en RAG (36/38) ; D17 `breakdowns_avoided` (24/24 parties jouables) ; refus d'une partie que le passif gagnerait ; alertes `cash_negative` et `event` lues dans les packs ; `occupied_roles` retiré ; champs Clients et Bâtiments ; seuil OTIF dans le pack ; références T4b et T7 régénérées | D8 faite (`trace_numbers` : 0 coïncidence, avant 56 à 72 par jeu) ; `-Tour` final (EX-34) ; `little` et `kingman` (RAG), voir `docs/blocages.md`. **Mesures du 07/12 : qa en cours** |
-| Après (suite : D3, puis T11) | | D3 audit finance : signature par délégation de l'utilisateur, seulement si l'audit est sans défaut, avec la mention « signée par délégation de l'utilisateur » ; T11 export `G-mix.exe`, étiquette `v1.0.0`, push, `smoke` (U6) |
+| T10 | `trs_oee` en RAG (36/38) ; D17 `breakdowns_avoided` (24/24 parties jouables) ; refus d'une partie que le passif gagnerait ; alertes `cash_negative` et `event` lues dans les packs ; `occupied_roles` retiré ; champs Clients et Bâtiments ; seuil OTIF dans le pack ; références T4b et T7 régénérées | D8 faite (`trace_numbers` : 0 coïncidence, avant 56 à 72 par jeu) ; `-Tour` final (EX-34) ; `little` et `kingman` (RAG), voir `docs/blocages.md`. **Mesures qa du 07/12** : `-Integration` 1318 ; `-Flow` 824, usine 563, finance 654, `-Design` 100, `-Roles` 55 ; `-Tour` 264 écrans, 0 défaut ; `smoke` OK |
+| Après (état du 08/12) | T9 et T10 poussées (6a88071) | **Décision du 08/12 : Première version maintenant.** T11 en cours : export `G-mix.exe`, étiquette `v1.0.0`, push, `smoke` (U6). Finance réservée à l'admin (`audit: a_signer`). **D3 reste ouvert** : à reprendre D3-11 et D3-13 (bloquants), puis D3-7 et D3-12 ; la signature par délégation exige un audit sans défaut (voir `docs/blocages.md`) |
 
 Décisions : U4 (modèle 3b partout, 7b seulement à l'évaluation, tâche par tâche) ; U6 (étiquette `v1.0.0`, sans fusion).
 

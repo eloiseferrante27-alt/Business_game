@@ -187,6 +187,8 @@ def clean_unmet(unmet: list[str], brief: str, params: GameParams, pack: dict[str
     played = [w for m in params.modules for w in (m, pack["modules"][m]["title"].lower())]
     out = [u for u in unmet if not any(w in u.lower() for w in played)]
     for pattern, sentence in OUT_OF_SCOPE.items():
+        if "finance" in pattern and "finance" in pack:  # D3-5 : le pack finance simule la finance
+            continue
         if re.search(pattern, brief, re.I) and not any(re.search(pattern, u, re.I) for u in out):
             out.append(sentence)
     if TARGETS.search(brief):

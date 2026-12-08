@@ -149,9 +149,16 @@ def trace_numbers(
         ]
 
     def match(v: float, n: float, k: int) -> bool:
+        v = abs(v)  # numbers() lit « -37 500 » sans signe : un négatif se trace par sa valeur absolue
         return round(v, k) == n or (0 < v < 1 and round(v * 100, k) == n)
 
     strict, weak = pool(sources | {"pack": prose or {}}, False), pool({"pack": prose or {}}, True)
+    series: dict[tuple[str, str], list[float]] = {}  # D3-9 : somme d'une même série (même parent, même feuille)
+    for p, v in strict:
+        if p.count(".") >= 2:
+            head, _, leaf = p.rpartition(".")
+            series.setdefault((head.rpartition(".")[0], leaf), []).append(v)
+    sums = [(f"somme({h}.*.{leaf})", sum(vs)) for (h, leaf), vs in series.items() if len(vs) > 1]
     found, missing, small = [], [], []
     for line in lines:
         for token in sorted(numbers(line)):
@@ -160,6 +167,7 @@ def trace_numbers(
                 small.append({"nombre": token, "texte": line[:100]})
                 continue
             hit = [p for p, v in strict if match(v, n, k)]
+            hit = hit or [p for p, v in sums if match(v, n, k)]
             free = not hit and [p for p, v in weak if match(v, n, k)]
             paths = hit or free
             row = {"nombre": token, "chemin": paths[0] if paths else NOT_FOUND, "candidats": paths[:5],
