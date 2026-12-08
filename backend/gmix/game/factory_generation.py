@@ -12,6 +12,7 @@ import random
 from typing import Any
 
 from gmix.game import factory, layout
+from gmix.game.engine import GameRuleError
 from gmix.game.generation import _money, apply_rules, autopilot_check
 from gmix.game.spec import GameParams, SimSpec, _resolve_citations, load_pack
 
@@ -23,6 +24,8 @@ DEFAULT_LINES = 2
 
 def generate_factory(params: GameParams) -> dict[str, Any]:
     pack = copy.deepcopy(load_pack(params.pack))
+    if missing := [m for m in pack.get("required_modules", []) if m not in params.modules]:
+        raise GameRuleError(f"Modules obligatoires pour ce pack : {', '.join(missing)}.")
     seed = params.seed if params.seed is not None else random.SystemRandom().randrange(2**31)
     rng = random.Random(seed)
     level = dict(pack["difficulties"][params.difficulty])

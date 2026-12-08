@@ -188,7 +188,7 @@ Détail : docs/architecture.md, docs/kafka.md.
 | EX-39 | Variété mesurée | Série V : 12 briefs supply chain -> 8 structures distinctes au moins | à faire (ADR 0013, T9) : aujourd'hui le monde reste le même hall en U | ADR 0013 §3.3 |
 | EX-40 | Bâtiments et pièces, trajets calculés | 1 à 3 bâtiments, `travel_min` calculé entre pièces, `pack_coverage` 100 %, 45 images/s | fait (T5, 27/11) : `-Flow -NoLlm -Pack usine -Buildings 3` 530 vérifications ; rendu Godot 164 images/s au pire cas (3 bâtiments, vue d'ensemble) ; `pack_coverage` non rejoué à part | ADR 0013 §2, §6.7 |
 | EX-41 | Équipe d'agents de conception | Cinq tâches IA en série et un contrôle ; 3 min en médiane, 10 au plus | à faire (ADR 0013, T9) | ADR 0013 §3.2 |
-| EX-42 | Second domaine jouable et audité | Pack du second domaine (finance d'entreprise), `-Flow -Pack <slug>` vert, liste à signer signée | partiel (D2 faite le 30/11) : pack `finance_entreprise` jouable, `-Flow -Pack finance_entreprise` 647 vérifications ; pilote 4 objectifs sur 12/12 (découverte), 11/12 (équilibré), 5/12 (expert) ; `audit: a_signer`, liste non signée (D3) | ADR 0013 §6.2 |
+| EX-42 | Second domaine jouable et audité | Pack du second domaine (finance d'entreprise), `-Flow -Pack <slug>` vert, liste à signer signée | fait (D3 signé le 08/12, `audit: signe` ; D2 faite le 30/11) : pack `finance_entreprise` jouable, `-Flow -Pack finance_entreprise` 647 vérifications ; pilote 4 objectifs sur 12/12 (découverte), 11/12 (équilibré), 5/12 (expert) ; liste D3 signée | ADR 0013 §6.2 |
 
 Décompte au 2026-11-06 (EX-01 à EX-38, recompté sur le tableau) : 38 attentes ; fait 15, partiel 17, à faire 4, à trancher 2. Ajoutées le 21/11 : EX-39 à EX-42, toutes « à faire » (ADR 0013) ; le décompte des états n'est pas refait.
 

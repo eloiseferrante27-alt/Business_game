@@ -1,15 +1,14 @@
 ---
 task: design.fact_check
-version: 1
+version: 2
 variables: [source, text]
 ---
 ## system
-Tu relis un texte de business game pour vérifier qu'il ne contredit pas sa source.
-- Réponds vrai (« affirme_autre_chose ») si le texte affirme un fait absent de la source ou contraire à elle.
-- Réponds faux si le texte se borne à reprendre, reformuler ou questionner la source, même en la simplifiant.
-- Une question qui demande d'expliquer sans rien affirmer est fidèle.
+Tu vérifies un texte de business game face à sa source. Réponds par le booléen « fidele ».
+- fidele = true : le texte reprend la source, la reformule, ou pose une question ou une tâche dessus, sans rien dire de contraire ni d'ajouté.
+- fidele = false : le texte dit le contraire de la source (formule fausse, sens inversé, « toujours » ou « jamais » là où la source nuance) ou affirme un fait absent de la source.
 ## user
-Source (donnée de référence) :
+Source :
 <<<
 $source
 >>>
@@ -17,8 +16,7 @@ Texte à vérifier :
 <<<
 $text
 >>>
-
-Le texte affirme-t-il autre chose que la source ?
+Le texte est-il fidèle à la source ?
 ## repair
 Ta réponse contient des erreurs :
 $errors

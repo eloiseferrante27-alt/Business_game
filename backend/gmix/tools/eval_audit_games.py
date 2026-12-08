@@ -7,6 +7,7 @@ Une erreur Ollama (mémoire, modèle absent) arrête l'outil avec le message exa
 
 import argparse
 import asyncio
+import itertools
 import json
 import re
 import statistics
@@ -159,6 +160,20 @@ def trace_numbers(
             head, _, leaf = p.rpartition(".")
             series.setdefault((head.rpartition(".")[0], leaf), []).append(v)
     sums = [(f"somme({h}.*.{leaf})", sum(vs)) for (h, leaf), vs in series.items() if len(vs) > 1]
+    # D3-12 : somme de 2 à 3 feuilles entières d'une même racine (`vue`, `rapport[i]`), en dernier recours
+    roots: dict[str, list[tuple[str, float]]] = {}
+    for p, v in strict:
+        if v == int(v) and v > 0 and p.startswith(("vue", "rapport")):
+            roots.setdefault(p.split(".")[0], []).append((p, v))
+
+    def week_sum(n: float) -> list[str]:
+        for leaves_ in roots.values():
+            for r in (2, 3):
+                for combo in itertools.combinations(leaves_[:60], r):
+                    if sum(v for _, v in combo) == n:
+                        return [f"somme({' + '.join(p for p, _ in combo)})"]
+        return []
+
     found, missing, small = [], [], []
     for line in lines:
         for token in sorted(numbers(line)):
@@ -168,6 +183,7 @@ def trace_numbers(
                 continue
             hit = [p for p, v in strict if match(v, n, k)]
             hit = hit or [p for p, v in sums if match(v, n, k)]
+            hit = hit or (week_sum(n) if k == 0 else [])
             free = not hit and [p for p, v in weak if match(v, n, k)]
             paths = hit or free
             row = {"nombre": token, "chemin": paths[0] if paths else NOT_FOUND, "candidats": paths[:5],

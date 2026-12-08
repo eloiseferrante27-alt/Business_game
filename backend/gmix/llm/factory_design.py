@@ -29,8 +29,14 @@ LATE = re.compile(r"derni[èe]res? semaines?", re.I)  # note « aléas dans les 
 OUT_OF_SCOPE = {
     r"marketing|publicit|r[ée]seaux sociaux|campagnes?": "Le marketing n'est pas simulé dans cette usine.",
     r"recrut|ressources humaines|RH": "Les ressources humaines ne sont pas simulées dans cette usine.",
-    r"comptabilit|finance": "La comptabilité et la finance ne sont pas simulées dans cette usine.",
+    r"comptabilit|finance|VAN|valeur actuelle nette|TRI|d[ée]lai de r[ée]cup[ée]ration": (
+        "La comptabilité et la finance ne sont pas simulées dans cette usine."
+    ),
 }
+INVEST = re.compile(
+    r"VAN|valeur actuelle nette|TRI|d[ée]lai de r[ée]cup[ée]ration|taux de rendement|arbitr\w* entre .*investissement",
+    re.I,
+)
 TARGETS = re.compile(r"\d\s*(?:%|€|euros?)", re.I)
 TARGETS_UNMET = "Les cibles chiffrées de la demande sont fixées par le pack, pas par la demande."
 
@@ -167,6 +173,11 @@ def _params_from(
     chosen = {k: data[k] for k in ("theme", "modules", "extra_agents", "agent_tone", "difficulty", "weeks", "events",
                                    "event_plan", "network") if k in data}  # fmt: skip
     chosen |= {k: data[k] for k in _scale(pack) if k in data}
+    if "modules" in chosen and "modules" not in keep:  # modules obligatoires du pack ajoutés d'office
+        chosen["modules"] = [
+            *chosen["modules"],
+            *(m for m in pack.get("required_modules", []) if m not in chosen["modules"]),
+        ]
     return GameParams.model_validate(
         {**base, **chosen, "options": options, "tunings": tunings, "seed": seed, **keep}
     )  # keep l'emporte
@@ -194,6 +205,19 @@ def clean_unmet(unmet: list[str], brief: str, params: GameParams, pack: dict[str
     if TARGETS.search(brief):
         out.append(TARGETS_UNMET)
     return out[: MAX_UNMET + 1]
+
+
+def _with_investment(params: GameParams, brief: str, pack: dict[str, Any], keep: dict[str, Any]) -> GameParams:
+    """D3-7 : une demande de VAN, de rendement ou de délai de récupération joue le module `investissement` (le 3b
+    l'oublie ; ni le prompt, plafonné à 300 jetons, ni `keep` ne le permettent). Sans effet si le pack n'en a pas."""
+    if "investissement" not in pack["modules"] or "modules" in keep or "investissement" in params.modules:
+        return params
+    if not INVEST.search(brief):
+        return params
+    try:
+        return GameParams.model_validate(params.model_dump() | {"modules": [*params.modules, "investissement"]})
+    except ValidationError:
+        return params
 
 
 def _errors(
@@ -287,6 +311,7 @@ async def design_factory(
                     out.reasons.append("brief hors sujet (usine, chaîne logistique) : paramètres par défaut")
                     out.unmet = [u for u in result.data.get("unmet", []) if not forbidden_in_text(u)]
                     return finish(None)
+                params = _with_investment(params, brief, pack, keep)
                 out.unmet = clean_unmet(list(result.data.get("unmet", [])), brief, params, pack)
                 return finish(params)
         out.reasons.append(f"tentative {attempt + 1} : " + " | ".join(errors))

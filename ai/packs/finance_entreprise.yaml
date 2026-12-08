@@ -83,6 +83,14 @@ limits:                  # [min, max, défaut]
 params:
   - {id: lines, label: Lignes de production, type: int, min: 1, max: 3, default: 2}
 
+# Modules que toute partie joue (audit D3-11, 2026-12-08 ; à lire par moteur-jeu : refus de GameParams sans eux,
+# et ajout d'office dans la conception par l'IA). Pourquoi : `fournisseurs` (paiement anticipé) et `investissement`
+# n'ont que des décisions facultatives, leur pilote ne fait rien (dettes payées à l'échéance par la clôture, aucun
+# investissement) ; `credit_clients` seul laisse au pilote le financement. Sans `financement`, un joueur qui ne
+# fait rien joue donc comme le pilote et atteint ses cibles (226 parties sur 1 080 sans modèle, le 08/12). Le
+# besoin de financement du BFR est la leçon centrale du pack (objectif 1) ; les 4 plans de rôles le tiennent déjà.
+required_modules: [financement]
+
 # Section lue par le générateur (annexe 0013 § 4.1) : chaque champ de Finance prend sa valeur dans le profil de
 # difficulté (`difficulties.<clé>`) ou dans `values` ; `x_revenue_weeks` = facteur x CA hebdomadaire attendu
 # (demande attendue x prix, calculée par factory_generation), arrondi au millier d'euros inférieur.
@@ -121,7 +129,7 @@ difficulties:
   decouverte:
     label: Découverte
     detail: clients à 30 jours, fournisseurs à 45 jours, peu de retards, découvert d'une demi-semaine de ventes
-    cash_weeks: 3          # usine : 6 ; values pilotage.tresorerie_initiale_semaines
+    cash_weeks: 2.5        # usine : 6 ; 3 avant le 08/12 (D3-11) ; values pilotage.tresorerie_initiale_semaines
     customer_terms_days: 30
     supplier_terms_days: 45
     customer_late_share: 0.3
@@ -188,7 +196,7 @@ tunables:
 targets:
   stockouts: 0            # jours-ligne sans matière (critère de l'usine) : la trésorerie ne doit pas affamer l'usine
   net_cash_share: 0.6     # trésorerie nette finale >= pilote - 40 % de |pilote - départ| (criteria.net_cash)
-  dso_margin_days: 13     # DSO final <= délai client + 13 jours (criteria.dso)
+  dso_margin_days: 13     # DSO final <= max(délai client + 13 jours, DSO final du pilote) (criteria.dso)
   finance_cost_share: 1.0 # frais financiers nets <= ceux du pilote automatique
 
 # Critères du bilan si spec.finance (annexe § 4 bis, point 4) : ceux-ci, dans cet ordre, aucun imposé. Clés de
@@ -226,7 +234,12 @@ criteria:
       au-delà (marge). 13 = arrondi des échéances à la semaine au-dessus (6 jours au plus) + une facture tombée en
       retard à la dernière clôture, que personne ne peut plus relancer (7 jours). Mesure du 30/11 (pilote, graines
       5 à 8, 1 à 3 lignes, 12 semaines) : DSO de 34,6 à 35,3 j en découverte, 42,0 à 56,1 en équilibré, 55,5 à 63,8
-      en expert ; 42,1 en découverte à 10 semaines (graine 8).
+      en expert ; 42,1 en découverte à 10 semaines (graine 8). Audit D3-13 (08/12) : à 30 jours, l'arrondi ne
+      prend que 5 jours (35 - 30), il reste 1 jour, soit 3 % de ventes des 5 dernières semaines au-dessus de la
+      moyenne de la partie (aléa de demande, montée en cadence) ; découverte, graine 14, aléas fréquents : 36,4 j
+      puis 43,4 j quand la dernière facture tombe en retard, cible 43 ; même cas pour F03 conçu par l'IA. Règle à
+      coder (moteur-jeu, generation._finance_targets) : cible = max(délai + 13, DSO final du pilote arrondi au jour
+      au-dessus), partiel = cible + marge, comme les autres cibles calées sur le pilote.
   finance_cost:
     status: calibre
     note: >-
@@ -607,10 +620,15 @@ values:
   pilotage.tresorerie_initiale_semaines:
     status: calibre
     note: >-
-      difficulties.cash_weeks (3 ; 3 ; 2,5 semaines d'achats de matière), au lieu de 6, 4 et 3 dans le pack usine
+      difficulties.cash_weeks (2,5 ; 3 ; 2,5 semaines d'achats de matière), au lieu de 6, 4 et 3 dans le pack usine
       (30/11). À 6 semaines en découverte, le départ couvrait le creux d'avant le premier encaissement : le passif
       gagnait. 2,5 en expert : le pilote atteint le plafond du crédit court terme et manque de matière à 7 parties
-      sur 12 (graines 5 à 8, 1 à 3 lignes). Indicatif, non sourcé.
+      sur 12 (graines 5 à 8, 1 à 3 lignes). Découverte 3 -> 2,5 le 08/12 (audit D3-11) : à 3, départ et découvert
+      couvraient juste les coûts payés comptant d'avant le premier encaissement (semaine 6) ; graines 1 et 6, le
+      passif qui tient la trésorerie n'avait aucun jour sans matière et gagnait. À 2,5 (graines 1 à 16, 1 à 3
+      lignes) : passif sans matière 94 fois sur 94, pilote 4/4 critères. Moins qu'en équilibré : à 30 jours clients
+      et 45 jours fournisseurs, le BFR de découverte est le plus petit ; le départ doit rester sous le besoin, sinon
+      rien à financer. Indicatif, non sourcé.
   finance.batiments:
     status: calibre
     note: >-
@@ -992,7 +1010,8 @@ notions:
       La VAN compare la valeur actualisée des rentrées nettes attendues d'un investissement à son coût ; un projet
       n'est acceptable que si elle est positive. Elle ne vaut que ce que valent les flux estimés.
     source: van-oqlf-valeur-actualisee-nette
-    indicators: []
+    # le capex investi sort de la trésorerie nette (factory_game._h_invest) ; vide = repli du parcours invalide (D3-15)
+    indicators: [net_cash]
   comptes_de_tiers:
     title: Comptes clients et fournisseurs
     text: >-

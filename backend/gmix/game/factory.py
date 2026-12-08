@@ -1419,8 +1419,11 @@ class _Sim:
             row[1] += bool(o["on_time"])
         closed = [o for o in self.orders if o["shipped_day"] is not None]
         fs["orders"] = [o for o in self.orders if o["shipped_day"] is None] + closed[-KEPT_ORDERS:]
-        done = [of for of in fs["ofs"] if of["status"] == "termine"]
-        fs["ofs"] = [of for of in fs["ofs"] if of["status"] != "termine"] + done[-KEPT_ORDERS:]
+        # un OF « terminé » (dernière sortie machine) peut avoir des pièces encore en contrôle : on le garde (D3-14)
+        at_qc = {self.lot_of[c >> 1] for tbl in self.tables for _, c in tbl}
+        at_qc |= {self.lot_of[a >> 1] for _, _, _, kind, a, _ in self.h if kind == "qc"}
+        done = [of for of in fs["ofs"] if of["status"] == "termine" and of["id"] not in at_qc]
+        fs["ofs"] = [of for of in fs["ofs"] if of["status"] != "termine" or of["id"] in at_qc] + done[-KEPT_ORDERS:]
         return fs
 
     def timeline(self, week: int) -> dict[str, Any]:

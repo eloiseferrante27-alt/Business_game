@@ -39,6 +39,10 @@ MAX_FACT_CHECKS = 8
 Progress = Callable[[str, int, int], Awaitable[None]]  # (étape, pourcentage, appel de l'étape : 1 à 3)
 
 
+async def _noop(*_a: object) -> None:
+    return None
+
+
 @dataclass
 class DesignInput:
     brief: str
@@ -181,18 +185,35 @@ async def run_design(
     step_s: float = 60.0,
     job_s: float = 600.0,
     fact_check: bool | None = None,
+    old: dict[str, Any] | None = None,
+    only: str | None = None,
+    note: str | None = None,
 ) -> DesignResult:
     """Spec complète avec `design`, toujours valide (`SimSpec`) : sorties du modèle sinon replis, section par section.
     Lève seulement si même les replis ne passent pas `SimSpec` (le worker publie alors `generation.failed`).
-    `fact_check` : None = réglage `gmix_design_fact_check` (désactivé tant que la série FC n'est pas passée)."""
+    `fact_check` : None = réglage `gmix_design_fact_check` (activé : série FC passée le 08/12).
+    `old` et `only` (voir `regenerate_section`) : spec existante dont seule l'étape `only` est rejouée ; les autres
+    sections sont reprises de `old`, une étape en échec laisse l'ancienne section en place."""
     run = _Run(llm, inp, progress, step_s, job_s)
-    sections: dict[str, str] = {}
+    redo = old is not None
+    sections: dict[str, str] = dict(old["design"]["origin"]["sections"]) if redo else {}
+    before = dict(sections)
     shown = _fit(inp.excerpts)
+
+    def own(step: str) -> bool:  # l'étape est-elle jouée ? (toujours, sauf pour une régénération d'une autre section)
+        return not redo or only == step
+
+    def note_of(step: str) -> str:
+        return note if own(step) and redo and note else "aucune"
 
     # 1. domaine : le modèle n'est appelé que s'il y a un choix (2 packs ou plus) ou des passages à trier
     pack_id, retained = inp.pack, []
+    if redo:
+        pack_id, retained = old["params"]["pack"], [e["id"] for e in old.get("trainer_excerpts", [])]
     with run.timed("domaine"):
-        if len(inp.packs) >= 2 or shown:
+        if redo:
+            pass
+        elif len(inp.packs) >= 2 or shown:
             ctx = dp.domain_context(inp.packs)
             variables = {"brief": run.brief, "excerpts": _excerpts_text(shown),
                          "packs": "\n".join(f"- {c['id']} : {c['label']} — {c['description']} (modules : "
@@ -215,11 +236,14 @@ async def run_design(
 
     concept: FactoryDesign | None = None
     with run.timed("concept"):
-        if run.ai_ok():
+        if own("concept") and run.ai_ok():
             await progress("concept", PCT["concept"], 1)
+            current = {k: v for k, v in old["params"].items() if k not in keep} if redo else None
             try:
                 concept = await asyncio.wait_for(
-                    design_factory(llm, inp.brief, seed=inp.seed, pack_id=pack_id, keep=keep),
+                    design_factory(
+                        llm, inp.brief, seed=inp.seed, pack_id=pack_id, keep=keep, note=note, current=current
+                    ),
                     min(step_s, max(run.job_end - time.monotonic(), 0.001)),
                 )
             except TimeoutError:
@@ -231,9 +255,14 @@ async def run_design(
         run.tokens["prompt"] += concept.prompt_tokens
         run.tokens["completion"] += concept.completion_tokens
         run.prompts["factory.design"] = concept.prompt_version
-    params = concept.params if concept is not None and not concept.fallback else fallback_params()
-    unmet = concept.unmet if concept is not None else []
-    sections["concept"] = "ia" if concept is not None and not concept.fallback else "repli"
+    if redo and (not own("concept") or concept is None or concept.fallback):  # section gardée : spec d'origine
+        params, unmet = copy.deepcopy(old["params"]), list(old["design"]["unmet"])
+    else:
+        params = concept.params if concept is not None and not concept.fallback else fallback_params()
+        unmet = concept.unmet if concept is not None else []
+        sections["concept"] = "ia" if concept is not None and not concept.fallback else "repli"
+        if redo:  # le plan du monde reste celui de l'ancienne spec (un plan devenu faux est replié au contrôle)
+            params |= {k: old["params"].get(k) for k in ("world_plan", "ambiance")}
 
     # 3. simulation
     await progress("simulation", PCT["simulation"], 1)
@@ -246,12 +275,13 @@ async def run_design(
             base = await asyncio.to_thread(generate, GameParams(**params))
 
     # 4 et 5. monde, puis placement (un plan refusé revient en réparation de l'étape 4)
-    sections["world"] = "repli"
+    if own("world"):
+        sections["world"] = "repli"
     world_schema = dp.world_schema(pack, keep.get("buildings"))
     with run.timed("monde"):
-        if world_schema is not None:
+        if world_schema is not None and own("world"):
             variables = {
-                "brief": run.brief, "current": "aucune", "note": "aucune",
+                "brief": run.brief, "current": "aucune", "note": note_of("world"),
                 "departments": _lines((d["id"], d["label"]) for d in dp.interior_departments(pack)),
                 "archetypes": _lines((a["id"], f"{a['label']}, pièces : " + "; ".join(
                     f"{r['label']} ({', '.join(r['departments'])})" for r in a["rooms"])) for a in dp.archetypes(pack)),
@@ -276,6 +306,8 @@ async def run_design(
             if planned is not None:
                 (fields, base), sections["world"] = planned, "ia"
                 params = params | fields
+            elif redo:
+                sections["world"] = before["world"]  # l'ancien plan reste
             else:
                 params = params | dp.fallback_world()  # plan vide : programme de référence (`base` est déjà celui-là)
     if run.placement_ms:
@@ -288,6 +320,7 @@ async def run_design(
     tones = pack["agent_tones"][params["agent_tone"]]
     with run.timed("personnages"):
         agents = dp.cast_agents(base)
+        old_cast = [c for c in old["design"]["cast"] if c["agent_id"] in {a["id"] for a in agents}] if redo else []
 
         def check_cast(data: dict[str, Any], _final: bool) -> tuple[Any, list[str]]:
             found, errors = dp.complete_cast(data, base, pack)
@@ -296,15 +329,19 @@ async def run_design(
             return (None, errors) if errors else (found, [])
 
         variables = {
-            "brief": run.brief, "tone": tones["label"], "current": "aucune", "note": "aucune",
+            "brief": run.brief, "tone": tones["label"], "current": "aucune", "note": note_of("cast"),
             "agents": _lines((a["id"], f"{a['job']}, {a['department_id'] or 'sans département'}") for a in agents),
             "personalities": _lines(
                 (p, pack["personalities"][p]["label"]) for p in dp.allowed_personalities(base, pack)
             ),
         }  # fmt: skip
-        found = await run.ask("personnages", "design.cast", variables, dp.cast_schema(base, pack), check_cast)
-        sections["cast"] = "ia" if found is not None else "repli"
-        cast = found if found is not None else cast
+        found = await run.ask("personnages", "design.cast", variables, dp.cast_schema(base, pack), check_cast) \
+            if own("cast") else None  # fmt: skip
+        if redo and found is None:  # section gardée, ou régénération en échec : l'ancien cast reste
+            cast, sections["cast"] = old_cast, before["cast"]
+        else:
+            sections["cast"] = "ia" if found is not None else "repli"
+            cast = found if found is not None else cast
 
     # 7. parcours
     played = dp.played_notions(base, pack)
@@ -326,9 +363,22 @@ async def run_design(
                 f"{n['id']} ({n['label']})" for n in played if m["id"] in n["module_ids"]) for m in base["modules"]),
         }  # fmt: skip
         found = await run.ask("parcours", "design.journey", variables,
-                              dp.journey_schema(base, pack, [h.id for h in chosen]), check_journey)  # fmt: skip
-        sections["journey"] = "ia" if found is not None else "repli"
-        if found is not None:
+                              dp.journey_schema(base, pack, [h.id for h in chosen]), check_journey) \
+            if own("journey") else None  # fmt: skip
+        if redo and found is None:  # section gardée, ou régénération en échec : l'ancien parcours reste
+            sections["journey"] = before["journey"]
+            if before["journey"] == "ia":
+                d = old["design"]
+                journey = {"title": old["meta"]["title"], "context": d["context"], "objectives": d["objectives"],
+                           "debrief": d["debrief"]}  # fmt: skip
+                journey_hits = list(old.get("trainer_excerpts", []))
+            else:
+                journey_hits = []
+        else:
+            sections["journey"] = "ia" if found is not None else "repli"
+        if redo and found is None:
+            pass
+        elif found is not None:
             journey = found
         else:
             journey_hits = []
@@ -364,7 +414,7 @@ async def run_design(
         await progress("controle", PCT["controle"], 1)
         if not enabled:
             run.warnings.append("design.fact_check non activée : les textes conçus ne sont pas relus par le modèle")
-        elif sections["journey"] == "ia" and await _contradicts(run, base, journey, journey_hits):
+        elif own("journey") and sections["journey"] == "ia" and await _contradicts(run, base, journey, journey_hits):
             journey, journey_hits, sections["journey"] = dp.fallback_journey(base, pack), [], "repli"
         spec, errors = {}, {}
         for _ in range(3):
@@ -406,6 +456,31 @@ async def run_design(
     )
 
 
+SECTIONS = ("concept", "world", "cast", "journey")
+
+
+async def regenerate_section(
+    llm: LLMService,
+    spec: dict[str, Any],
+    section: str,
+    inp: DesignInput,
+    *,
+    progress: Progress = _noop,
+    note: str | None = None,
+    step_s: float = 60.0,
+    job_s: float = 600.0,
+) -> DesignResult:
+    """Rejoue la seule étape `section` (`concept`, `world`, `cast` ou `journey`) d'une spec conçue (`spec.design`
+    présent), avec ses 2 réparations et son repli ; les autres sections sont reprises de `spec`. Un échec laisse
+    l'ancienne section (raison dans `reasons`). `inp` : brief, public, `keep` et graine du jeu ; `note` : consigne du
+    formateur pour `concept`, `world` ou `cast`. Lève ValueError : `section` inconnue, ou `spec` sans `design`."""
+    if section not in SECTIONS:
+        raise ValueError(f"section inconnue : {section} (attendu : {', '.join(SECTIONS)})")
+    if not (spec.get("design") or {}).get("origin"):
+        raise ValueError("la spec n'a pas été conçue par l'équipe de conception (pas de `design`)")
+    return await run_design(llm, inp, progress=progress, step_s=step_s, job_s=job_s, old=spec, only=section, note=note)
+
+
 async def _contradicts(run: _Run, spec: dict[str, Any], journey: dict[str, Any], hits: list[dict[str, Any]]) -> bool:
     """Un texte conçu (objectif ou question) affirme-t-il autre chose que sa notion ou son passage ?"""
     notions = {n["id"]: f"{n['title']} : {n['text']}" for n in spec["notions"]}
@@ -418,9 +493,9 @@ async def _contradicts(run: _Run, spec: dict[str, Any], journey: dict[str, Any],
             if not text or checks >= MAX_FACT_CHECKS:
                 continue
             checks += 1
-            schema = dp._obj({"affirme_autre_chose": {"type": "boolean"}})
+            schema = dp._obj({"fidele": {"type": "boolean"}})
             verdict = await run.ask("controle", "design.fact_check", {"source": _clean(source), "text": text}, schema,
-                                    lambda d, _f: (d.get("affirme_autre_chose"), []))  # fmt: skip
+                                    lambda d, _f: (d.get("fidele") is False, []))  # fmt: skip
             if verdict:
                 run.reasons.append(f"design.fact_check : « {text[:60]} » affirme autre chose que sa source, repli")
                 return True

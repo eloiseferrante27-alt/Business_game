@@ -187,7 +187,8 @@ def _finance_targets(spec: dict[str, Any], source: dict[str, Any], pilot: dict[s
     start = spec["economy"]["initial_cash"]
     gap = abs(pilot["net_cash"] - start)
     net_partial = entries.get("net_cash", {}).get("partial_share")
-    dso = t["customer_terms_days"] + tg["dso_margin_days"]
+    # D3-13 : cible jamais sous le DSO du pilote
+    dso = max(t["customer_terms_days"] + tg["dso_margin_days"], math.ceil(pilot["dso"]))
     dso_margin = (entries.get("dso", {}).get("margin") or {}).get(difficulty)
     cost = round(pilot["finance_cost"] * tg["finance_cost_share"])
     return {

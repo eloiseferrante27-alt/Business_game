@@ -1,7 +1,7 @@
 """Worker de conception d'usine par l'IA (ADR 0010 annexe §7, ADR 0008 annexe §5).
 
 Lancement : scripts\\worker.ps1 generation   (ou python -m gmix.workers.generation)
-Commande `generation.requested` (topic generation.commands) -> design_factory (tâche IA) -> generate(GameParams)
+Commande `generation.requested` (topic generation.commands) -> run_design / regenerate_section (design_team)
 -> jeu `draft` + job `succeeded`, événements sur generation.events. Rejouable : un job qui n'est plus `queued`
 est ignoré. Le brief n'est jamais journalisé (empreinte `brief_sha256` seulement).
 """
@@ -15,11 +15,11 @@ from sqlalchemy import or_, select, update
 
 from gmix.db import get_sessionmaker
 from gmix.db.models import BusinessGame, GameDocument, GameStatus, GenerationJob, JobStatus
-from gmix.game.generation import autopilot_check, generate, unsourced
+from gmix.game.generation import autopilot_check, unsourced
 from gmix.game.layout import recompile_layout
-from gmix.game.spec import FACTORY_SECTIONS, GameParams, load_pack
-from gmix.llm.design_team import DesignInput, run_design
-from gmix.llm.factory_design import FactoryDesign, design_factory, design_schema
+from gmix.game.spec import FACTORY_SECTIONS, load_pack
+from gmix.llm.design_team import DesignInput, regenerate_section, run_design
+from gmix.llm.factory_design import design_schema
 from gmix.llm.service import LLMService
 from gmix.messaging.envelope import Envelope
 from gmix.messaging.kafka import EventProducer, consume
@@ -49,12 +49,8 @@ async def _fail(job_id: uuid.UUID, game_id: uuid.UUID, stage: str, error: str, e
     await emit("generation.failed", {"job_id": str(job_id), "game_id": str(game_id), "stage": stage, "error": error})
 
 
-def _usage(d: FactoryDesign) -> dict[str, Any]:
-    return {"design": {
-        "model": d.model, "prompt_tokens": d.prompt_tokens, "completion_tokens": d.completion_tokens,
-        "ms": d.duration_ms, "attempts": d.attempts, "fallback": d.fallback, "reasons": d.reasons,
-        "unmet": d.unmet, "prompt_version": d.prompt_version, "brief_sha256": d.brief_sha256,
-    }}  # fmt: skip
+# section de l'API -> étape de design_team (ADR 0013 annexe §5 ter)
+STEP_OF_SECTION = {"entreprise": "concept", "objectifs": "concept", "personnages": "cast", "monde": "world"}
 
 
 def _keep(game: BusinessGame, section: str | None) -> tuple[dict[str, Any], str]:
@@ -160,48 +156,45 @@ async def process(event: Envelope, llm: LLMService, producer: Any) -> None:
         await progress("concept", 10)
         old = game.spec or {}
         keep, pack_id = _keep(game, section)
-        # valeurs actuelles de la section régénérée (= params hors `keep`) ; rien pour une conception
-        current = {k: v for k, v in (old.get("params") or {}).items() if k not in keep} if section else None
-        design = await design_factory(
-            llm, game.brief, seed=seed, pack_id=pack_id, keep=keep, note=request.get("note"), current=current
+        params = game.params or {}
+        inp = DesignInput(
+            brief=game.brief, audience=params.get("audience", "licence"), keep=keep, pack=pack_id,
+            packs=[pack_id], excerpts=await _excerpts(llm, game_id, game.brief), seed=seed,
+        )  # fmt: skip
+        res = await regenerate_section(
+            llm, old, STEP_OF_SECTION[section], inp, progress=progress, note=request.get("note")
         )
-        await progress("simulation", 40)
-        dropped: list[dict[str, Any]] = []
-        if section and design.fallback:  # repli : la spec ne change pas
-            spec = old
-            review = {"fallback": True, "reasons": design.reasons, "section": section}
-        else:
-            spec = generate(GameParams(**design.params))
-            if section and old.get("layout_edits") and spec.get("departments"):
-                spec, dropped = recompile_layout(spec, load_pack(spec["meta"]["pack"]), old["layout_edits"])
-                gone = {r["index"] for r in dropped}
-                spec["layout_edits"] = [e for i, e in enumerate(old["layout_edits"]) if i not in gone]
-            await progress("checks", 90)
-            review = {"autopilot": autopilot_check(spec), "unsourced": unsourced(spec), "fallback": design.fallback,
-                      "reasons": design.reasons, "unmet": design.unmet, "attempts": design.attempts}  # fmt: skip
-            if section:
-                review |= {"section": section, "dropped": dropped}
+        spec, dropped = res.spec, []
+        if old.get("layout_edits") and spec.get("departments"):
+            spec, dropped = recompile_layout(spec, load_pack(spec["meta"]["pack"]), old["layout_edits"])
+            gone = {r["index"] for r in dropped}
+            spec["layout_edits"] = [e for i, e in enumerate(old["layout_edits"]) if i not in gone]
+        await progress("checks", 90)
+        review = {"autopilot": autopilot_check(spec), "unsourced": unsourced(spec), "fallback": res.fallback,
+                  "reasons": res.reasons, "unmet": res.unmet, "attempts": res.attempts,
+                  "section": section, "dropped": dropped}  # fmt: skip
         async with get_sessionmaker()() as session:
             game = await session.get(BusinessGame, game_id)
-            if section:  # `brief` jamais touché ; `review` fusionnée (ADR 0012 §1)
-                review = (game.review or {}) | review
-            if not (section and design.fallback):
-                game.spec, game.title = spec, spec["meta"]["title"][:200]
-                game.params = spec["params"]
-                game.spec_version = (game.spec_version or 0) + 1
+            review = (game.review or {}) | review  # `brief` jamais touché ; `review` fusionnée (ADR 0012 §1)
+            game.spec, game.title = spec, spec["meta"]["title"][:200]
+            game.params = spec["params"]
+            game.spec_version = (game.spec_version or 0) + 1
             game.status, game.review = GameStatus.DRAFT, review
             await session.commit()
-        await _set_job(job_id, status=JobStatus.SUCCEEDED, stage="done", progress=100, usage=_usage(design))
+        usage = {"design": {"model": res.model, "tokens": res.tokens, "ms": res.duration_ms, "attempts": res.attempts,
+                            "fallback": res.fallback, "reasons": res.reasons, "unmet": res.unmet,
+                            "sections": res.sections, "warnings": res.warnings,
+                            "brief_sha256": hashlib.sha256(game.brief.encode()).hexdigest()}}  # fmt: skip
+        await _set_job(job_id, status=JobStatus.SUCCEEDED, stage="done", progress=100, usage=usage)
     except Exception as exc:
         log.exception("conception %s en échec", job_id)
         await _fail(job_id, game_id, "design", f"La conception a échoué ({type(exc).__name__}). Réessayez.", emit)
         return
     await emit("generation.completed", {
         "job_id": str(job_id), "game_id": str(game_id), "title": spec["meta"]["title"],
-        "fallback": design.fallback, "unmet": design.unmet, "attempts": design.attempts,
-        "duration_ms": design.duration_ms, "tokens": design.prompt_tokens + design.completion_tokens,
+        "fallback": res.fallback, "unmet": res.unmet, "attempts": res.attempts,
+        "duration_ms": res.duration_ms, "tokens": res.tokens,
     })  # fmt: skip
-    log.info("conception %s terminée (repli=%s, brief=%s)", job_id, design.fallback, design.brief_sha256[:12])
 
 
 async def recover(producer: Any) -> None:
