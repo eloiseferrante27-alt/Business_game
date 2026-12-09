@@ -1,5 +1,6 @@
 """Configuration centralisée : variables d'environnement + fichier .env à la racine du dépôt."""
 
+import warnings
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -59,6 +60,8 @@ class Settings(BaseSettings):
     game_server_ports: str = "7000-7049"  # UDP (ENet) : à autoriser dans le pare-feu pour le jeu en salle
 
     gmix_ai_dir: Path = REPO_ROOT / "ai"
+    gmix_var_dir: Path = REPO_ROOT / "var"  # inscriptible : packs générés (packs/), modèles 3D du monde (world_assets/)
+    gmix_design_fact_check: bool = True  # design.fact_check (étape 8) : série FC passée le 08/12
 
     @property
     def database_url(self) -> str:
@@ -78,4 +81,6 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
+    if not (REPO_ROOT / ".env").is_file():
+        warnings.warn(f"{REPO_ROOT / '.env'} introuvable : valeurs par défaut (base 'gmix')", stacklevel=2)
     return Settings()

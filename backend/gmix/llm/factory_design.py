@@ -29,8 +29,14 @@ LATE = re.compile(r"derni[èe]res? semaines?", re.I)  # note « aléas dans les 
 OUT_OF_SCOPE = {
     r"marketing|publicit|r[ée]seaux sociaux|campagnes?": "Le marketing n'est pas simulé dans cette usine.",
     r"recrut|ressources humaines|RH": "Les ressources humaines ne sont pas simulées dans cette usine.",
-    r"comptabilit|finance": "La comptabilité et la finance ne sont pas simulées dans cette usine.",
+    r"comptabilit|finance|VAN|valeur actuelle nette|TRI|d[ée]lai de r[ée]cup[ée]ration": (
+        "La comptabilité et la finance ne sont pas simulées dans cette usine."
+    ),
 }
+INVEST = re.compile(
+    r"VAN|valeur actuelle nette|TRI|d[ée]lai de r[ée]cup[ée]ration|taux de rendement|arbitr\w* entre .*investissement",
+    re.I,
+)
 TARGETS = re.compile(r"\d\s*(?:%|€|euros?)", re.I)
 TARGETS_UNMET = "Les cibles chiffrées de la demande sont fixées par le pack, pas par la demande."
 
@@ -91,7 +97,15 @@ def _variables(
         "events_levels": "\n".join(f"- {k} : {v['label']}" for k, v in pack["events_levels"].items()),
         "tones": "\n".join(f"- {k} : {v['label']}" for k, v in pack["agent_tones"].items()),
         "network": "\n".join(f"- {k} : {' ou '.join(v['distances'])}" for k, v in sites.items()) or "aucun choix",
+        "scale": "\n".join(f"- {k} : de {lo} à {hi}" for k, (lo, hi) in _scale(pack).items()) or "aucun choix",
     }
+
+
+def _scale(pack: dict[str, Any]) -> dict[str, tuple[int, int]]:
+    """Tailles choisissables (T9) : produits, fournisseurs, clients dont la borne du pack s'ouvre (min < max)."""
+    limits = pack.get("limits", {})
+    keys = ("products", "suppliers", "clients")
+    return {k: (limits[k][0], limits[k][1]) for k in keys if k in limits and limits[k][0] < limits[k][1]}
 
 
 def _network_sites(pack: dict[str, Any]) -> dict[str, Any]:
@@ -140,6 +154,8 @@ def design_schema(pack: dict[str, Any], keep: dict[str, Any] | None = None, late
             props[f"option_{p['id']}"] = {"type": "integer", "minimum": p["min"], "maximum": p["max"]}
     if sites := _network_sites(pack):
         props["network"] = obj({k: enum(v["distances"]) for k, v in sites.items()})
+    for k, (lo, hi) in _scale(pack).items():
+        props[k] = {"type": "integer", "minimum": lo, "maximum": hi}
     keep = keep or {}
     drop = {k for k in keep if k in props} | (
         {p for p in props if p.startswith("option_")} if "options" in keep else set()
@@ -156,6 +172,12 @@ def _params_from(
     tunings = {k: v for k, v in (data.get("tunings") or {}).items() if v != difficulty}  # égal au profil = sans effet
     chosen = {k: data[k] for k in ("theme", "modules", "extra_agents", "agent_tone", "difficulty", "weeks", "events",
                                    "event_plan", "network") if k in data}  # fmt: skip
+    chosen |= {k: data[k] for k in _scale(pack) if k in data}
+    if "modules" in chosen and "modules" not in keep:  # modules obligatoires du pack ajoutés d'office
+        chosen["modules"] = [
+            *chosen["modules"],
+            *(m for m in pack.get("required_modules", []) if m not in chosen["modules"]),
+        ]
     return GameParams.model_validate(
         {**base, **chosen, "options": options, "tunings": tunings, "seed": seed, **keep}
     )  # keep l'emporte
@@ -176,11 +198,26 @@ def clean_unmet(unmet: list[str], brief: str, params: GameParams, pack: dict[str
     played = [w for m in params.modules for w in (m, pack["modules"][m]["title"].lower())]
     out = [u for u in unmet if not any(w in u.lower() for w in played)]
     for pattern, sentence in OUT_OF_SCOPE.items():
+        if "finance" in pattern and "finance" in pack:  # D3-5 : le pack finance simule la finance
+            continue
         if re.search(pattern, brief, re.I) and not any(re.search(pattern, u, re.I) for u in out):
             out.append(sentence)
     if TARGETS.search(brief):
         out.append(TARGETS_UNMET)
     return out[: MAX_UNMET + 1]
+
+
+def _with_investment(params: GameParams, brief: str, pack: dict[str, Any], keep: dict[str, Any]) -> GameParams:
+    """D3-7 : une demande de VAN, de rendement ou de délai de récupération joue le module `investissement` (le 3b
+    l'oublie ; ni le prompt, plafonné à 300 jetons, ni `keep` ne le permettent). Sans effet si le pack n'en a pas."""
+    if "investissement" not in pack["modules"] or "modules" in keep or "investissement" in params.modules:
+        return params
+    if not INVEST.search(brief):
+        return params
+    try:
+        return GameParams.model_validate(params.model_dump() | {"modules": [*params.modules, "investissement"]})
+    except ValidationError:
+        return params
 
 
 def _errors(
@@ -274,6 +311,7 @@ async def design_factory(
                     out.reasons.append("brief hors sujet (usine, chaîne logistique) : paramètres par défaut")
                     out.unmet = [u for u in result.data.get("unmet", []) if not forbidden_in_text(u)]
                     return finish(None)
+                params = _with_investment(params, brief, pack, keep)
                 out.unmet = clean_unmet(list(result.data.get("unmet", [])), brief, params, pack)
                 return finish(params)
         out.reasons.append(f"tentative {attempt + 1} : " + " | ".join(errors))

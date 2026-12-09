@@ -22,7 +22,7 @@ comme des données de référence.
 
 | Étape | Usine | Atelier |
 |---|---|---|
-| Création | brief libre en français, conçu par l'IA (aujourd'hui un appel `factory.design`, worker `generation` ; cible ADR 0013, T9 : cinq étapes, domaine, mécaniques, monde, personnages, parcours, et un contrôle) ; en cas d'échec, repli sur les paramètres par défaut | paramètres choisis dans un menu, génération sans modèle |
+| Création | brief libre en français, conçu par l'IA (`run_design`, worker `generation`, ADR 0013 T9 : 8 étapes, domaine, mécaniques, monde, personnages, parcours, contrôles ; D17 : le critère `breakdowns_avoided` vise 50 %, partiel 10 %, et une partie que le passif gagne est refusée) ; en cas d'échec, repli sur les paramètres par défaut | paramètres choisis dans un menu, génération sans modèle |
 | Relecture | partie de référence du pilote automatique, plan 3D modifiable (retouches), régénération d'une section : `entreprise`, `objectifs` ou `personnages` | export, modification hors ligne, réimport validé |
 | Publication | `POST /games/{id}/publish` après contrôle de la spec et du placement | idem |
 | Lancement | groupe d'équipes (ADR 0011) : une équipe = un lobby = une entreprise ; débrief du groupe comparé | lobby |
@@ -37,7 +37,7 @@ Les routes et les droits sont dans docs/roles.md.
 | Lignes | 1 à 3 (défaut 2), 4 machines en série chacune |
 | Durée | 4 à 12 semaines (défaut 6) |
 | Semaine | 5 jours de 480 min, début à 8 h, pas de 5 min ; pauses de 10, 20 et 10 min ; simulée minute par minute puis rejouée en 3D |
-| Secteurs | industrie, automobile (un produit) |
+| Secteurs | industrie, automobile (1 à 3 produits depuis T4b) |
 | Difficultés | découverte (charge 80 %), équilibré (85 %), expert (92 %, livraison à J+1) |
 | Aléas | niveau aucun, rares (probabilité 0,25) ou fréquents (0,5) ; 6 aléas : retard de transport, hausse des matières, commande exceptionnelle, creux de demande, lot de matière non conforme, vague de chaleur |
 | Cibles | OTIF 95 %, TRS 80 % (`criteria.trs` de `ai/packs/usine.yaml`, recalibré le 19/11 de 78 à 80, convention du jeu ; T0 signé le 21/11), 0 jour-ligne en rupture de matière, trésorerie finale >= départ + 60 % du gain du pilote automatique |
@@ -55,7 +55,15 @@ de difficulté, jamais un nombre inventé.
 | Production | Chef·fe de ligne | `proteger_goulot` |
 | Maintenance | Responsable maintenance | `preventif`, `priorite_reparation` |
 
-Un module sans titulaire tourne en pilote automatique (sauf la semaine où le formateur y agit).
+Ce tableau est le plan à 3 joueurs. Depuis T7 (27/11), le pack déclare `roles` et `role_plans` : de 1 à 6 joueurs, 10 rôles de l'usine répartis par plan (docs/roles.md, « Rôles de jeu »). Une action sans titulaire tourne en pilote automatique, action par action (sauf la semaine où le formateur agit). Le HUD et la tablette grisent les actions des autres rôles ; la salle d'attente propose les rôles du plan, et le formateur y voit le plan.
+
+**Pièces de rechange (pack usine, 27/11)** : l'ordre des réparations, seule décision du `chef_equipe_maintenance` à 5 joueurs, était inerte (0 écart sur 36 parties). L'action `pieces_rechange` (module maintenance) règle `cible` (aucune, goulot, toutes) et `pieces` (1 à 6) ; elle est dans tous les plans, de 1 à 5 joueurs.
+
+- Stock par type de machine. Réparation = MTTR si la pièce est en stock ; sinon la machine attend la livraison (`lead_days`, 1 jour ouvré, `calibre`, événement `attente_piece`). Chaque pièce utilisée est recommandée aussitôt.
+- Coût : prix (150 €, `calibre`) plus possession. Pilote : stock S\* (Poisson, service 99 % par type et par jour) : 0 panne sur 574 en attente de pièce, 36 parties jouables.
+- Affichage : tableau de bord et débrief (« Pièces de rechange »), alerte `spare_missing`. Contrat : `SpareParts`, `Factory.spares` (ADR 0013 annexe §3 quater).
+- Source : ROME I1326 (`knowledge/supply-chain/rome-metiers-roles-usine.md`). La page TRUMPF (`trumpf-pieces-detachees-expedition-jour-meme.md`) ne donne aucun délai pour la France : J+1 est une déduction.
+- Leçon (objectif n° 7) : une décision n'a de valeur pédagogique que si elle change le résultat ; on la mesure sur des parties jouées avant de l'offrir à un rôle.
 
 ## Ce qui varie selon la demande (cible ADR 0013 ; état livré au 21/11 : la demande règle des chiffres d'une usine unique)
 
@@ -64,14 +72,35 @@ Un module sans titulaire tourne en pilote automatique (sauf la semaine où le fo
 | Secteur et domaine | secteurs, produits, notions citées | aucun | choix du domaine, du secteur, des notions visées | moteur du pack |
 | Modules et mécaniques | modules, actions, aléas, réglages | aucun | modules joués, réglages, plan d'aléas, objectifs | effets, verdict |
 | Rôles et PNJ (T7) | rôles, caractères, clés de faits | prénoms, figurants | découpage des rôles, caractères, présentations | faits des PNJ |
-| Produits et réseau | 1 à 4 produits (cible T4b), 3 à 8 fournisseurs, 1 à 4 clients (cible T4b) | choix dans les listes | nombres, classes de distance | délais, prix, OTIF |
+| Produits et réseau | 1 à 3 produits, 3 à 8 fournisseurs, 1 à 4 clients (T4b) | choix dans les listes | nombres, classes de distance | délais, prix, OTIF |
 | Bâtiments et pièces | archétypes, zonage sourcé | tailles, positions, pièces, portes | programme de bâtiments | temps de trajet |
 | Visuel | variantes d'assets importés | variante par objet, décor | ambiance | rien |
-| Sources du formateur (T8) | aucune | aucun | passages validés cités | aucun chiffre de document |
+| Sources du formateur (T8, 28/11) | aucune | aucun | passages validés cités ; débrief « Sources du formateur » : texte cité tel quel, mention « source du formateur, non vérifiée par G-mix » ; absents de la recherche des PNJ ; la citation par l'IA vient en T9 (U1, 28/11) ; passages de 600 caractères au plus, 400 par document | aucun chiffre de document dans le moteur |
 
-Aujourd'hui (27/11, T4 et T5 livrés) : 1 produit, 3 à 8 fournisseurs (`params.suppliers`), 1 client, types de machine m1 à m4 par rang, 1 à 3 bâtiments (`params.buildings`) ou hall en U, taille et décor tirés de la graine, 3 rôles, aucun texte conçu. Multi-produits et clients : T4b (après T5, avant D2). Règle : le moteur seul calcule, une disposition vient de la graine, l'IA choisit dans un schéma fermé.
+Aujourd'hui (27/11, T4, T5 et T4b livrés) : 1 à 3 produits, 3 à 8 fournisseurs (`params.suppliers`), 1 à 4 clients, types de machine m1 à m4 par rang, 1 à 3 bâtiments (`params.buildings`) ou hall en U, taille et décor tirés de la graine, 3 rôles, aucun texte conçu. Règle : le moteur seul calcule, une disposition vient de la graine, l'IA choisit dans un schéma fermé.
 
-**Second domaine** : la finance d'entreprise (trésorerie et BFR d'une PME), décidé le 21/11 (ADR 0013 §6.2) (`finance-entreprise`, moteur `factory`, D0 fait) ; pack, corpus et audit en D1 à D3, non livrés.
+**Plusieurs produits et clients (T4b, pack usine)** :
+
+| Règle | Détail |
+|---|---|
+| Bornes | `limits.products` [1,3,1], `limits.clients` [1,4,1] ; au moins un client par produit ; clients = produits par défaut |
+| Lignes | une par produit : lignes = max(option `lines`, produits) |
+| Demande | partagée à parts égales (`partage_demande = parts_egales`) : `d // n`, plus 1 pour les `d % n` premiers clients |
+| Clients c2 à c4 | sites `client_b`, `client_c`, `client_d` clonés par `layout._build_network` ; le PNJ client ne parle que de c1 |
+| Calibrage (plus d'un produit seulement) | `factory_generation._calibrate` : entrepôt de produits finis à 30 palettes à 3 lignes (`entrepot_pf.lignes_cahier`, loi de Little) ; camion de matière du pilote : `factory_game._truck` ; une partie à 1 produit reste identique |
+| Affichage | bloc « Par produit » (`report.by_product`, `godot/scenes/common/game_text.gd`) si plus d'un produit ; vue publique `factory.by_product` ; commandes avec `client_id` et `product_id` ; faits des PNJ par matière et par produit |
+| Tests | `backend/tests/test_t4b_contract.py` + `fixtures/t4b_reference.json` (12 parties) ; régénération : `cd backend; .venv\Scripts\python -m tests.test_t4b_contract` |
+
+Mesures du 27/11 : 3 produits, 3 ou 4 clients, 3 difficultés, 2 secteurs, graines 1 à 3, 1 et 3 bâtiments : jouable 6/6 partout, OTIF minimal 98,6, au plus 2 semaines de rupture en expert. 3 produits, 4 clients, 3 bâtiments : `advance` 0,109 s, vue publique 22 188 caractères, génération environ 1,0 s ; quai à 4 clients environ 35 min de chargement par jour, aucun camion après 16 h. Le chariot garde sa vitesse (sourcée) même s'il ne limite pas 4 semaines.
+
+**Second domaine** : la finance d'entreprise (trésorerie et BFR d'une PME), décidé le 21/11 (ADR 0013 §6.2) (`finance-entreprise`, moteur `factory`, D0 fait) ; **D2 faite le 30/11** : `ai/packs/finance_entreprise.yaml` (hérite de l'usine, `base: usine`), domaine à `audit: signe` depuis la signature de D3 (08/12) : la finance est ouverte aux formateurs.
+- Jeu : trésorerie et BFR d'une PME industrielle, l'usine tourne en pilote automatique ; 10 à 12 semaines, 12 par défaut.
+- Actions : `proposer_escompte` (payée la semaine suivante, `prepaid`), `relancer_client` (échéance d'une facture en retard ramenée à la semaine courante), `affacturer`, `payer_fournisseur`, `emprunter` (prêt d'équipement plafonné au capex investi), `investir`.
+- Rôles : DAF, Trésorier·ère, Credit manager, Comptable fournisseurs (fiche `rome-metiers-roles-finance`) ; PNJ : Nadia (comptabilité), Julien (direction), M. Garnier (banque, site extérieur `bld_bank_branch`, U3) ; comptabilité et DAF sont des pièces du hall.
+- Critères : ruptures, trésorerie nette (trésorerie moins crédits court terme, `net_cash`, fiche `bfr-tresorerie-nette-insee`), DSO, coût net du financement. Débrief : VAN prévue et VAN mesurée de chaque investissement.
+- Alertes : découvert presque atteint, dette en retard, créance en retard, dettes à payer. Conventions D1 : 365 jours, hors taxe, taux `rate_year/52`.
+- Calibrage (code réel, 30/11, graines 5 à 8, 1 à 3 lignes, 12 semaines) : le pilote atteint ses 4 objectifs 12/12 en découverte, 11/12 en équilibré, 5/12 en expert ; le passif échoue partout ; OTIF 100.
+- Parcours : `-Flow -Pack finance_entreprise`, 647 vérifications sans dialogue. Audit et corpus : D3.
 
 ## Atelier (pack gelé)
 

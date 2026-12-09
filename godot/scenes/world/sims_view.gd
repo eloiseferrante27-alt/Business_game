@@ -3,7 +3,7 @@ extends Node3D
 ## Vue façon Les Sims : caméra 3/4 vue de haut, suivant le joueur ou libre, avec rotation et zoom ; survol surligné ;
 ## clic sur le sol (marcher) ou sur un objet ou un agent (menu). Tout Node3D qui porte la métadonnée META est une cible
 ## sélectionnable : le monde en fait des agents et des objets de poste (cette classe ne connaît aucune règle de jeu).
-## Commandes (Input Map) : move_* déplacent la caméra (elle devient libre), camera_follow la rattache au joueur,
+## Commandes (Input Map) : move_* déplacent le joueur (GmixPlayer) et rattachent la caméra, camera_follow la détache,
 ## camera_rotate_* et camera_drag (clic droit ou milieu + glisser) la font tourner, camera_zoom_* (molette) la rapprochent,
 ## world_click (clic gauche) donne un ordre.
 
@@ -29,7 +29,6 @@ const DISTANCE_DEFAULT := 30.0  # m : à FOV 38, ~19 m de haut et ~34 m de large
 const DISTANCE_MIN := 8.0
 const DISTANCE_MAX := 62.0  # le hall et sa pelouse tiennent à l'écran (FOV 38 : 62 m équivalent à 51 m en FOV 45)
 const ZOOM_STEP := 0.9
-const PAN_SPEED := 0.9  # m/s par mètre de distance
 const ROTATE_SPEED := 1.6  # rad/s aux touches
 const DRAG_YAW := 0.006  # rad par pixel
 const DRAG_PITCH := 0.25  # degrés par pixel
@@ -99,6 +98,27 @@ func set_follow(on: bool) -> void:
 		follow_changed.emit(on)
 
 
+## Cadre le site entier, indépendamment de la position du joueur et du rapport de fenêtre.
+func overview(area := Rect2()) -> void:
+	set_follow(false)
+	var frame := bounds if area.size == Vector2.ZERO else area
+	_focus = Vector3(frame.get_center().x, 0.0, frame.get_center().y)
+	_pitch_goal = 65.0
+	_yaw_goal = 0.0
+	var aspect := maxf(camera.get_viewport().get_visible_rect().size.aspect(), 0.5)
+	var required := maxf(frame.size.x / aspect, frame.size.y / sin(deg_to_rad(_pitch_goal)))
+	_distance_goal = required / (2.0 * tan(deg_to_rad(FOV) / 2.0)) * 1.15
+	distance_max = maxf(distance_max, _distance_goal)
+	camera.far = maxf(camera.far, _distance_goal + 180.0)
+
+
+func follow_player() -> void:
+	_distance_goal = DISTANCE_DEFAULT
+	_pitch_goal = PITCH_DEFAULT
+	set_follow(true)
+	snap()
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		_pointer = (event as InputEventMouse).position
@@ -107,7 +127,14 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not input_enabled:
 		return
-	if event is InputEventMouseMotion and Input.is_action_pressed("camera_drag"):
+	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE):
+		set_follow(false)
+		var motion := event as InputEventMouseMotion
+		var right := Vector3(cos(_yaw_goal), 0.0, -sin(_yaw_goal))
+		var down := Vector3(sin(_yaw_goal), 0.0, cos(_yaw_goal))
+		var scale_px := 2.0 * _distance * tan(deg_to_rad(FOV) / 2.0) / maxf(get_viewport().get_visible_rect().size.y, 1.0)
+		_focus -= (right * motion.relative.x + down * motion.relative.y) * scale_px
+	elif event is InputEventMouseMotion and Input.is_action_pressed("camera_drag"):
 		var motion := event as InputEventMouseMotion
 		_yaw_goal -= motion.relative.x * DRAG_YAW
 		_pitch_goal = clampf(_pitch_goal + motion.relative.y * DRAG_PITCH, PITCH_MIN, PITCH_MAX)
@@ -123,10 +150,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	if input_enabled:
-		var pan := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-		if pan != Vector2.ZERO:
-			set_follow(false)
-			_focus += Basis(Vector3.UP, _yaw) * Vector3(pan.x, 0, pan.y) * PAN_SPEED * _distance * delta
+		if Input.get_vector("move_left", "move_right", "move_forward", "move_back") != Vector2.ZERO:
+			set_follow(true)  # le joueur marche : la caméra le suit
 		_yaw_goal += Input.get_axis("camera_rotate_left", "camera_rotate_right") * ROTATE_SPEED * delta
 	if follow and follow_target != null:
 		_focus = _focus.lerp(follow_target.global_position, 1.0 - exp(-FOLLOW_SMOOTH * delta))

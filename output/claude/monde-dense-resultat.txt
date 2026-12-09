@@ -1,0 +1,33 @@
+MONDE INDUSTRIEL DENSE — LIVRAISON DU 09/12/2026
+
+Travail réalisé avec Claude Code, puis repris et vérifié dans le projet.
+
+- Option de création du pack Usine : « Monde industriel dense », présentée comme un interrupteur. Valeur par défaut désactivée pour préserver les créations habituelles. Activée dans « Sauver les livraisons ».
+- Exemple graine 42 : 167 objets sérialisés contre 62 auparavant ; 37 types d'assets contre 22. 74 accessoires intérieurs et 31 équipements de cour supplémentaires. Le décor naturel reste de 45 éléments.
+- Intérieur : établis, étagères, armoires, bacs, palettes, cartons et mobilier adaptés aux services, sur les cellules libres des grilles. Les emprises d'origine et les allées sont conservées.
+- Extérieur : deux cours asphaltées, emplacements peints, camions, semi-remorques, utilitaires, conteneurs, rayonnages, palettes, lampadaires et barrières. Les modèles proviennent du catalogue local.
+- Les ajouts sont déterministes et bornés. Les emprises, voies routières et sites sont vérifiés à la génération et au rechargement. Un objet qui ne tient pas est omis.
+- La vue d'ensemble, la mini-carte et le plan comprennent les nouvelles cours. Les collisions des modèles et le maillage de navigation sont utilisés.
+
+SCÉNARIO DISPONIBLE
+Compte propriétaire : admin2
+Mes jeux : Sauver les livraisons
+Jeu : fe15f9bc-dd89-4123-a028-9c7186f079d6
+Scénario : sauver_livraisons ; 6 semaines ; graine 42 ; mode découverte.
+S2 : retard transport. S5 : commande exceptionnelle. Les effets viennent du moteur.
+Plans de rôles valides pour 1 à 5 joueurs ; au-delà, le mécanisme existant partage les rôles. En solo, rôle responsable_usine.
+Le parcours normal du joueur, manager=False, a été simulé sur six semaines : 54 décisions, OTIF 100 %, fin explicite. Le parcours sans décisions donne OTIF 5,5 %. Ce résultat n'est pas une séance jouée à la souris.
+
+VÉRIFICATIONS
+Spec complète validée par SimSpec et check_placement. Contrôles ciblés de densité, conservation des équipements, rejet d'un objet placé sur une route et couverture des rôles. Générations sur plusieurs graines, ainsi que campus à deux et trois bâtiments.
+Rendus Godot natifs examinés à 1280×720 et 1024×600. Navigation calculée depuis l'entrée vers les onze postes de décision : accessible aux deux tailles.
+Captures : output/ux/dense/<résolution>/01-site-complet.png, 02-interieur.png, 03-cour.png, 04-cour.png, 05-carte-site.png.
+
+UTILISATION
+Relancer l'application complète pour charger le catalogue et le code actualisés.
+Pour le scénario déjà créé : admin2 → Mes jeux → Sauver les livraisons → nouvelle séance.
+Pour une nouvelle génération : pack Usine → activer Monde industriel dense.
+Les séances déjà créées gardent leur propre copie du monde ; créer une nouvelle séance depuis le jeu actualisé.
+
+PORTÉE
+Les équipements supplémentaires sont du décor physique ; ils ne créent pas de nouvelles commandes ou pannes métier. Le style des modèles locaux reste stylisé. Aucune mesure FPS de séance longue ou recette multiclient ajoutée à ce chantier. Aucun commit/push.

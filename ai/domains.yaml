@@ -26,6 +26,7 @@ domains:
   - slug: finance-entreprise
     name: Finance d'entreprise et trésorerie
     description: Piloter la trésorerie, le BFR, l'investissement et le financement d'une entreprise.
+    audit: signe   # audit D3 signé par délégation le 2026-12-08 (docs/audits/liste-a-signer-d3.md) ; ADR 0013 annexe §4 bis, point 8
     competencies:
       - Lire un bilan et un compte de résultat
       - Calculer et piloter le BFR et la trésorerie nette (FR - BFR)

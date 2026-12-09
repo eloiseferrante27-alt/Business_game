@@ -34,3 +34,6 @@ Thumbs.db
 *.log
 .claude/settings.local.json
 /skills/business-game-designer/
+
+# Packs générés et modèles 3D du monde (gmix.llm.pack_design)
+/var/

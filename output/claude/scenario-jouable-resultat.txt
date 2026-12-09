@@ -1,0 +1,20 @@
+SAUVER LES LIVRAISONS — RÉSULTAT CORRIGÉ APRÈS REVUE
+
+Scénario ajouté avec Claude Code : sauver_livraisons, 6 semaines, graine 42, découverte.
+Jeu créé pour admin2 : fe15f9bc-dd89-4123-a028-9c7186f079d6, titre « Sauver les livraisons », dans Mes jeux. Le jeu READY est actualisé avec le monde dense et des plans de rôles validés. Les anciennes séances ne sont pas modifiées.
+
+Deux aléas appliqués par le moteur : retard_transport en S2, commande_exceptionnelle en S5. Aucun nouvel événement de panne déterministe n'a été inventé. La prise en charge est un acquittement explicite distinct d'une commande. Les aléas ponctuels sont clôturés après leur semaine d'effet, indépendamment des décisions ; les crises émergentes se clôturent selon les mesures.
+
+Six commandes existantes : achat de matière, lancement d'OF, protection du goulot, maintenance préventive, priorité des réparations et niveau des pièces de rechange. SurExel prépare les calculs sans envoyer de commande.
+
+Plans : 1 joueur responsable_usine ; 2 joueurs responsable_flux/responsable_atelier ; 3 joueurs responsable_production/chef_de_ligne/responsable_maintenance ; 4 et 5 joueurs répartissent les fonctions spécialisées. Les plans passent la validation complète de la spec, avec chaque action attribuée exactement une fois. Les privilèges serveur restent inchangés.
+
+Parcours moteur vérifié avec un joueur normal, manager=False et le vrai plan solo : six semaines, 54 décisions, OTIF moyen 100 %, trésorerie finale 176350 €, état finished et critères de bilan disponibles. Comparaison sans décisions : OTIF 5,5 %. Le pilote automatique atteint 100 % et 203986 € ; la politique manuelle vérifiée n'est pas une politique optimale de coût.
+
+Le débrief pédagogique avec preuves/appréciations continue à être enrichi par la couche API existante ; aucun objectif brut n'est injecté dans engine.debrief.
+
+Démarrer : admin2 → Mes jeux → Sauver les livraisons → créer une séance. Le formateur lance la séance. Un seul joueur reçoit automatiquement le rôle de direction. Les joueurs prennent leurs décisions puis se déclarent prêts ; le formateur peut piloter l'avance via les outils de séance. Après S6, le débrief visuel existant s'ouvre.
+
+Contrôles du moteur et rendus natifs effectués ; pas de revendication d'une séance complète jouée à la souris ni de recette multiclient. Le catalogue d'un serveur déjà démarré peut être en cache : relancer l'application complète pour les nouvelles créations.
+
+Complément : monde-dense-resultat.txt et captures output/ux/dense/.

@@ -1,0 +1,226 @@
+[
+ {
+  "id": "V08",
+  "pack": "usine",
+  "fp": "f22a763202c5",
+  "s": 25.102,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "ia",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 1636,
+   "concept": 8072,
+   "simulation": 1365,
+   "monde": 3412,
+   "placement": 1349,
+   "personnages": 332,
+   "parcours": 7758,
+   "controle": 1172
+  },
+  "attempts": 7,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "tentative 1 : params : Value error, clients : au moins un par produit (3 produits, 2 clients)",
+   "design.world tentative 1 : plan du monde : entrepot_pf et quai dans deux bâtiments (règle together)"
+  ],
+  "buildings": [
+   [
+    "hall_production",
+    [
+     "production",
+     "qualite",
+     "emballage",
+     "maintenance",
+     "pilotage",
+     "quai",
+     "reception",
+     "stock_mp",
+     "entrepot_pf"
+    ]
+   ]
+  ],
+  "counts": [
+   3,
+   3,
+   8
+  ],
+  "clients": 4,
+  "title": "Pilotage et gestion de la production",
+  "unmet": [
+   "direction du site"
+  ]
+ },
+ {
+  "id": "F01",
+  "pack": "finance_entreprise",
+  "fp": "25cc55a387a6",
+  "s": 66.289,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "repli",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 691,
+   "concept": 4119,
+   "simulation": 693,
+   "monde": 6655,
+   "personnages": 31600,
+   "parcours": 11399,
+   "controle": 11128
+  },
+  "attempts": 9,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "design.world tentative 1 : plan du monde : reception et quai dans deux bâtiments (règle together) | plan du monde : entrepot_pf et quai dans deux bâtiments (règle together)",
+   "design.world tentative 2 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world tentative 3 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world : repli après 3 tentatives",
+   "design.cast tentative 1 : nom en double : marie",
+   "design.cast tentative 2 : nom en double : marie | nom en double : philippe"
+  ],
+  "buildings": [],
+  "counts": [
+   1,
+   1,
+   3
+  ],
+  "clients": 0,
+  "title": "Gestion du poste clients et optimisation de la trésorerie",
+  "unmet": []
+ },
+ {
+  "id": "F02",
+  "pack": "finance_entreprise",
+  "fp": "25cc55a387a6",
+  "s": 32.564,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "repli",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 4631,
+   "concept": 10943,
+   "simulation": 2335,
+   "monde": 7295,
+   "personnages": 620,
+   "parcours": 5369,
+   "controle": 1366
+  },
+  "attempts": 7,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "design.world tentative 1 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world tentative 2 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world tentative 3 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world : repli après 3 tentatives"
+  ],
+  "buildings": [],
+  "counts": [
+   1,
+   1,
+   3
+  ],
+  "clients": 0,
+  "title": "Analyse de la trésorerie et des délais de paiement",
+  "unmet": [
+   "La comptabilité et la finance ne sont pas simulées dans cette usine."
+  ]
+ },
+ {
+  "id": "F03",
+  "pack": "finance_entreprise",
+  "fp": "25cc55a387a6",
+  "s": 47.644,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "repli",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 1731,
+   "concept": 4592,
+   "simulation": 1231,
+   "monde": 12524,
+   "personnages": 15280,
+   "parcours": 11231,
+   "controle": 1050
+  },
+  "attempts": 7,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "design.world tentative 1 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world tentative 2 : plan du monde : reception et stock_mp dans deux bâtiments (règle together)",
+   "design.world tentative 3 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world : repli après 3 tentatives"
+  ],
+  "buildings": [],
+  "counts": [
+   1,
+   1,
+   3
+  ],
+  "clients": 0,
+  "title": "Pilotage de la trésorerie et des délais de paiement",
+  "unmet": [
+   "La comptabilité et la finance ne sont pas simulées dans cette usine."
+  ]
+ },
+ {
+  "id": "F04",
+  "pack": "finance_entreprise",
+  "fp": "9320faab89bf",
+  "s": 31.746,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "repli",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 920,
+   "concept": 4595,
+   "simulation": 1075,
+   "monde": 7707,
+   "personnages": 11292,
+   "parcours": 5409,
+   "controle": 744
+  },
+  "attempts": 7,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "design.world tentative 1 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world tentative 2 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world tentative 3 : buildings : entre 2 et 3 pour le pack finance_entreprise",
+   "design.world : repli après 3 tentatives"
+  ],
+  "buildings": [],
+  "counts": [
+   1,
+   1,
+   3
+  ],
+  "clients": 0,
+  "title": "Calcul du taux de rendement et analyse du risque client",
+  "unmet": [
+   "La comptabilité et la finance ne sont pas simulées dans cette usine."
+  ]
+ }
+]

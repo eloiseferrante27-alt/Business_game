@@ -1,0 +1,123 @@
+{
+ "week": 1,
+ "event": null,
+ "briefings": {
+  "agent_fournisseur": {
+   "facts": [
+    "2 commande(s) de matière en route, soit 4 palettes."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_reception": {
+   "facts": [
+    "Prochaine livraison attendue dans 2 jour(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_stock_mp": {
+   "facts": [
+    "Tôle perforée et renforts : 3 palettes en stock et 2 en commande, sous le point de commande de 7 : il faut commander.",
+    "Kit tubes et assise en acier : 3 palettes en stock et 2 en commande, sous le point de commande de 7 : il faut commander.",
+    "Magasin : 6 palettes sur 24 places, 14 libres une fois comptées les 4 en commande.",
+    "Tôle perforée et renforts : 3 palettes en stock ; Kit tubes et assise en acier : 3 palettes en stock."
+   ],
+   "urgent": true,
+   "line": "Attention : Tôle perforée et renforts : 3 palettes en stock et 2 en commande, sous le point de commande de 7 : il faut commander."
+  },
+  "agent_production": {
+   "facts": [
+    "0 ordre(s) de fabrication ouvert(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_qualite": {
+   "facts": [
+    "Aucun produit contrôlé pour l'instant."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_emballage": {
+   "facts": [
+    "Entrepôt PF : 5 palettes sur 20."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_maintenance": {
+   "facts": [
+    "Aucune panne depuis le début de la partie."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_pilotage": {
+   "facts": [
+    "0 commande(s) ouverte(s), dont 0 en retard.",
+    "Porte-outils mural perforé : stock fini et en-cours à 58, sous le minimum de 121 : lancer des ordres.",
+    "Tabouret d'atelier : stock fini et en-cours à 60, sous le minimum de 121 : lancer des ordres."
+   ],
+   "urgent": true,
+   "line": "Il faut agir : Porte-outils mural perforé : stock fini et en-cours à 58, sous le minimum de 121 : lancer des ordres."
+  },
+  "agent_entrepot_pf": {
+   "facts": [
+    "5 palettes en stock sur 20 places.",
+    "Porte-outils mural perforé : 3 palettes ; Tabouret d'atelier : 3 palettes."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_client": {
+   "facts": [
+    "0 commande(s) attendue(s) chez nous."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_direction": {
+   "facts": [
+    "Il reste 5 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 94 300 €."
+   ],
+   "urgent": false,
+   "line": null
+  }
+ },
+ "alerts": [
+  {
+   "id": "reorder:c1",
+   "level": "warning",
+   "department_id": "stock_mp",
+   "module_id": "pilotage",
+   "text": "Matière : 3 palettes en stock, 2 en commande, point de commande 7.",
+   "ref": "mp:c1",
+   "action": {
+    "module_id": "pilotage",
+    "action_id": "commander_mp",
+    "values": {
+     "offer": "o2",
+     "pallets": 5
+    }
+   }
+  },
+  {
+   "id": "reorder:c2",
+   "level": "warning",
+   "department_id": "stock_mp",
+   "module_id": "pilotage",
+   "text": "Matière : 3 palettes en stock, 2 en commande, point de commande 7.",
+   "ref": "mp:c2",
+   "action": {
+    "module_id": "pilotage",
+    "action_id": "commander_mp",
+    "values": {
+     "offer": "o7",
+     "pallets": 5
+    }
+   }
+  }
+ ]
+}

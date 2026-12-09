@@ -15,6 +15,12 @@ var _confirm: LineEdit
 
 
 func _ready() -> void:
+	theme = Ui.make_forest_theme()
+	var backdrop := ColorRect.new()
+	backdrop.color = UiTokens.FORET
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(backdrop)
 	# Carte centrée ; si la fenêtre est trop basse pour elle (message d'erreur long), l'écran défile.
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -27,8 +33,14 @@ func _ready() -> void:
 	var panel := Ui.panel(center)
 	panel.custom_minimum_size.x = 540
 	var box := Ui.vbox(panel, 16)
-	box.add_child(Ui.label("G-mix Open World", 34))
-	box.add_child(Ui.label("Connexion", 22, Ui.ACCENT))
+	var brand := TextureRect.new()
+	brand.texture = load("res://assets/branding/gmix-logo-inverse.svg")
+	brand.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	brand.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	brand.custom_minimum_size = Vector2(300, 110)
+	brand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(brand)
+	box.add_child(Ui.label("Connexion", 22, UiTokens.PAPIER))
 	_server = _row(box, "Serveur", Ui.field("http://192.168.1.20:8000"))
 	_server.text = AppConfig.api_base_url
 	_username = _row(box, "Identifiant", Ui.field("identifiant"))
@@ -40,13 +52,13 @@ func _ready() -> void:
 
 	_change_box = Ui.vbox(box, 8)
 	_change_box.visible = false
-	_change_box.add_child(Ui.label("Mot de passe provisoire : choisissez le vôtre.", 0, Ui.WARN, true))
+	_change_box.add_child(Ui.label("Mot de passe provisoire : choisissez le vôtre.", 0, Color("FFD08A"), true))
 	_new_password = _row(_change_box, "Nouveau", Ui.field("nouveau mot de passe", true))
 	_confirm = _row(_change_box, "Confirmation", Ui.field("confirmation", true))
 	_confirm.text_submitted.connect(func(_text: String) -> void: _change_password())
 	_change_box.add_child(Ui.button("Enregistrer et continuer", _change_password, true))
 
-	_status = Ui.label("", 0, Ui.ERROR, true)
+	_status = Ui.label("", 0, Color("FFC4BA"), true)
 	box.add_child(_status)
 	var diagnostic := Ui.button("Diagnostic du serveur", func() -> void: navigate.emit("diagnostic"))
 	diagnostic.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -56,7 +68,7 @@ func _ready() -> void:
 
 func _row(parent: Node, caption: String, field: LineEdit) -> LineEdit:
 	var row := Ui.vbox(parent, 4)
-	row.add_child(Ui.label(caption, 16, Ui.MUTED))
+	row.add_child(Ui.label(caption, 16, UiTokens.MENTHE))
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(field)
 	return field

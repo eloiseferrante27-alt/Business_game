@@ -9,7 +9,7 @@ signal navigate(target: String)
 static var current_id := ""
 
 const POLL_S := 2.0
-const STAGES := {"brief": "lecture du brief", "concept": "idée générale", "simulation": "construction de la simulation", "checks": "vérifications", "done": "terminé"}
+const STAGES := {"brief": "lecture du brief", "domaine": "choix du domaine", "concept": "idée générale", "simulation": "construction de la simulation", "monde": "plan du monde", "placement": "placement des bâtiments", "personnages": "personnages", "parcours": "parcours pédagogique", "controle": "vérifications", "done": "terminé"}
 const FALLBACK_TEXT := "Le modèle n'a pas pu proposer mieux, la version précédente est conservée."
 
 var _game: Dictionary = {}
@@ -94,7 +94,15 @@ func _show_game() -> void:
 	var people := PackedStringArray()
 	for agent: Dictionary in spec.get("agents", []):
 		people.append("%s, %s" % [agent["name"], agent["job"]])
-	_card("personnages", "Personnages", ["Caractère : %s" % params.get("agent_tone", ""), "; ".join(people)], true)
+	var design: Dictionary = spec["design"] if spec.get("design") is Dictionary else {}
+	var cast_lines: Array = []
+	for member: Variant in design.get("cast", []) if design.get("cast") is Array else []:
+		if member is Dictionary:
+			cast_lines.append("%s : %s" % [member.get("name", ""), member.get("backstory", "")])
+	_card("personnages", "Personnages", ["Caractère : %s" % params.get("agent_tone", ""), "; ".join(people)] + cast_lines, true)
+	_world_card(params, design)
+	_journey_card(spec, design)
+	_learning_card(spec, design)
 	var products := PackedStringArray()
 	for product: Dictionary in spec.get("products", []):
 		products.append(str(product["name"]))
@@ -104,6 +112,52 @@ func _show_game() -> void:
 	_card("", "Produits, fournisseurs et rôles", [
 		"Produits : %s" % ", ".join(products), "Postes joués : %s" % ", ".join(modules)], false)
 	_show_dropped()
+
+
+## Carte « Monde » : bâtiments et départements logés (params.world_plan), ambiance. Sans plan de l'IA : programme du pack.
+func _world_card(params: Dictionary, design: Dictionary) -> void:
+	var plan: Array = params["world_plan"] if params.get("world_plan") is Array else []
+	var lines: Array = []
+	for i in plan.size():
+		if plan[i] is Dictionary:
+			var depts: Array = plan[i].get("department_ids", []) if plan[i].get("department_ids") is Array else []
+			lines.append("Bâtiment %d (%s) : %s" % [i + 1, plan[i].get("archetype", ""), ", ".join(PackedStringArray(depts.map(func(d: Variant) -> String: return str(d))))])
+	if lines.is_empty():
+		if design.is_empty():
+			return
+		lines.append("Programme de référence du pack%s." % (" (%d bâtiment(s))" % int(params["buildings"]) if params.get("buildings") != null else ""))
+	if params.get("ambiance") != null:
+		lines.append("Ambiance : %s" % params["ambiance"])
+	_card("monde", "Monde", lines, true)
+
+
+## Carte « Parcours » : titre, contexte, objectifs (verbe, notions, passages cités). Lit design.journey s'il existe, sinon design.
+func _journey_card(spec: Dictionary, design: Dictionary) -> void:
+	if design.is_empty():
+		return
+	var journey: Dictionary = design["journey"] if design.get("journey") is Dictionary else design
+	var goals: Array = journey["objectives"] if journey.get("objectives") is Array else (design["objectives"] if design.get("objectives") is Array else [])
+	var excerpts: Dictionary = {}
+	for excerpt: Variant in spec.get("trainer_excerpts", []) if spec.get("trainer_excerpts") is Array else []:
+		if excerpt is Dictionary:
+			excerpts[str(excerpt.get("id", ""))] = excerpt
+	var lines: Array = []
+	var title := str(journey.get("title", spec.get("meta", {}).get("title", "")))
+	if not title.is_empty():
+		lines.append(title)
+	var context := str(journey.get("context", design.get("context", "")))
+	if not context.is_empty():
+		lines.append(context)
+	for goal: Variant in goals:
+		if not goal is Dictionary:
+			continue
+		var cited := PackedStringArray()
+		for id: Variant in goal.get("excerpt_ids", []) if goal.get("excerpt_ids") is Array else []:
+			var found: Dictionary = excerpts.get(str(id), {})
+			cited.append("%s%s" % [found.get("title", id), ", page %d" % int(found["page"]) if found.get("page") != null else ""])
+		var notions := ", ".join(PackedStringArray((goal.get("notion_ids", []) as Array).map(func(n: Variant) -> String: return str(n)))) if goal.get("notion_ids") is Array else ""
+		lines.append("%s %s%s%s" % [str(goal.get("verb", "")).capitalize(), goal.get("text", ""), " (notions : %s)" % notions if not notions.is_empty() else "", " · passages cités : %s" % "; ".join(cited) if not cited.is_empty() else ""])
+	_card("parcours", "Parcours", lines + ["Se régénère avec la carte « Objectifs et aléas »."], false)
 
 
 func _show_dropped() -> void:
@@ -130,6 +184,39 @@ func _show_dropped() -> void:
 	var label := Ui.label("Retouches du plan qui ne tiennent plus avec la nouvelle version, retirées : %s." % "; ".join(lines), 0, Ui.WARN, true)
 	label.name = "DroppedNotice"
 	_notice.add_child(label)
+
+
+## Carte « Suivi pédagogique » (cahier G-MIX PED-01, SCN-01) : mode de jeu, public, objectifs observables avec les rôles
+## et actions qui les travaillent, missions, et objectifs non couverts (jamais annoncés jouables). Lecture seule.
+func _learning_card(spec: Dictionary, design: Dictionary) -> void:
+	var learning: Dictionary = spec["learning"] if spec.get("learning") is Dictionary else {}
+	var review: Dictionary = _game["review"] if _game.get("review") is Dictionary else {}
+	var notes: Dictionary = review["learning"] if review.get("learning") is Dictionary else {}
+	var warnings: Array = notes["warnings"] if notes.get("warnings") is Array else (review["warnings"] if review.get("warnings") is Array and review.has("scenario") else [])
+	if learning.is_empty() and warnings.is_empty():
+		return
+	var lines: Array = []
+	if not learning.is_empty():
+		var guided := str(learning.get("mode", "weekly")) == "guided"
+		lines.append("Mode : %s" % ("guidé — décisions A, B, C, D confirmées puis bilan, sans semaines ni aléas" if guided else "simulation hebdomadaire — observer, décider par rôle, se déclarer prêt, la semaine est calculée"))
+		if not str(design.get("audience", "")).is_empty():
+			lines.append("Public : %s" % design["audience"])
+		if str(learning.get("event_policy", "")) == "planned_only":
+			lines.append("Aléas : seulement ceux du calendrier")
+		var titles := {}
+		for role: Dictionary in spec.get("roles", []):
+			titles[role["id"]] = role["title"]
+		for objective: Dictionary in learning.get("objectives", []):
+			var roles := PackedStringArray((objective.get("role_ids", []) as Array).map(func(r: Variant) -> String: return str(titles.get(r, r))))
+			lines.append("• %s : %s %s — actions : %s ; rôles : %s" % [objective.get("title", ""), str(objective.get("verb", "")), objective.get("text", ""), ", ".join(PackedStringArray(objective.get("action_ids", []))), ", ".join(roles) if not roles.is_empty() else "aucun"])
+		var missions := PackedStringArray()
+		for mission: Dictionary in learning.get("missions", []):
+			missions.append(str(mission.get("title", mission.get("id", ""))))
+		if not missions.is_empty():
+			lines.append("Missions : %s" % ", ".join(missions))
+	for warning: Variant in warnings:
+		lines.append("Non couvert ou remplacé : %s" % str(warning))
+	_card("", "Suivi pédagogique", lines, false)
 
 
 func _card(section: String, caption: String, lines: Array, can_regenerate: bool) -> void:

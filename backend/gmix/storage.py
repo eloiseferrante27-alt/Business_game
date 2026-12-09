@@ -64,6 +64,11 @@ async def get_bytes(bucket: str, key: str) -> bytes:
     return await asyncio.to_thread(_run)
 
 
+async def delete_object(bucket: str, key: str) -> None:
+    """Supprime un objet ; S3 répond 204 même si la clé n'existe pas (idempotent)."""
+    await asyncio.to_thread(s3_client().delete_object, Bucket=bucket, Key=key)
+
+
 async def presigned_get_url(bucket: str, key: str, expires_s: int = 3600) -> str:
     """URL temporaire de téléchargement direct (ex. Godot télécharge un .glb sans passer par l'API).
     Signée pour S3_PUBLIC_ENDPOINT : l'hôte signé doit être celui que le joueur contacte."""

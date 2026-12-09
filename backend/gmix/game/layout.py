@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import heapq
 import json
 import math
 import random
@@ -46,6 +47,8 @@ TIMED_LINKS = {
 }
 PATH_CELL_M = 1.0  # shortcut : grille fixe de la recherche hors bâtiments ; passer au pas du campus si trop lent
 CAMPUS_TRIES = 20  # tirages à graine avant la disposition de référence
+ROAD_M = 6.0  # largeur d'une voie du campus : double sens chariot et camion (INRS : 3,70 m pour deux chariots)
+DOOR_M = {"logistique": 4.0, "pietonne": 2.0}  # ouverture : porte sectionnelle (engins) ou passage piéton
 
 
 class LayoutError(ValueError):
@@ -380,19 +383,22 @@ def _build_network(spec: dict[str, Any], pack: dict[str, Any], hall: list[float]
         if o["supplier_id"] not in suppliers_of.setdefault(o["profile"], []):
             suppliers_of[o["profile"]].append(o["supplier_id"])
     names_of = {s["id"]: s["name"] for s in spec.get("suppliers", [])}
+    clients = (spec.get("factory") or {}).get("clients") or []  # un site par client : client, client_b, _c, _d
     referenced = {d["site"] for d in pack.get("departments", []) if d.get("site")}
     names = [
         n for n, s in net["sites"].items()
         if s["kind"] == "client" or n in referenced or s.get("supplier_profile") in suppliers_of
     ]  # fmt: skip
-    info, base, owner = {}, {}, {}
+    info, base, owner, client_label = {}, {}, {}, {}
     for n in list(names):
         s = net["sites"][n]
         cls = chosen_class(spec, pack, n)
-        ids = suppliers_of.get(s.get("supplier_profile")) or [None]
-        for k, sid in enumerate(ids):  # un site par fournisseur : le premier garde celui du pack, les autres le clonent
+        ids = suppliers_of.get(s.get("supplier_profile")) or [None] * (len(clients) if s["kind"] == "client" else 1)
+        for k, sid in enumerate(ids or [None]):  # un site par fournisseur ou client : le premier garde celui du pack
             site = n if k == 0 else f"{n}_{chr(97 + k)}"  # _b, _c… (pas de chiffre dans un code)
             info[site], base[site], owner[site] = (s, cls, net["distance_classes"][cls]), n, sid
+            if sid is None and k:
+                client_label[site] = clients[k]["name"]
             if k:
                 names.append(site)
     columns: dict[str, int] = {}
@@ -418,7 +424,7 @@ def _build_network(spec: dict[str, Any], pack: dict[str, Any], hall: list[float]
         travel_h = dc["km"] / speed
         sites.append({
             "id": n, "kind": s["kind"], "external": True,
-            "label": site_label(n, s) if base[n] == n else names_of[owner[n]],
+            "label": site_label(n, s) if base[n] == n else client_label.get(n) or names_of[owner[n]],
             "area": [x0, z0, x0 + cell, z0 + cell], "gate": [cx, z0],
             "supplier_id": owner[n],
             "distance_class": cls, "km": dc["km"], "travel_h": round(travel_h, 2),
@@ -599,6 +605,133 @@ def _forklift_route(depts: dict[str, _Dept], pack: dict[str, Any], via=None) -> 
     return anchors if len(anchors) >= 2 else [[-10.5, 4.8], [8.0, 4.8]]
 
 
+def _enrich_interiors(depts: dict[str, _Dept]) -> None:
+    """Accessoires non simulés sur les cellules libres ; accès, allées et emprises sont conservés."""
+    collections = {
+        "maintenance": ["prop_workbench", "prop_bin_shelf", "prop_safety_cabinet", "prop_scrap_bin"],
+        "pilotage": ["furn_bookcase", "furn_table", "furn_office_chair", "furn_plant"],
+        "production": ["prop_bin_shelf", "prop_safety_cabinet", "prop_scrap_bin", "prop_traffic_cone"],
+        "qualite": ["prop_bin_shelf", "prop_safety_cabinet", "furn_bookcase", "prop_scrap_bin"],
+        "reception": ["prop_pallet", "prop_box_large", "veh_pallet_jack"],
+        "emballage": ["prop_box_large", "prop_box_small", "prop_pallet", "prop_scrap_bin"],
+        "stock_mp": ["prop_pallet", "prop_box_large", "prop_traffic_cone"],
+        "entrepot_pf": ["prop_pallet", "prop_box_large", "prop_traffic_cone"],
+        "quai": ["veh_pallet_jack", "prop_pallet", "prop_traffic_cone"],
+    }
+    for name, d in depts.items():
+        if d.external:
+            continue
+        assets = collections.get(name, ["furn_plant", "prop_box_small"])
+        # Les accessoires deviennent aussi des choix explicites de la palette du bloc dense.
+        for asset in assets:
+            d.palette[asset] = _cells(asset, d.cell_m)
+        cells = sorted(((c, r) for r in range(d.rows) for c in range(d.cols)),
+                       key=lambda p: (min(p[0], p[1], d.cols - p[0] - 1, d.rows - p[1] - 1), p[1], p[0]))
+        for index in range(10):
+            asset = assets[index % len(assets)]
+            base = _cells(asset, d.cell_m)
+            placed = False
+            for rotation in (0, 90):
+                w, h = base if rotation == 0 else base[::-1]
+                for c, r in cells:
+                    if not d.fits(c, r, w, h, halo=1):
+                        continue
+                    d.add_object({"asset": asset, "role": "decor"}, c, r, w, h, rotation)
+                    placed = True
+                    break
+                if placed:
+                    break
+
+
+def _enrich_exterior(spec: dict[str, Any], hall: list[float], sites: list[dict], links: list[dict],
+                     objects: list[dict]) -> tuple[list[dict], list[list[float]]]:
+    """Cours latérales organisées, dégagées des bâtiments et circulations ; pas de placement forcé."""
+    x0, z0, x1, z1 = hall
+    yards = [[x0 - 23, z0 - 3, x0 - 4, z1 - 3], [x1 + 4, z0 - 3, x1 + 23, z1 - 3]]
+    obstacles = [_obj_rect(o, 0.5) for o in objects if o["asset"] != "prop_floor_zone"]
+    buildings = [tuple(hall)] + [tuple(s["area"]) for s in sites[1:]]
+    segments = [(a, b) for link in links for a, b in zip(link["points"], link["points"][1:])]
+    spawn = spec.get("world", {}).get("spawn", [0, z1 - 1])
+    out = []
+
+    def clear(rect: tuple) -> bool:
+        # Rectangle complet, et non seulement son centre, à l'écart des accès routiers.
+        if any(_gap(rect, b)[0] < 0.8 and _gap(rect, b)[1] < 0.8 for b in obstacles + buildings):
+            return False
+        for a, b in segments:
+            road = (min(a[0], b[0]) - 3, min(a[1], b[1]) - 3,
+                    max(a[0], b[0]) + 3, max(a[1], b[1]) + 3)
+            if _gap(rect, road)[0] < 0 and _gap(rect, road)[1] < 0:
+                return False
+        return not (rect[0] - 2 <= spawn[0] <= rect[2] + 2 and rect[1] - 2 <= spawn[1] <= rect[3] + 2)
+
+    groups = [
+        ["prop_shipping_container", "prop_shipping_container_blue", "veh_semi_truck", "veh_box_truck",
+         "prop_pallet_rack", "prop_pallet_stack", "prop_pallet_stack", "prop_pallet", "veh_pallet_jack",
+         "prop_street_light", "prop_street_light", "prop_safety_barrier"],
+        ["veh_flatbed_truck", "veh_van", "prop_shipping_container_blue", "prop_shipping_container",
+         "prop_pallet_stack", "prop_pallet_rack", "prop_bin_shelf", "prop_safety_cabinet",
+         "prop_street_light", "prop_street_light", "prop_traffic_cone", "prop_safety_barrier"],
+    ]
+    for side, yard in enumerate(yards):
+        # Gros équipements d'abord, puis petits accessoires. Pas de boucle ouverte si une cour est pleine.
+        assets = groups[side] * 3
+        assets.sort(key=lambda a: -math.prod(_fp(a)))
+        for asset in assets:
+            placed = False
+            for rotation in (0, 90):
+                w, h = _fp(asset)
+                if rotation:
+                    w, h = h, w
+                z = yard[1] + h / 2 + 1
+                while z <= yard[3] - h / 2 - 1:
+                    x = yard[0] + w / 2 + 1
+                    while x <= yard[2] - w / 2 - 1:
+                        rect = (x - w / 2, z - h / 2, x + w / 2, z + h / 2)
+                        if clear(rect):
+                            obj = {"asset": asset, "position": [round(x, 2), round(z, 2)], "rotation": rotation,
+                                   "label": None, "ref": None, "id": f"yard.dense.{len(out)}",
+                                   "department_id": None, "role": "decor", "cell": None, "cells": None}
+                            out.append(obj)
+                            obstacles.append(rect)
+                            placed = True
+                            break
+                        x += 1.5
+                    if placed:
+                        break
+                    z += 1.5
+                if placed:
+                    break
+    return out, yards
+
+
+def _dense_exterior_errors(spec: dict[str, Any]) -> list[str]:
+    """La même intégrité géométrique est recontrôlée au chargement, pas seulement à la génération."""
+    world = spec.get("world", {})
+    objects = world.get("objects", [])
+    extra = [o for o in objects if str(o.get("id", "")).startswith("yard.dense.")]
+    if not extra:
+        return []
+    buildings = [tuple(s["area"]) for s in world.get("sites", [])]
+    segments = [(a, b) for link in world.get("links", []) for a, b in zip(link["points"], link["points"][1:])]
+    errors = []
+    for o in extra:
+        rect = _obj_rect(o, 0.5)
+        for other in objects:
+            if other is o or other["asset"] == "prop_floor_zone":
+                continue
+            gap = _gap(rect, _obj_rect(other, 0.5))
+            if gap[0] < -EPS and gap[1] < -EPS:
+                errors.append(f"cour dense : {o['id']} chevauche {other.get('id') or other['asset']}")
+        if any(_gap(rect, b)[0] < -EPS and _gap(rect, b)[1] < -EPS for b in buildings):
+            errors.append(f"cour dense : {o['id']} chevauche un site")
+        for a, b in segments:
+            lane = (min(a[0], b[0]) - 3, min(a[1], b[1]) - 3, max(a[0], b[0]) + 3, max(a[1], b[1]) + 3)
+            if _gap(rect, lane)[0] < -EPS and _gap(rect, lane)[1] < -EPS:
+                errors.append(f"cour dense : {o['id']} obstrue une voie")
+    return errors
+
+
 def place_world(
     spec: dict[str, Any], pack: dict[str, Any], hall: list[float] | None = None, via=None
 ) -> dict[str, Any]:
@@ -629,6 +762,9 @@ def place_world(
         d = _make_dept(dep, pack, area, size=None)
         _layout_dept(d, dep, pack, spec, building=site_defs[sid]["building"])
         depts[dep["id"]] = d
+    dense = bool((spec.get("params") or {}).get("options", {}).get("monde_dense"))
+    if dense:
+        _enrich_interiors(depts)
     # objets du monde : zone de chaque département interne, puis les objets posés
     objects: list[dict[str, Any]] = []
     for dep_id, d in depts.items():
@@ -650,7 +786,11 @@ def place_world(
         a["id"]: {"department_id": a["department_id"], "route": _route(depts[a["department_id"]])}
         for a in spec.get("agents", []) if a.get("department_id") in depts
     }  # fmt: skip
-    boxes = [hall] + [s["area"] for s in sites[1:]]
+    yards = []
+    if dense:
+        exterior, yards = _enrich_exterior(spec, hall, sites, links, objects)
+        objects += exterior
+    boxes = [hall] + [s["area"] for s in sites[1:]] + yards
     bounds = [min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)]
     return {
         "world": {
@@ -721,8 +861,11 @@ def _outside_path(
     box: list[float] | None = None, forbidden: list[list[float]] | None = None,
 ) -> list[list[float]]:  # fmt: skip
     """Plus court chemin 4-voisins de p à q (cellules de PATH_CELL_M) dans `box`, hors des rectangles `forbidden`.
-    Défaut : voirie, bornes du monde + 8 m, hors de tous les bâtiments. LayoutError : aucun chemin."""
+    Défaut : voirie, bornes du monde + 8 m, hors de tous les bâtiments ; sur `world.roads` s'il y en a (campus : les
+    agents roulent et marchent sur les routes dessinées). LayoutError : aucun chemin."""
     c = PATH_CELL_M
+    if box is None and world.get("roads"):
+        return _road_path(world["roads"], p, q)
     if box is None:
         blds = [b["area"] for b in world["buildings"]]
         bounds = world.get("bounds") or [min(b[0] for b in blds), min(b[1] for b in blds),
@@ -771,6 +914,46 @@ def _outside_path(
         != (cells[k + 1][0] - cells[k][0], cells[k + 1][1] - cells[k][1])
     ]  # fmt: skip
     return [[ox + (cells[k][0] + 0.5) * c, oz + (cells[k][1] + 0.5) * c] for k in turns]
+
+
+def _road_graph(roads: list[dict[str, Any]]) -> dict[tuple[float, float], list[tuple[tuple[float, float], float]]]:
+    """Sommets des routes (extrémités et carrefours, partagés entre routes) reliés le long de chaque route."""
+    adj: dict[tuple[float, float], list[tuple[tuple[float, float], float]]] = {}
+    for r in roads:
+        pts = [(float(x), float(z)) for x, z in r["points"]]
+        for u, v in zip(pts, pts[1:], strict=False):
+            adj.setdefault(u, []).append((v, math.dist(u, v)))
+            adj.setdefault(v, []).append((u, math.dist(u, v)))
+    return adj
+
+
+def _road_path(roads: list[dict[str, Any]], p: list[float], q: list[float]) -> list[list[float]]:
+    """Plus court chemin de p à q sur le réseau de routes, chacun rattaché à son sommet le plus proche."""
+    adj = _road_graph(roads)
+    if not adj:
+        raise LayoutError("trajet : aucune route")
+
+    def snap(pt: list[float]) -> tuple[float, float]:
+        return min(adj, key=lambda n: (math.hypot(n[0] - pt[0], n[1] - pt[1]), n))
+
+    s, g = snap(p), snap(q)
+    dist, prev, heap = {s: 0.0}, {}, [(0.0, s)]
+    while heap:
+        d, u = heapq.heappop(heap)
+        if u == g:
+            break
+        if d > dist[u]:
+            continue
+        for v, w in adj[u]:
+            if d + w < dist.get(v, math.inf):
+                dist[v], prev[v] = d + w, u
+                heapq.heappush(heap, (d + w, v))
+    if g not in dist:
+        raise LayoutError("trajet : réseau de routes coupé")
+    nodes = [g]
+    while nodes[-1] != s:
+        nodes.append(prev[nodes[-1]])
+    return _join([p], [list(n) for n in reversed(nodes)], [q])
 
 
 def _inside(world: dict[str, Any], building: dict[str, Any], keep: list[str],
@@ -842,9 +1025,131 @@ def default_plan(pack: dict[str, Any], buildings: int | None, seed: int) -> list
     return [{"archetype": picked[0], "department_ids": left}, *plan]
 
 
-def _door(area: list[float], front: str) -> list[float]:
-    mx, mz = _centre(area)
-    return {"nord": [mx, area[1]], "sud": [mx, area[3]], "est": [area[2], mz], "ouest": [area[0], mz]}[front]
+def connections(pack: dict[str, Any]) -> list[tuple[str, str, str]]:
+    """Connexions entre départements intérieurs, (a, b, type de porte) : flux des palettes (placement_rules de kind
+    flow, au chariot) et pack.circulation.logistic en `logistique` ; trajets à pied de TIMED_LINKS et
+    pack.circulation.pedestrian en `pietonne`."""
+    inner = {d["id"] for d in pack.get("departments", []) if not d.get("external")}
+    circ = pack.get("circulation") or {}
+    flow = next((r["blocks"] for r in pack.get("placement_rules", []) if r["kind"] == "flow"), [])
+    out = [(a, b, "logistique") for a, b in [*zip(flow, flow[1:], strict=False), *map(tuple, circ.get("logistic", []))]]
+    walks = [(a, b) for a, b, mode in TIMED_LINKS.values() if mode == "marche"]
+    walks += [tuple(p) for p in circ.get("pedestrian", [])]
+    out += [(a, b, "pietonne") for a, b in walks if {(a, b), (b, a)}.isdisjoint((x, y) for x, y, _ in out)]
+    return [c for c in out if c[0] in inner and c[1] in inner]
+
+
+_SIDES = ((0, 1, -1), (0, 3, 1), (1, 0, -1), (1, 2, 1))  # (axe du bord : 0 le long de x, indice de l'aire, normale)
+
+
+def _door_clear(room: dict[str, Any], pos: list[float], building: dict[str, Any], rooms: list[dict[str, Any]],
+                kind: str) -> bool:  # fmt: skip
+    """Toute l'ouverture de la porte `pos` débouche, 1 m devant, dans le bâtiment et hors des autres pièces."""
+    a, b, half = room["area"], building["area"], DOOR_M[kind] / 2
+    others = [r["area"] for r in rooms if r["building_id"] == room["building_id"] and r["id"] != room["id"]]
+    for axis, i, out in _SIDES:
+        lo, hi = (a[0], a[2]) if axis == 0 else (a[1], a[3])
+        along, across = pos[axis], pos[1 - axis]
+        if abs(across - a[i]) > EPS or not lo + half - EPS <= along <= hi - half + EPS:
+            continue
+        probes = [[along + s, a[i] + out] if axis == 0 else [a[i] + out, along + s] for s in (-half, 0, half)]
+        return all(b[0] < x < b[2] and b[1] < z < b[3] and not any(o[0] < x < o[2] and o[1] < z < o[3] for o in others)
+                   for x, z in probes)  # fmt: skip
+    return False
+
+
+def _door_toward(room: dict[str, Any], target: list[float], building: dict[str, Any], rooms: list[dict[str, Any]],
+                 kind: str) -> list[float] | None:  # fmt: skip
+    """Porte de `room` sur le bord qui rapproche le plus de `target`, là où elle débouche sur une allée libre
+    (`_door_clear`). None : aucun bord libre."""
+    a, half = room["area"], DOOR_M[kind] / 2
+    best: tuple[float, list[float]] | None = None
+    for axis, i, out in _SIDES:
+        lo, hi = (a[0], a[2]) if axis == 0 else (a[1], a[3])
+        if hi - lo < 2 * half + 1:
+            continue
+        along = round(min(max(target[axis], lo + half + 0.5), hi - half - 0.5) * 2) / 2
+        pos = [along, a[i]] if axis == 0 else [a[i], along]
+        if _door_clear(room, pos, building, rooms, kind):
+            front = [pos[0] + (0 if axis == 0 else out), pos[1] + (out if axis == 0 else 0)]
+            score = abs(front[0] - target[0]) + abs(front[1] - target[1])
+            if best is None or score < best[0]:
+                best = (score, pos)
+    return best[1] if best else None
+
+
+def _campus_doors(rooms: list[dict[str, Any]], buildings: list[dict[str, Any]],
+                  links: list[tuple[str, str, str]]) -> list[dict[str, Any]]:  # fmt: skip
+    """Portes des pièces, une par connexion et par côté : vers la pièce connectée (même bâtiment) ou vers l'entrée du
+    bâtiment (sinon). Une pièce sans connexion reçoit une porte piétonne vers l'entrée. Remplace `rooms[].doors`."""
+    room_of = {d: r for r in rooms for d in r["department_ids"]}
+    bld = {b["id"]: b for b in buildings}
+    doors: list[dict[str, Any]] = []
+
+    def add(room: dict[str, Any], target: list[float], kind: str, pair: list[str]) -> None:
+        pos = _door_toward(room, target, bld[room["building_id"]], rooms, kind)
+        if pos is None:
+            raise LayoutError(f"porte : {room['id']} n'a aucun bord libre vers {' -> '.join(pair)}")
+        near = next((d for d in doors if d["room_id"] == room["id"]
+                     and math.dist(d["position"], pos) < DOOR_M["logistique"]), None)  # fmt: skip
+        if near is None:
+            doors.append({"id": f"{room['id']}.porte{len(doors)}", "room_id": room["id"], "kind": kind,
+                          "position": pos, "connects": [pair]})  # fmt: skip
+        else:  # une porte sert plusieurs connexions ; logistique l'emporte (plus large)
+            near["kind"] = "logistique" if "logistique" in (kind, near["kind"]) else kind
+            near["connects"].append(pair)
+
+    for a, b, kind in links:
+        ra, rb = room_of.get(a), room_of.get(b)
+        if ra is None or rb is None or ra is rb:
+            continue
+        same = ra["building_id"] == rb["building_id"]
+        add(ra, _centre(rb["area"]) if same else bld[ra["building_id"]]["entrance"], kind, [a, b])
+        add(rb, _centre(ra["area"]) if same else bld[rb["building_id"]]["entrance"], kind, [a, b])
+    for r in rooms:
+        if not any(d["room_id"] == r["id"] for d in doors):
+            add(r, bld[r["building_id"]]["entrance"], "pietonne", [r["department_ids"][0], "entree"])
+    for r in rooms:
+        r["doors"] = [d["position"] for d in doors if d["room_id"] == r["id"]]
+    return doors
+
+
+def _campus_roads(buildings: list[dict[str, Any]], off: float, docks: list[list[float]]) -> list[dict[str, Any]]:
+    """Voirie du campus : une boucle à `off` m des façades (au nord les entrées, au sud la voie des camions des liens
+    du réseau), un accès à chaque entrée (sur le bord nord, voir `_campus_attempt`) et à chaque porte de quai. Les
+    carrefours sont des sommets communs ; seuls les accès finissent en impasse, sur une porte."""
+    areas = [b["area"] for b in buildings]
+    x0, x1 = min(a[0] for a in areas) - off, max(a[2] for a in areas) + off
+    zn, zs, south = min(a[1] for a in areas) - off, max(a[3] for a in areas) + off, max(a[3] for a in areas)
+    docks = sorted({float(d[0]) for d in docks if abs(d[1] - south) < 2})
+    entries = sorted({float(b["entrance"][0]) for b in buildings})
+
+    def road(rid: str, kind: str, pts: list[list[float]]) -> dict[str, Any]:
+        return {"id": rid, "kind": kind, "width": ROAD_M, "points": pts}
+
+    return [
+        road("route.nord", "route", [[x0, zn], *[[x, zn] for x in entries], [x1, zn]]),
+        road("route.est", "route", [[x1, zn], [x1, zs]]),
+        road("route.sud", "route", [[x0, zs], *[[x, zs] for x in docks], [x1, zs]]),
+        road("route.ouest", "route", [[x0, zn], [x0, zs]]),
+        *[road(f"acces.{b['id']}", "route", [[b["entrance"][0], zn], list(b["entrance"])]) for b in buildings],
+        *[road(f"quai.{k}", "quai", [[x, zs], [x, south]]) for k, x in enumerate(docks)],
+    ]
+
+
+def _road_rect(p: list[float], q: list[float], width: float) -> tuple[float, float, float, float]:
+    """Chaussée d'un segment à angle droit, élargie en travers seulement (une impasse s'arrête sur sa porte)."""
+    hx, hz = (0, width / 2) if p[1] == q[1] else (width / 2, 0)
+    return (min(p[0], q[0]) - hx, min(p[1], q[1]) - hz, max(p[0], q[0]) + hx, max(p[1], q[1]) + hz)
+
+
+def _off_roads(roads: list[dict[str, Any]], rect: tuple[float, float, float, float], margin: float = 0.0) -> bool:
+    """Le rectangle reste à `margin` m au moins de toute route (bord de chaussée)."""
+    return all(
+        not (gap[0] < margin - EPS and gap[1] < margin - EPS)
+        for r in roads for p, q in zip(r["points"], r["points"][1:], strict=False)
+        for gap in [_gap(rect, _road_rect(p, q, r["width"]))]
+    )  # fmt: skip
 
 
 def _campus_attempt(spec: dict[str, Any], pack: dict[str, Any], plan: list[dict[str, Any]], seed: int, k: int):
@@ -867,11 +1172,10 @@ def _campus_attempt(spec: dict[str, Any], pack: dict[str, Any], plan: list[dict[
         w, d = min(w_max, max(w_min, need_w + draw(0, 2))), min(d_max, max(d_min, need_d + draw(0, 2)))
         sizes.append((w, d))
         boxes.append(box)
+    # b1 au milieu, les autres dans l'ordre du plan, à chaque tirage : l'entrepôt d'un côté du hall, l'atelier de
+    # l'autre, le flux (réception -> stock MP -> production -> ... -> quai) ne revient jamais sur ses pas
     order = list(range(len(plan)))
-    if rng:
-        rng.shuffle(order)
-    else:  # référence : b1 au milieu, les autres dans l'ordre du plan (trajets de b1 aux autres les plus courts)
-        order = order[1 : 1 + (len(order) - 1) // 2] + [0] + order[1 + (len(order) - 1) // 2 :]
+    order = order[1 : 1 + (len(order) - 1) // 2] + [0] + order[1 + (len(order) - 1) // 2 :]
     gaps = [draw(1, 2) for _ in order[1:]]
     cursor = -((sum(w for w, _ in sizes) + sum(gaps)) // 2)
     z1 = math.ceil(max(d for _, d in sizes) / 2) * cell
@@ -899,40 +1203,53 @@ def _campus_attempt(spec: dict[str, Any], pack: dict[str, Any], plan: list[dict[
             src = pack_deps[dep]["area"]
             moved[dep] = [src[0] + dx, src[1] + dz, src[2] + dx, src[3] + dz]
             kind = next(r for r, v in a["rooms"].items() if dep in v["blocks"])
-            door = _door(moved[dep], pack_deps[dep].get("front", "nord"))
             rooms.append({
                 "id": f"{bid}.{dep}", "building_id": bid, "kind": kind, "label": pack_deps[dep]["label"],
-                "area": moved[dep], "department_ids": [dep], "doors": [door],
+                "area": moved[dep], "department_ids": [dep], "doors": [],
             })  # fmt: skip
         cursor += w + (gaps[rank] if rank < len(gaps) else 0)
     blist = [buildings[f"b{i + 1}"] for i in range(len(plan))]
     top = z1 - max(d for _, d in sizes) * cell
     hall = [min(b["area"][0] for b in blist), top, max(b["area"][2] for b in blist), z1]
     room_of = {dep: r["id"] for r in rooms for dep in r["department_ids"]}
+    links = connections(pack)
+    doors = _campus_doors(rooms, blist, links)
+    off = ((pack.get("network") or {}).get("map") or {}).get("road_offset_m", 5)
     geo = {
         "departments": [{"id": dep, "area": ar, "room_id": room_of[dep]} for dep, ar in moved.items()],
-        "world": {"buildings": blist, "rooms": rooms, "bounds": hall},
+        "world": {"buildings": blist, "rooms": rooms, "bounds": hall, "roads": _campus_roads(blist, off, [])},
     }
 
     def via(a: str, b: str) -> list[list[float]]:
-        """Entre deux bâtiments : porte, entrée, voirie, entrée, porte, sans traverser d'autre pièce."""
-        _, room_a, bld_a = _site(geo, a)
-        _, room_b, bld_b = _site(geo, b)
-        if bld_a["id"] == bld_b["id"]:
+        """Entre deux bâtiments : le trajet des agents (porte, entrée, routes, entrée, porte), extrémités ôtées."""
+        if _site(geo, a)[2]["id"] == _site(geo, b)[2]["id"]:
             return []
-        w = geo["world"]
-        out = _outside_path(w, bld_a["entrance"], bld_b["entrance"])
-        return [*_inside(w, bld_a, [room_a["id"]], room_a["doors"][0], bld_a["entrance"]), *out,
-                *_inside(w, bld_b, [room_b["id"]], bld_b["entrance"], room_b["doors"][0])]  # fmt: skip
+        return path_points(geo, a, b)[1:-1]
 
     bundle = place_world(spec | {"departments": geo["departments"]}, pack, hall=hall, via=via)
+    world = bundle["world"]
+    roads = _campus_roads(blist, off, [o["position"] for o in world["objects"] if o["asset"] == "prop_dock_door"])
+    geo["world"]["roads"] = roads
+    # ni arbre ni équipement de cour sur une chaussée (1,5 m de dégagement)
+    world["objects"] = [o for o in world["objects"] if o["department_id"] or _off_roads(roads, _obj_rect(o, 0.5), 1.5)]
+    if world.get("decor"):
+        trees = world["decor"]["items"]
+        world["decor"]["items"] = [t for t in trees if _off_roads(roads, (*t["position"], *t["position"]), 1.5)]
+    paths = [
+        {"id": f"{a}-{b}", "departments": [a, b], "kind": kind, "points": path_points(geo, a, b)}
+        for a, b, kind in links if a in room_of and b in room_of
+    ]  # fmt: skip
     b1 = blist[0]["area"]
     spawn = [blist[0]["entrance"][0], b1[1] - 2]
-    bounds = bundle["world"]["bounds"]
-    bundle["world"] |= {
+    ends = [p for r in roads for p in r["points"]]
+    bounds = world["bounds"]
+    world |= {
         "template": "campus", "size": [b1[2] - b1[0], b1[3] - b1[1]], "spawn": spawn, "buildings": blist,
-        "rooms": rooms, "ambiance": ambiance,
-        "bounds": [min(bounds[0], spawn[0]), min(bounds[1], spawn[1]), *bounds[2:]],
+        "rooms": rooms, "ambiance": ambiance, "palette": ambiances[ambiance].get("palette", "reference"),
+        "roads": roads, "doors": doors, "paths": paths,
+        "bounds": [min(bounds[0], spawn[0], *(p[0] - ROAD_M for p in ends)),
+                   min(bounds[1], spawn[1], *(p[1] - ROAD_M for p in ends)),
+                   max(bounds[2], *(p[0] + ROAD_M for p in ends)), max(bounds[3], *(p[1] + ROAD_M for p in ends))],
     }  # fmt: skip
     for d in bundle["departments"]:
         if d["id"] in room_of:
@@ -1100,6 +1417,15 @@ def apply_edits(
     return out, rejections
 
 
+def themed_pack(pack: dict[str, Any], theme: str | None) -> dict[str, Any]:
+    """Pack dont les départements portent les libellés du secteur (`themes.<id>.department_labels`) ; le pack partagé
+    n'est pas modifié."""
+    labels = (pack.get("themes", {}).get(theme) or {}).get("department_labels")
+    if not labels:
+        return pack
+    return pack | {"departments": [d | {"label": labels.get(d["id"], d["label"])} for d in pack["departments"]]}
+
+
 def recompile_layout(
     spec: dict[str, Any], pack: dict[str, Any], edits: list[Any]
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -1110,6 +1436,7 @@ def recompile_layout(
 
     models = [e if isinstance(e, LayoutEdit) else LayoutEdit(**e) for e in edits]
     params = spec.get("params") or {}
+    pack = themed_pack(pack, params.get("theme"))
     seed = spec.get("seed", 0)
     plan = params.get("world_plan") or (
         default_plan(pack, params["buildings"], seed) if (params.get("buildings") or 1) >= 2 else []
@@ -1118,7 +1445,8 @@ def recompile_layout(
     bundle, rejected = apply_edits(placed, models, pack)
     stations = {s["id"]: s["position"] for s in bundle["stations"]}
     routes = {agent_id: a["route"] for agent_id, a in bundle["agents"].items()}
-    stale = {"buildings": [], "rooms": [], "ambiance": None} if spec["world"].get("buildings") else {}
+    stale = {"buildings": [], "rooms": [], "ambiance": None, "palette": None, "roads": [], "doors": [], "paths": []}
+    stale = stale if spec["world"].get("buildings") else {}
     new = spec | {
         "world": spec["world"] | stale | bundle["world"],
         "departments": bundle["departments"],
@@ -1331,6 +1659,7 @@ def check_placement(spec: dict[str, Any], pack: dict[str, Any]) -> list[str]:
                         f"ne fait pas face à {rule['toward']}."
                     )
     msgs += _integrity(spec, pack, deps, pack_deps, objects)
+    msgs += _dense_exterior_errors(spec)
     if world.get("buildings"):
         msgs += _campus_msgs(spec, pack, deps)
     return msgs
@@ -1343,6 +1672,56 @@ def _within(a: list[float], outer: list[float]) -> bool:
 def _on_edge(pt: list[float], a: list[float]) -> bool:
     inside = a[0] - EPS <= pt[0] <= a[2] + EPS and a[1] - EPS <= pt[1] <= a[3] + EPS
     return inside and any(abs(pt[i] - a[j]) < EPS for i in (0, 1) for j in (i, i + 2))
+
+
+def _circulation_msgs(spec: dict[str, Any], pack: dict[str, Any]) -> list[str]:
+    """Circulation du campus : une porte de chaque côté de chaque connexion, libre devant ; chaque connexion et chaque
+    pièce (vers son entrée) praticables ; routes hors des bâtiments et des objets ; seules impasses : entrées, quais."""
+    world = spec["world"]
+    rooms = {r["id"]: r for r in world.get("rooms", [])}
+    blds = {b["id"]: b for b in world["buildings"]}
+    deps = {d["id"]: d for d in spec.get("departments", [])}
+    room_of = {dep: r for r in rooms.values() for dep in r["department_ids"]}
+    roads, doors = world["roads"], world.get("doors", [])
+    msgs: list[str] = []
+    for d in doors:
+        r = rooms.get(d["room_id"])
+        listed = r is not None and list(d["position"]) in [list(p) for p in r["doors"]]
+        if not listed or not _on_edge(d["position"], r["area"]):
+            msgs.append(f"porte {d['id']} : absente du bord de sa pièce.")
+        elif not _door_clear(r, d["position"], blds[r["building_id"]], list(rooms.values()), d["kind"]):
+            msgs.append(f"porte {d['id']} : ne débouche pas sur une allée libre.")
+    for a, b, _ in connections(pack):
+        if a not in room_of or b not in room_of or room_of[a] is room_of[b]:
+            continue
+        served = {d["room_id"] for d in doors if [a, b] in d["connects"]}
+        if served != {room_of[a]["id"], room_of[b]["id"]}:
+            msgs.append(f"connexion {a} -> {b} : il manque une porte d'un côté.")
+        try:
+            path_points(spec, a, b)
+        except LayoutError as e:
+            msgs.append(f"connexion {a} -> {b} : {e}")
+    for r in rooms.values():
+        try:
+            _to_entrance(_centre(deps[r["department_ids"][0]]["area"]), r, blds[r["building_id"]], world)
+        except (LayoutError, KeyError) as e:
+            msgs.append(f"pièce {r['id']} : coupée de l'entrée de son bâtiment ({e}).")
+    adj = _road_graph(roads)
+    ends = {tuple(map(float, b["entrance"])) for b in blds.values()}
+    ends |= {tuple(map(float, r["points"][-1])) for r in roads if r["kind"] == "quai"}
+    msgs += [f"route : impasse en {list(n)}." for n, out in adj.items() if len(out) == 1 and n not in ends]
+    obstacles = [tuple(b["area"]) for b in blds.values()]
+    obstacles += [_obj_rect(o, 0.5) for o in world.get("objects", []) if not o.get("department_id")]
+    obstacles += [(*t["position"], *t["position"]) for t in (world.get("decor") or {}).get("items", [])]
+    for r in roads:
+        if not all(_off_roads([r], o) for o in obstacles):
+            msgs.append(f"route {r['id']} : traverse un bâtiment ou un objet.")
+    try:
+        for b in blds.values():
+            _road_path(roads, next(iter(blds.values()))["entrance"], b["entrance"])
+    except LayoutError as e:
+        msgs.append(f"routes : {e}")
+    return msgs
 
 
 def _campus_msgs(spec: dict[str, Any], pack: dict[str, Any], deps: dict[str, Any]) -> list[str]:
@@ -1377,6 +1756,8 @@ def _campus_msgs(spec: dict[str, Any], pack: dict[str, Any], deps: dict[str, Any
             dx, dz, ox, oz = _gap(tuple(r["area"]), tuple(o["area"]))
             if o["building_id"] == r["building_id"] and ox > EPS and oz > EPS:
                 msgs.append(f"pièces {r['id']} et {o['id']} : se chevauchent.")
+    if world.get("roads"):
+        msgs += _circulation_msgs(spec, pack)
     room_bld = {r["id"]: r["building_id"] for r in rooms}
     for b in blds[1:]:
         try:

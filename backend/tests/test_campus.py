@@ -279,6 +279,53 @@ def test_the_world_uses_the_pack_style_of_the_ambiance() -> None:
     assert all(b["style"] in styles for b in gen(6, 3)["world"]["buildings"])
 
 
+@pytest.mark.parametrize("ambiance", ["usine_moderne", "site_classique", "epure"])
+def test_a_chosen_ambiance_styles_every_building(ambiance: str) -> None:
+    params = default_params("usine") | {"seed": 2, "weeks": 4, "buildings": 3, "ambiance": ambiance}
+    world = generate(GameParams(**params))["world"]
+    assert world["ambiance"] == ambiance
+    assert {b["style"] for b in world["buildings"]} <= set(REAL["ambiances"][ambiance]["styles"])
+
+
+# --- circulation : portes, routes, trajets ------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("plan", PLANS)
+@pytest.mark.parametrize("seed", [1, 4, 7])
+def test_each_connection_has_a_door_on_each_side_and_roads_only_end_at_doors(plan: str, seed: int) -> None:
+    world = gen(seed, plan=plan)["world"]
+    room_of = {d: r["id"] for r in world["rooms"] for d in r["department_ids"]}
+    for a, b, kind in layout.connections(REAL):
+        doors = [d for d in world["doors"] if [a, b] in d["connects"]]
+        assert {d["room_id"] for d in doors} == {room_of[a], room_of[b]}, (a, b)
+        assert kind == "pietonne" or all(d["kind"] == "logistique" for d in doors)  # un chariot y passe
+    assert len(world["paths"]) == len(layout.connections(REAL))
+    dead = {n for n, out in layout._road_graph(world["roads"]).items() if len(out) == 1}
+    docks = {tuple(r["points"][-1]) for r in world["roads"] if r["kind"] == "quai"}
+    assert docks and dead == {tuple(b["entrance"]) for b in world["buildings"]} | docks
+
+
+def test_a_trip_between_buildings_follows_the_roads() -> None:
+    world = gen(2, plan="entrepot")["world"]
+    trip = next(p for p in world["paths"] if p["departments"] == ["stock_mp", "production"])
+    vertices = set(layout._road_graph(world["roads"]))
+    entrances = [tuple(b["entrance"]) for b in world["buildings"]]
+    on_road = [tuple(p) for p in trip["points"] if tuple(p) in vertices]
+    assert set(entrances) <= set(on_road) and len(on_road) > len(entrances)  # entrée, carrefours, entrée
+
+
+def test_circulation_errors_name_a_missing_door_and_a_dead_end() -> None:
+    spec = copy.deepcopy(gen(2, plan="entrepot"))
+    world = spec["world"]
+    gone = next(d for d in world["doors"] if ["reception", "stock_mp"] in d["connects"])
+    world["doors"].remove(gone)
+    corner = world["roads"][0]["points"][0]
+    world["roads"].append({"id": "cul", "kind": "route", "width": 6.0, "points": [corner, [corner[0], corner[1] - 20]]})
+    msgs = layout._circulation_msgs(spec, REAL)
+    assert "connexion reception -> stock_mp : il manque une porte d'un côté." in msgs
+    assert any(m.startswith("route : impasse") for m in msgs)
+
+
 # --- repli, échec, zonage, durée ---------------------------------------------------------------------------------
 
 
@@ -364,7 +411,7 @@ def test_single_building_reference_numbers_do_not_change() -> None:
     for _ in range(3):
         state = engine.advance(spec, state, autopilot_all=True)
         seen.append((state["cash"], state["history"][-1]["otif"], state["history"][-1]["trs"]))
-    assert seen == [(38962.0, 100.0, 84.4), (52158.0, 100.0, 81.9), (67936.0, 100.0, 83.7)]
+    assert seen == [(38954.24, 100.0, 84.4), (52142.74, 100.0, 81.9), (67912.82, 100.0, 83.7)]  # pièces
     assert "transit" not in state["fs"]["fk"]
 
 

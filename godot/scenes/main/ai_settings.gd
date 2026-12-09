@@ -34,6 +34,7 @@ var _summary: Label
 var _controls: Array[Control] = []
 var _loaded := false
 var _busy := false
+var _library: GmixAIModelLibrary
 
 
 func _ready() -> void:
@@ -61,14 +62,19 @@ func _ready() -> void:
 	_controls.append(_provider)
 
 	_ollama = Ui.vbox(Ui.panel(content), 10)
-	_ollama_url = _field(_ollama, "Adresse du serveur", "http://localhost:11434")
-	_ollama_key = _field(_ollama, "Clé API (facultative)", "Laisser vide pour conserver la clé", true)
-	_ollama_key_hint = Ui.label("", 0, Ui.MUTED, true)
-	_ollama.add_child(_ollama_key_hint)
-	_clear_ollama = _clear_key(_ollama, _ollama_key)
 	_ollama_models = _model_select(_ollama, "Modèle de texte")
 	_ollama_model = _field(_ollama, "Nom du modèle", "Automatique si vide")
 	_ollama_models.item_selected.connect(func(index: int) -> void: _choose_model(_ollama_models, _ollama_model, index))
+	var connection := Ui.vbox(_ollama, 8)
+	_ollama_url = _field(connection, "Adresse du serveur", "http://localhost:11434")
+	_ollama_key = _field(connection, "Clé API (facultative)", "Laisser vide pour conserver la clé", true)
+	_ollama_key_hint = Ui.label("", 0, Ui.MUTED, true)
+	connection.add_child(_ollama_key_hint)
+	_clear_ollama = _clear_key(connection, _ollama_key)
+	_library = GmixAIModelLibrary.new()
+	_library.configuration = _payload
+	_library.model_selected.connect(_use_model)
+	_ollama.add_child(_library)
 
 	_remote = Ui.vbox(Ui.panel(content), 10)
 	var service_row := _setting_row(_remote, "Service")
@@ -245,6 +251,10 @@ func _load() -> void:
 	else:
 		_message(result["error"], true)
 	_set_busy(false)
+	if _loaded:
+		await _load_models()
+		if _provider.selected == 0:
+			_library.refresh()
 
 
 func _message(text: String, error := false) -> void:
@@ -292,3 +302,11 @@ func _save() -> void:
 	else:
 		_message(result["error"], true)
 	_set_busy(false)
+
+
+func _use_model(model: String) -> void:
+	if _busy:
+		return
+	_ollama_model.text = model
+	_set_models(_ollama_models, [model], model)
+	await _save()

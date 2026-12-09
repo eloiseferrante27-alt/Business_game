@@ -1,0 +1,220 @@
+/* G-MIX visual charter · December 2026, pages 10, 11 and 13.
+   Applied by the main server; original Three.js, game and tablet sources remain intact. */
+@font-face {
+  font-family: "G-MIX Inter";
+  src: url("Inter-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "G-MIX Inter Display";
+  src: url("InterDisplay-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "G-MIX Inter";
+  src: url("Inter-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "G-MIX Inter Display";
+  src: url("InterDisplay-Black.ttf") format("truetype");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  --gmix-forest: #0B3B2C;
+  --gmix-leaf: #2E7D52;
+  --gmix-sprout: #7BD89E;
+  --gmix-mint: #DDF1E4;
+  --gmix-paper: #F4F7F2;
+  --gmix-ink: #10201A;
+  --gmix-secondary: #3B4A43;
+  --gmix-control-border: #668572;
+  --sans: "G-MIX Inter", Inter, sans-serif;
+  --display: "G-MIX Inter Display", "G-MIX Inter", sans-serif;
+  --mono: var(--sans);
+  --ink: var(--gmix-ink);
+  --soft: var(--gmix-secondary);
+  --muted: var(--gmix-secondary);
+  --lime: var(--gmix-leaf);
+  --green: var(--gmix-forest);
+  --glass: rgb(244 247 242 / .97);
+  --line: #D1DFD5;
+  --fond: var(--gmix-paper);
+  --fond2: #E8EEE8;
+  --panneau: #FFFFFF;
+  --panneau2: var(--gmix-paper);
+  --bord: #D1DFD5;
+  --texte: var(--gmix-ink);
+  --doux: var(--gmix-secondary);
+  --accent: var(--gmix-leaf);
+  --cyan: var(--gmix-leaf);
+  --vert: var(--gmix-leaf);
+  --point-vert: var(--gmix-leaf);
+  --four: var(--gmix-forest);
+  --cli: var(--gmix-leaf);
+  --rayon: 12px;
+  --ombre: 0 1px 3px rgb(11 59 44 / .05), 0 8px 24px rgb(11 59 44 / .04);
+  font-family: var(--sans);
+  color: var(--gmix-ink);
+  font-size: 15px;
+}
+body { background: var(--gmix-paper); color: var(--gmix-ink); font-family: var(--sans); }
+button, input, select, textarea, kbd { font-family: var(--sans) !important; }
+h1, h2, h3, h4, .marque b, .brand, .setup-brand, .hud-heading h1 {
+  font-family: var(--display) !important;
+  color: var(--gmix-forest);
+  letter-spacing: -.025em;
+  font-weight: 800;
+}
+a { color: var(--gmix-leaf); }
+:is(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid var(--gmix-leaf) !important;
+  outline-offset: 3px;
+  box-shadow: none !important;
+}
+input[type="checkbox"], input[type="radio"] { accent-color: var(--gmix-leaf); }
+:is(input, select, textarea) { color: var(--gmix-ink); border-color: var(--gmix-control-border) !important; background: #fff; }
+:is(input, select, textarea):focus { border-color: var(--gmix-leaf) !important; box-shadow: 0 0 0 3px var(--gmix-mint) !important; }
+button:disabled { cursor: not-allowed; }
+.glass { background: var(--glass); border: 1px solid var(--bord); box-shadow: var(--ombre); backdrop-filter: blur(12px); }
+.brand { text-shadow: none; }
+.brand > span, .logo-g, .setup-brand > span, .assistant-avatar, .loading-mark {
+  background: var(--gmix-forest) !important;
+  color: var(--gmix-paper) !important;
+  box-shadow: none !important;
+}
+.brand small { color: var(--gmix-secondary); }
+.mini-title, .hud-heading small, .left-hud small, .setup-brand small,
+.setup-card > .mini-title, #tutorial-count {
+  color: var(--gmix-leaf) !important;
+  font-family: var(--sans) !important;
+  letter-spacing: .08em !important;
+}
+.week-button, .action-button, .setup-primary, .tutorial-next, .btn-tour,
+.btn-principal, .bouton-principal {
+  background: var(--gmix-forest) !important;
+  color: var(--gmix-paper) !important;
+  border-color: var(--gmix-forest) !important;
+  box-shadow: none !important;
+  font-family: var(--sans) !important;
+  font-weight: 600 !important;
+}
+.week-button:hover:not(:disabled), .action-button:hover:not(:disabled),
+.setup-primary:hover:not(:disabled), .tutorial-next:hover:not(:disabled), .btn-tour:hover:not(:disabled) {
+  background: var(--gmix-leaf) !important;
+}
+.setup-secondary, .supplier-setup-heading button, .close-button,
+.event-box, .supplier-entry, .setup-rules, .npc-dialogue {
+  background: var(--gmix-mint) !important;
+  color: var(--gmix-forest) !important;
+  border-color: transparent !important;
+}
+.setup-rules summary, .npc-role, .live-tablet-frame > header button,
+#tablet-open, .btn-3d { color: var(--gmix-leaf) !important; }
+.setup-rules summary, .supplier-setup-heading button, #tablet-open:hover { color: var(--gmix-forest) !important; }
+.setup-screen { background: var(--gmix-forest); backdrop-filter: none; }
+.setup-card { background: var(--gmix-paper); border: 1px solid var(--bord); box-shadow: 0 20px 60px rgb(0 0 0 / .14); }
+.setup-card h1 { font-weight: 900; }
+.setup-card label { color: var(--gmix-ink); }
+.setup-intro, .supplier-setup-help, .setup-note, .tutorial-choice,
+.tutorial-card p, #tutorial-copy, .inspector p, #inspector-copy { color: var(--gmix-secondary) !important; }
+.setup-card input, .setup-card select { color: var(--gmix-ink); border-color: var(--bord); }
+.setup-card option { color: var(--gmix-ink); }
+.npc-modal, .tutorial-card { background: var(--gmix-paper) !important; }
+.npc-dialogue { border-left-color: var(--gmix-leaf) !important; }
+.npc-choice { background: #fff; border-color: var(--bord); color: var(--gmix-ink); }
+.npc-choice:hover { border-color: var(--gmix-leaf); background: var(--gmix-mint); }
+.season, .people-icons { color: var(--gmix-leaf) !important; }
+.week-chip i, .live-tablet-frame > header i { background: var(--gmix-leaf) !important; }
+.flow-step, .flow-step.flow-stock { color: var(--gmix-secondary) !important; }
+.flow-step:hover, .flow-step.active, .action-slot.active {
+  background: var(--gmix-forest) !important;
+  color: var(--gmix-paper) !important;
+}
+.action-slot:hover { background: var(--gmix-mint) !important; }
+.action-slot.active:hover { background: var(--gmix-forest) !important; }
+.action-slot.active kbd { color: var(--gmix-sprout) !important; } /* Sprout text has a Forest background. */
+.key, .key-cluster i { background: var(--gmix-paper) !important; color: var(--gmix-ink) !important; border-color: var(--bord) !important; box-shadow: none !important; }
+#toast { background: var(--gmix-forest) !important; color: var(--gmix-paper) !important; }
+#toast.error { background: #663B35 !important; } /* Existing world error severity remains distinct. */
+#loading { background: var(--gmix-paper) !important; color: var(--gmix-ink) !important; }
+.live-tablet-overlay, .modal-backdrop { background: rgb(11 59 44 / .35) !important; }
+.live-tablet-frame { border-color: var(--gmix-forest); background: var(--gmix-paper); box-shadow: 0 -12px 48px rgb(11 59 44 / .2); }
+.live-tablet-frame > header { background: var(--gmix-paper); color: var(--gmix-forest); font-family: var(--sans); }
+.live-tablet-frame > header::before { background: var(--bord); }
+.live-tablet-frame > header kbd, .live-tablet-frame iframe { background: var(--gmix-paper); color: var(--gmix-secondary); }
+/* Tablet: a Forest header above a Paper workspace, as in the charter's applications. */
+.app > .topbar { background: var(--gmix-forest); border-color: var(--gmix-forest); color: var(--gmix-paper); }
+.app > .topbar :is(.marque, .marque b, .marque small, .semaine small, .semaine b, .mini-kpi small, .mini-kpi b) {
+  color: var(--gmix-paper);
+}
+.app > .topbar .logo-g { color: var(--gmix-forest) !important; background: var(--gmix-paper) !important; }
+.app > .topbar .btn-tour {
+  background: var(--gmix-sprout) !important; color: var(--gmix-forest) !important; border-color: var(--gmix-sprout) !important;
+}
+.app > .topbar .btn-tour:hover:not(:disabled) { background: var(--gmix-mint) !important; }
+.app > .topbar .btn-3d { color: var(--gmix-paper) !important; }
+.rail, .menu-bas, .tabs-haut, .onglets-haut { background: var(--gmix-paper); border-color: var(--bord); }
+.dock { background: var(--gmix-paper); }
+.dock-btn.onglet-kpis, .dock-btn.onglet-outils, .dock-btn.onglet-configuration { --t: var(--gmix-leaf); }
+.dock-btn.actif { --t: var(--gmix-forest); box-shadow: 0 0 0 2px var(--gmix-mint); }
+.dock-ico { background: var(--gmix-mint); }
+.dock-btn.actif .dock-ico { background: var(--gmix-forest); color: var(--gmix-paper); }
+.rail-item.actif, .menu-bas button.actif { background: var(--gmix-forest); color: var(--gmix-paper); }
+.rail-item:hover { background: var(--gmix-mint); }
+.rail-item.actif:hover { background: var(--gmix-forest); }
+.panneau { border: 1px solid var(--bord); }
+th { color: var(--gmix-leaf); border-bottom-color: var(--gmix-forest); }
+td { border-bottom-color: var(--gmix-mint); }
+.kpi-valeur, .mini-kpi b { font-variant-numeric: tabular-nums; }
+.surexel { --sx: var(--gmix-forest); }
+.sx-ruban, .sx-feuilles { background: var(--gmix-paper); border-color: var(--bord); }
+.sx-outil:hover, .surexel .tableur th.sel { background: var(--gmix-mint); }
+.papier, .config-ligne.papier { background-color: var(--gmix-paper); border-color: var(--bord); }
+.papier-tete b, .config-ligne.papier .config-ligne-tete b, .croquis text {
+  font-family: var(--display) !important; color: var(--gmix-forest); fill: var(--gmix-forest);
+}
+.modal-fond { background: rgb(11 59 44 / .35); }
+.notice:not(.notice-erreur) { background: var(--gmix-forest); }
+.toast#toast { background: var(--rouge) !important; } /* Preserve server refusal severity in the tablet. */
+/* Official PDF vectors include their own clear space. Existing text remains available
+   to assistive technology; only the visual letter-G placeholders are replaced. */
+.brand {
+  width: 58px; height: 52px; flex: 0 0 58px;
+  background: var(--gmix-paper) url("gmix-symbol.svg") center / contain no-repeat;
+  border-radius: 10px;
+  font-size: 0 !important; color: transparent !important;
+}
+.brand > span, .brand > small { display: none; }
+.setup-brand > span {
+  width: 170px; height: 72px; border-radius: 0;
+  background: url("gmix-logo.svg") center / contain no-repeat !important;
+  font-size: 0 !important; color: transparent !important;
+}
+.setup-brand > small { display: none; }
+.logo-g, .loading-mark, .app > .topbar .logo-g {
+  background: var(--gmix-paper) url("gmix-symbol.svg") center / contain no-repeat !important;
+  font-size: 0 !important; color: transparent !important;
+  border-radius: 0; box-shadow: none !important;
+}
+.app > .topbar .logo-g {
+  width: 160px; height: 72px; flex: 0 0 160px;
+  background: var(--gmix-forest) url("gmix-logo-inverse.svg") center / contain no-repeat !important;
+}
+@media (max-width: 1100px) {
+  .app > .topbar .logo-g {
+    width: 64px; height: 64px; flex: 0 0 64px;
+    background: var(--gmix-paper) url("gmix-symbol.svg") center / contain no-repeat !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01s !important; }
+}

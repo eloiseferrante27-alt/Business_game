@@ -1,0 +1,130 @@
+{
+ "week": 2,
+ "event": {
+  "id": "retard_transport",
+  "title": "Perturbations routières",
+  "description": "Travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+ },
+ "briefings": {
+  "agent_fournisseur": {
+   "facts": [
+    "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière.",
+    "1 commande(s) de matière en route, soit 6 palettes."
+   ],
+   "urgent": true,
+   "line": "Vite : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+  },
+  "agent_reception": {
+   "facts": [
+    "Semaine passée : 3 camion(s) déchargé(s), 16 palettes.",
+    "Prochaine livraison attendue dans 1 jour(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_stock_mp": {
+   "facts": [
+    "Les 2 lignes ont été arrêtées 364 minutes au total faute de matière.",
+    "Magasin : 10 palettes sur 24 places, 8 libres une fois comptées les 6 en commande."
+   ],
+   "urgent": true,
+   "line": "Attention : Les 2 lignes ont été arrêtées 364 minutes au total faute de matière."
+  },
+  "agent_production": {
+   "facts": [
+    "Ligne 1 : 17,5 bons par heure mesurés pour 16 attendus.",
+    "Ligne 2 : 16,7 bons par heure mesurés pour 16 attendus.",
+    "2 ordre(s) de fabrication ouvert(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_qualite": {
+   "facts": [
+    "Semaine passée : 1 366 produits contrôlés, 128 rebuts."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_emballage": {
+   "facts": [
+    "Semaine passée : 309 cartons et 51 palettes.",
+    "Entrepôt PF : 6 palettes sur 20."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_maintenance": {
+   "facts": [
+    "Semaine passée : 0 panne(s) au total.",
+    "M3 · Soudage des renforts (2 lignes) : 0 panne(s) depuis le début, 0,8 attendue(s) sans entretien d'après son MTBF.",
+    "Pièces de rechange en stock : M1 · Poinçonnage 3 ; M2 · Pliage 2 ; M3 · Soudage des renforts 3 ; M4 · Montage des crochets 2.",
+    "Préventif : 2 fait(s), 0 non fait(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_pilotage": {
+   "facts": [
+    "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière.",
+    "0 commande(s) ouverte(s), dont 0 en retard.",
+    "Stock fini et en-cours à 223, sous le minimum de 236 : lancer des ordres.",
+    "OTIF à 100 % (objectif 95 %), TRS à 86 % (objectif 80 %)."
+   ],
+   "urgent": true,
+   "line": "Il faut agir : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+  },
+  "agent_entrepot_pf": {
+   "facts": [
+    "6 palettes en stock sur 20 places."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_client": {
+   "facts": [
+    "0 commande(s) attendue(s) chez nous."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_direction": {
+   "facts": [
+    "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière.",
+    "Il reste 4 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 87 200 €."
+   ],
+   "urgent": true,
+   "line": "Il faut agir : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+  }
+ },
+ "alerts": [
+  {
+   "id": "starved:l1",
+   "level": "critical",
+   "department_id": "stock_mp",
+   "module_id": "pilotage",
+   "text": "Ligne 1 arrêtée 120 min faute de matière.",
+   "ref": "line:l1",
+   "action": null
+  },
+  {
+   "id": "starved:l2",
+   "level": "critical",
+   "department_id": "stock_mp",
+   "module_id": "pilotage",
+   "text": "Ligne 2 arrêtée 244 min faute de matière.",
+   "ref": "line:l2",
+   "action": null
+  },
+  {
+   "id": "event:retard_transport",
+   "level": "info",
+   "department_id": null,
+   "module_id": null,
+   "text": "Aléa annoncé pour la semaine qui vient : Perturbations routières.",
+   "ref": null,
+   "action": null
+  }
+ ],
+ "forced": true
+}

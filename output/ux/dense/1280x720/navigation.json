@@ -1,0 +1,57 @@
+[
+  {
+    "gap_m": 0.463680922985077,
+    "path_points": 23,
+    "station": "tableau_ligne"
+  },
+  {
+    "gap_m": 0.356857985258102,
+    "path_points": 21,
+    "station": "machine_l1-m1"
+  },
+  {
+    "gap_m": 0.390512496232986,
+    "path_points": 22,
+    "station": "machine_l1-m2"
+  },
+  {
+    "gap_m": 0.390512496232986,
+    "path_points": 21,
+    "station": "machine_l1-m3"
+  },
+  {
+    "gap_m": 0.390512496232986,
+    "path_points": 21,
+    "station": "machine_l1-m4"
+  },
+  {
+    "gap_m": 0.390512496232986,
+    "path_points": 15,
+    "station": "machine_l2-m1"
+  },
+  {
+    "gap_m": 0.390512555837631,
+    "path_points": 15,
+    "station": "machine_l2-m2"
+  },
+  {
+    "gap_m": 0.390512526035309,
+    "path_points": 13,
+    "station": "machine_l2-m3"
+  },
+  {
+    "gap_m": 0.390512555837631,
+    "path_points": 14,
+    "station": "machine_l2-m4"
+  },
+  {
+    "gap_m": 0.312214404344559,
+    "path_points": 26,
+    "station": "maintenance"
+  },
+  {
+    "gap_m": 0.54659241437912,
+    "path_points": 35,
+    "station": "pilotage"
+  }
+]

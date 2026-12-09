@@ -53,7 +53,7 @@ async def test_regenerate_accepted_and_draft(sent: list[tuple[str, Any]]) -> Non
         event = topics["gmix.generation.commands"]
         assert event.type == "generation.requested"
         assert event.payload == {"job_id": r.json()["job_id"], "game_id": gid, "sections": ["personnages"],
-                                 "seed": 5, "note": "Plus direct"}  # fmt: skip
+                                 "seed": 5, "note": "Plus direct", "packs": ["atelier"]}  # fmt: skip
         assert topics["gmix.audit"].payload["section"] == "personnages"
         game = (await w.client.get(f"/api/v1/games/{gid}", headers=w.heads["trainer"])).json()
         assert game["status"] == "generating"

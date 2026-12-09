@@ -5,6 +5,7 @@ L'état de partie vit dans lobbies.state. Chaque action relit le lobby sous verr
 applique gmix.game.engine puis diffuse l'état public au lobby (Kafka gmix.game.events -> relais WebSocket).
 """
 
+import asyncio
 import secrets
 import uuid
 from collections.abc import Callable
@@ -13,7 +14,7 @@ from typing import Annotated, Any, Literal
 import httpx
 from fastapi import APIRouter, HTTPException, Path, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from gmix.api.auth import CurrentUser, Session, Staff, create_presence_ticket
 from gmix.api.deps import LLM, publish
@@ -125,6 +126,24 @@ async def _members(session: Session, lobby_id: uuid.UUID) -> list[dict[str, Any]
     return [{"user_id": str(m.user_id), "display_name": name, "game_role": m.game_role} for m, name in rows]
 
 
+def _seats(lobby: Lobby, members: list[dict[str, Any]]) -> int:
+    """Joueurs hors formateur : suivis jusqu'au lancement, puis figés dans settings["seats"] (ADR 0013, U1)."""
+    frozen = (lobby.settings or {}).get("seats")
+    return frozen if frozen is not None else sum(m["user_id"] != str(lobby.trainer_id) for m in members)
+
+
+def _roles_view(lobby: Lobby, members: list[dict[str, Any]]) -> dict[str, Any]:
+    players = _seats(lobby, members)
+    plan = engine.role_plan(lobby.spec, players)
+    owners = engine.action_owners(lobby.spec, plan if lobby.spec.get("role_plans") else None)
+    return {"seats": {"players": players, "roles": plan, "owners": owners}}
+
+
+async def _members_event(session: Session, lobby: Lobby) -> dict[str, Any]:
+    members = await _members(session, lobby.id)
+    return {"members": members} | _roles_view(lobby, members)
+
+
 def _round(lobby: Lobby, members: list[dict[str, Any]], hub: WebSocketHub) -> dict[str, Any]:
     """Avancée de la semaine : qui est prêt, qui est connecté, vote sur les absents (annexe 0010 §1). Pure : tout
     se recalcule de lobbies.settings, des membres et du hub, donc une avance remet appel et vote à zéro."""
@@ -172,8 +191,10 @@ async def _view(
         "group_id": str(lobby.group_id) if lobby.group_id else None,
         "my_role": member.game_role if member else None,
         "members": members,
+        **_roles_view(lobby, members),
         "round": _round(lobby, members, request.app.state.hub),
         "spec": lobby.spec,
+        "kpi_meta": engine.kpi_meta(lobby.spec),  # KPI-01 : une définition par indicateur
         "state": engine.public_state(lobby.spec, lobby.state),
     }
 
@@ -199,6 +220,16 @@ async def _broadcast_state(request: Request, lobby: Lobby, user: User, action: d
         {"lobby_status": lobby.status, "state": state, "action": action | {"by": user.display_name}},
     )
     return state
+
+
+def sync_status(lobby: Lobby, request: Request) -> None:
+    """Statut du lobby aligné sur le moteur (MOD-02), seule règle pour toutes les routes : partie finie -> lobby
+    fermé et serveur de présence arrêté ; nouvelle tentative guidée -> lobby rouvert."""
+    if lobby.state.get("status") == "finished" and lobby.status != LobbyStatus.CLOSED:
+        lobby.status = LobbyStatus.CLOSED
+        request.app.state.game_servers.stop(str(lobby.id))
+    elif lobby.state.get("status") == "running" and lobby.status == LobbyStatus.CLOSED:
+        lobby.status = LobbyStatus.RUNNING
 
 
 async def ready_game(session: Session, game_id: uuid.UUID, actor: User) -> BusinessGame:
@@ -269,9 +300,19 @@ async def join(session: Session, lobby: Lobby, user: User, request: Request) -> 
         if count >= lobby.spec["meta"]["players"]["max"]:
             raise HTTPException(status.HTTP_409_CONFLICT, "Lobby complet")
         member = LobbyMember(lobby_id=lobby.id, user_id=user.id)
+        if lobby.state["status"] == "waiting" and user.id != lobby.trainer_id:
+            before = await session.scalar(
+                select(func.count()).where(LobbyMember.lobby_id == lobby.id, LobbyMember.user_id != lobby.trainer_id)
+            )
+            if engine.role_plan(lobby.spec, before) != engine.role_plan(
+                lobby.spec, before + 1
+            ):  # plan changé : à refaire
+                await session.execute(
+                    update(LobbyMember).where(LobbyMember.lobby_id == lobby.id).values(game_role=None)
+                )
         session.add(member)
         await session.commit()
-        await _broadcast(request, lobby, user, "lobby.members", {"members": await _members(session, lobby.id)})
+        await _broadcast(request, lobby, user, "lobby.members", await _members_event(session, lobby))
     return member
 
 
@@ -317,6 +358,27 @@ async def join_lobby(body: JoinRequest, user: CurrentUser, session: Session, req
     return await _view(session, lobby, user, member, request)
 
 
+@router.post("/{lobby_id}/leave", status_code=status.HTTP_204_NO_CONTENT)
+async def leave_lobby(lobby_id: uuid.UUID, user: CurrentUser, session: Session, request: Request) -> None:
+    """Un membre se retire lui-même, avant le lancement seulement (ADR 0013, annexe §3 ter, reste de T7)."""
+    lobby, member = await _access(session, lobby_id, user, lock=True)
+    if member is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Vous n'êtes pas dans ce lobby")
+    if lobby.state["status"] != "waiting":
+        raise HTTPException(status.HTTP_409_CONFLICT, "La partie est lancée : vous ne pouvez plus quitter le lobby")
+    if user.id != lobby.trainer_id:
+        before = await session.scalar(
+            select(func.count()).where(LobbyMember.lobby_id == lobby.id, LobbyMember.user_id != lobby.trainer_id)
+        )
+        if engine.role_plan(lobby.spec, before) != engine.role_plan(lobby.spec, before - 1):  # plan changé : à refaire
+            await session.execute(update(LobbyMember).where(LobbyMember.lobby_id == lobby.id).values(game_role=None))
+    await session.delete(member)
+    await session.commit()
+    # le hub ne contrôle l'appartenance qu'à l'abonnement : on ferme celui du partant
+    request.app.state.hub.unsubscribe(str(user.id), str(lobby.id))
+    await _broadcast(request, lobby, user, "lobby.members", await _members_event(session, lobby))
+
+
 @router.get("/{lobby_id}")
 async def get_lobby(lobby_id: uuid.UUID, user: CurrentUser, session: Session, request: Request) -> dict[str, Any]:
     lobby, member = await _access(session, lobby_id, user)
@@ -332,11 +394,19 @@ async def choose_role(
         raise HTTPException(status.HTTP_409_CONFLICT, "Rejoignez le lobby avant de choisir un rôle")
     if body.game_role not in {r["id"] for r in lobby.spec["roles"]}:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Rôle inconnu dans ce business game")
+    members = await _members(session, lobby.id)
+    seats = _seats(lobby, members)
+    plan = engine.role_plan(lobby.spec, seats)
+    if body.game_role not in plan:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Ce rôle n'est pas proposé à {seats} joueurs")
     if member.game_role and lobby.state["status"] != "waiting":
         raise HTTPException(status.HTTP_409_CONFLICT, "Le rôle ne change plus une fois la partie lancée")
+    taken = {m["game_role"] for m in members if m["game_role"] and m["user_id"] != str(user.id)}
+    if body.game_role in taken and any(r not in taken for r in plan):  # un rôle libre avant un doublon
+        raise HTTPException(status.HTTP_409_CONFLICT, "Ce rôle est déjà pris : un rôle du plan est encore libre")
     member.game_role = body.game_role
     await session.commit()
-    await _broadcast(request, lobby, user, "lobby.members", {"members": await _members(session, lobby.id)})
+    await _broadcast(request, lobby, user, "lobby.members", await _members_event(session, lobby))
     return await _view(session, lobby, user, member, request)
 
 
@@ -346,7 +416,19 @@ async def start_game(lobby_id: uuid.UUID, user: Staff, session: Session, request
     _require_manager(user, lobby)
     lobby.state = _apply(engine.start, lobby.spec, lobby.state)
     lobby.status = LobbyStatus.RUNNING
+    players = [m for m in await _members(session, lobby.id) if m["user_id"] != str(lobby.trainer_id)]
+    seats = engine.assign_seats(
+        engine.role_plan(lobby.spec, len(players)), [(m["user_id"], m["game_role"]) for m in players]
+    )
+    for uid, role in seats.items():
+        await session.execute(
+            update(LobbyMember)
+            .where(LobbyMember.lobby_id == lobby.id, LobbyMember.user_id == uuid.UUID(uid))
+            .values(game_role=role)
+        )
+    lobby.settings = (lobby.settings or {}) | {"seats": len(players)}
     await session.commit()
+    await _broadcast(request, lobby, user, "lobby.members", await _members_event(session, lobby))
     return {"state": await _broadcast_state(request, lobby, user, {"type": "start"})}
 
 
@@ -371,9 +453,7 @@ async def _advance(
     lobby.state = state
     if timeline is not None:
         session.add(LobbyTimeline(lobby_id=lobby.id, week=week, timeline=timeline))
-    if lobby.state["status"] == "finished":
-        lobby.status = LobbyStatus.CLOSED
-        request.app.state.game_servers.stop(str(lobby.id))
+    sync_status(lobby, request)
     await session.commit()
     action = {"type": "advance", "auto": auto, "ready": f"{rnd['ready_count']}/{rnd['expected_count']}",
               "ignored": sorted(lost)}  # fmt: skip
@@ -405,6 +485,8 @@ async def set_ready(
     lobby, member = await _access(session, lobby_id, user, lock=True)
     if lobby.state["status"] != "running":
         raise HTTPException(status.HTTP_409_CONFLICT, "La partie n'est pas en cours")
+    if engine.guided(lobby.spec):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Mode guidé : aucune semaine à simuler")
     if member is None or not member.game_role:
         raise HTTPException(status.HTTP_409_CONFLICT, "Choisissez un rôle")
     if body.absent and not body.ready:
@@ -461,7 +543,7 @@ async def force_event(
         raise HTTPException(status.HTTP_409_CONFLICT, "La partie n'est pas en cours")
     if body.event_id not in {e["id"] for e in lobby.spec["events"]}:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Aléa inconnu dans ce business game")
-    lobby.state = _apply(engine.force_event, lobby.spec, lobby.state, body.event_id)
+    lobby.state = _apply(engine.force_event, lobby.spec, lobby.state, body.event_id, user.display_name)
     await session.commit()
     await _audit(request, user, lobby, "lobby.event_forced", event_id=body.event_id)
     action = {"type": "event", "event_id": body.event_id}
@@ -485,19 +567,17 @@ async def get_timeline(
 async def module_action(
     lobby_id: uuid.UUID, body: ActionRequest, user: CurrentUser, session: Session, request: Request
 ) -> dict[str, Any]:
-    """Action d'un module (commande, plan, entretien…). Un rôle tenu par un joueur garde la main sur son module ;
-    le formateur peut agir partout."""
+    """Action d'un module (commande, plan, entretien…). Chaque action appartient à un rôle du plan du lobby (409
+    sinon) ; le formateur et l'admin agissent partout."""
     lobby, member = await _access(session, lobby_id, user, lock=True)
-    occupied = set(
-        await session.scalars(
-            select(LobbyMember.game_role).where(LobbyMember.lobby_id == lobby.id, LobbyMember.game_role.is_not(None))
-        )
-    )
+    seats = _seats(lobby, await _members(session, lobby.id))
+    plan = engine.role_plan(lobby.spec, seats) if lobby.spec.get("role_plans") else None
     actor = {"user_id": str(user.id), "name": user.display_name, "role": member.game_role if member else None}
     lobby.state, summary = _apply(
         engine.act, lobby.spec, lobby.state, body.module, body.action, body.values,
-        actor=actor, manager=_manages(user, lobby), occupied_roles=occupied,
+        actor=actor, manager=_manages(user, lobby), plan=plan,
     )  # fmt: skip
+    sync_status(lobby, request)
     await session.commit()
     action = {"type": "action", "module": body.module, "summary": summary}
     return {"state": await _broadcast_state(request, lobby, user, action), "summary": summary}
@@ -511,6 +591,9 @@ async def talk_to_agent(
     derniers échanges du lobby avec lui. L'échange est enregistré (npc_memories) sauf si le moteur de dialogue le
     juge douteux (`remember` faux : injection, hors-sujet) : il ne doit pas être rejoué aux autres joueurs."""
     lobby, _ = await _access(session, lobby_id, user)
+    if not (lobby.spec.get("learning") or {}).get("npc_dialogue", True):
+        detail = "Dialogues IA désactivés dans ce scénario : consultez les documents"
+        raise HTTPException(status.HTTP_409_CONFLICT, detail)
     agent = next((a for a in lobby.spec["agents"] if a["id"] == npc_id), None)
     if agent is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Agent introuvable")
@@ -579,4 +662,9 @@ async def get_debrief(lobby_id: uuid.UUID, user: CurrentUser, session: Session) 
     lobby, _ = await _access(session, lobby_id, user)
     if not _manages(user, lobby) and lobby.state["status"] != "finished":
         raise HTTPException(status.HTTP_409_CONFLICT, "Le débrief s'ouvre à la fin de la partie")
-    return engine.debrief(lobby.spec, lobby.state)
+    report = await asyncio.to_thread(engine.debrief, lobby.spec, lobby.state)  # rejoue le pilote : CPU, hors boucle
+    if lobby.spec.get("learning"):
+        from gmix.api.routes.learning import objective_debrief  # import tardif : learning importe ce module
+
+        report["objectives"] = await objective_debrief(session, lobby, user)
+    return report

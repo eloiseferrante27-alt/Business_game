@@ -119,36 +119,45 @@ tasks:
     model: embed
     output: embedding
 
-  # --- Conception d'un business game par l'IA (ADR 0008) : un job = 3 appels, un seul modèle chargé -----------
-  # Sortie JSON contrainte par un schéma construit depuis le pack (LLMService.structured), sans RAG ni tev1 :
-  # les notions du pack tiennent dans le prompt. cache + graine : une reprise retrouve les appels déjà faits.
-  # Le modèle (small = celui du dialogue, donc rien n'est délogé de la VRAM) est provisoire, avant l'éval de l'étape 11.
-  # num_predict : plafond au-dessus de la taille maximale des schémas (testé par backend/tests/test_design.py).
-  game.design.concept:
-    description: "Conception du scénario et des mécaniques depuis la demande du formateur ; JSON contraint par un schéma construit depuis le pack, aucun chiffre libre."
+  # --- Équipe de conception (ADR 0013 §3.2, annexe §5 ter) : une tâche par étape IA, toutes sur `small` (U4) ---
+  # Sortie JSON contrainte par un schéma construit depuis le pack et les étapes précédentes (LLMService.structured).
+  # Le 7b ne s'ajoute (`fallback: main`) qu'après un échec d'éval avec le 3b, tâche par tâche (série V, T9.5).
+  # Budgets : max_input_tokens + num_predict <= num_ctx 6144 (testé) ; passages du formateur : 700 jetons au plus.
+  design.domain:
+    description: "Étape 1 : choix du pack et des passages du formateur utiles ; JSON contraint, sans chiffre."
     model: small
-    fallback: main
     output: json
     cache: true
-    options: { num_predict: 1500, temperature: 0.4 }
-    max_input_tokens: 4500  # (29/10) + catalogue réseau (ADR 0009) ; 4500 + 1500 <= num_ctx 6144 (testé)
-  game.design.cast:
-    description: "Personnages du jeu (nom, caractère du pack, présentation) ; JSON contraint, aucun chiffre libre."
+    options: { num_predict: 150, temperature: 0.2 }
+    max_input_tokens: 2000
+  design.world:
+    description: "Étape 4 : bâtiments (archétype, départements) et ambiance du campus ; JSON contraint par le pack."
     model: small
-    fallback: main
+    output: json
+    cache: true
+    options: { num_predict: 400, temperature: 0.4 }
+    max_input_tokens: 2500
+  design.cast:
+    description: "Étape 6 : nom, caractère et présentation de chaque PNJ (8 au plus) ; JSON contraint, aucun chiffre libre."
+    model: small
     output: json
     cache: true
     options: { num_predict: 1000, temperature: 0.6 }
-    max_input_tokens: 3000
-  game.design.journey:
-    description: "Interface (panneaux et outils du pack), didacticiel et questions de débrief ; JSON contraint, aucun chiffre libre."
+    max_input_tokens: 2000
+  design.journey:
+    description: "Étape 7 : titre, contexte, 2 à 4 objectifs et une question de débrief par objectif ; JSON contraint, aucun chiffre libre."
     model: small
-    fallback: main
     output: json
     cache: true
-    options: { num_predict: 1100, temperature: 0.4 }
+    options: { num_predict: 1200, temperature: 0.4 }
     max_input_tokens: 3500
-
+  design.fact_check:
+    description: "Étape 8 (si la série FC passe) : le texte conçu affirme-t-il autre chose que sa notion ou son passage ? JSON booléen."
+    model: small
+    output: json
+    cache: true
+    options: { num_predict: 24, temperature: 0 }
+    max_input_tokens: 1200
   # --- Conception de l'usine (ADR 0010, annexe §7) : un seul appel, paramètres de GameParams choisis dans le pack ---
   # Sortie JSON contrainte (énumérations du pack), brief filtré contre l'injection avant l'appel (gmix.llm.factory_design).
   # `small` : même modèle que npc.dialogue, rien n'est délogé de la VRAM. Plafond num_predict au-dessus du schéma maximal.
@@ -160,6 +169,57 @@ tasks:
     cache: true
     options: { num_predict: 600, temperature: 0.3 }
     max_input_tokens: 2500
+
+  # Pack généré (gmix.llm.pack_design) : le usine.yaml réécrit depuis le template, section par section, chaque section
+  # contrôlée (validation du pack, partie en pilote automatique) puis repliée sur le template après 2 réparations.
+  pack.sector:
+    description: "Pack généré a : secteur, entreprises, clients, fournisseurs, noms des départements, objets du décor."
+    model: main
+    fallback: small
+    output: json
+    cache: true
+    options: { num_predict: 900, temperature: 0.5 }
+    max_input_tokens: 2500
+  pack.products:
+    description: "Pack généré b : trois ou quatre produits, quatre opérations, matière, prix et coûts proposés par l'IA."
+    model: main
+    fallback: small
+    output: json
+    cache: true
+    options: { num_predict: 1400, temperature: 0.4 }
+    max_input_tokens: 2500
+  pack.machines:
+    description: "Pack généré c : libellés et réglages des quatre machines, dans des bornes autour du template."
+    model: main
+    fallback: small
+    output: json
+    cache: true
+    options: { num_predict: 700, temperature: 0.3 }
+    max_input_tokens: 2500
+  pack.agents:
+    description: "Pack généré d : prénom, métier et tâches de l'agent de chaque département."
+    model: main
+    fallback: small
+    output: json
+    cache: true
+    options: { num_predict: 1300, temperature: 0.5 }
+    max_input_tokens: 3000
+  pack.events:
+    description: "Pack généré e : titres et descriptions des aléas adaptés au secteur (effets du template)."
+    model: main
+    fallback: small
+    output: json
+    cache: true
+    options: { num_predict: 1000, temperature: 0.4 }
+    max_input_tokens: 2500
+  asset.shape:
+    description: "Modèle 3D de repli : un objet du secteur en volumes simples (boîtes, cylindres, sphères), en mètres."
+    model: main
+    fallback: small
+    output: json
+    cache: true
+    options: { num_predict: 900, temperature: 0.3 }
+    max_input_tokens: 800
 
   # --- Évaluation et débrief -------------------------------------------------------------------
   answer.grading:

@@ -1,0 +1,122 @@
+[
+ {
+  "id": "F02",
+  "pack": "finance_entreprise",
+  "fp": "586af8a42faf",
+  "s": 30.526,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "ia",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 7312,
+   "concept": 4430,
+   "simulation": 1499,
+   "monde": 4807,
+   "placement": 2193,
+   "personnages": 832,
+   "parcours": 7665,
+   "controle": 1782
+  },
+  "attempts": 6,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "design.world tentative 1 : buildings : entre 2 et 3 pour le pack finance_entreprise"
+  ],
+  "buildings": [
+   [
+    "hall_production",
+    [
+     "production",
+     "qualite",
+     "emballage",
+     "maintenance",
+     "pilotage",
+     "comptabilite",
+     "bureau_daf"
+    ]
+   ],
+   [
+    "entrepot",
+    [
+     "entrepot_pf",
+     "stock_mp",
+     "quai",
+     "reception"
+    ]
+   ]
+  ],
+  "counts": [
+   1,
+   1,
+   3
+  ],
+  "clients": 0,
+  "title": "Analyser les risques de stockouts et d'insuffisance de fonds en utilisant des sc",
+  "unmet": []
+ },
+ {
+  "id": "F04",
+  "pack": "finance_entreprise",
+  "fp": "586af8a42faf",
+  "s": 47.53,
+  "sections": {
+   "domain": "ia",
+   "concept": "ia",
+   "world": "ia",
+   "cast": "ia",
+   "journey": "ia"
+  },
+  "stages_ms": {
+   "domaine": 937,
+   "concept": 5528,
+   "simulation": 1087,
+   "monde": 6442,
+   "placement": 1699,
+   "personnages": 14358,
+   "parcours": 15310,
+   "controle": 2166
+  },
+  "attempts": 6,
+  "model": "qwen2.5:3b",
+  "placement": [],
+  "reasons": [
+   "design.world tentative 1 : buildings : entre 2 et 3 pour le pack finance_entreprise"
+  ],
+  "buildings": [
+   [
+    "hall_production",
+    [
+     "production",
+     "qualite",
+     "emballage",
+     "maintenance",
+     "pilotage",
+     "comptabilite",
+     "bureau_daf"
+    ]
+   ],
+   [
+    "entrepot",
+    [
+     "entrepot_pf",
+     "quai",
+     "stock_mp",
+     "reception"
+    ]
+   ]
+  ],
+  "counts": [
+   1,
+   1,
+   3
+  ],
+  "clients": 0,
+  "title": "Analyse du Cash Flow et du Risque client",
+  "unmet": []
+ }
+]

@@ -1,0 +1,4 @@
+Modèles Poly Haven (https://polyhaven.com), licence CC0 1.0 (domaine public) : https://polyhaven.com/license
+Téléchargés le 2026-12-08 via https://api.polyhaven.com/files/<id> (glTF, textures 1k) pour le décor de la maquette
+du monde template (scenes/main/template_world/template_preview.gd). Attribution non exigée, donnée par courtoisie.
+Modèles : un dossier par identifiant Poly Haven (https://polyhaven.com/a/<id>).

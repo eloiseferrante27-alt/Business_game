@@ -1,0 +1,104 @@
+{
+ "params": {
+  "pack": "usine",
+  "theme": "industrie",
+  "modules": [
+   "pilotage",
+   "production",
+   "maintenance"
+  ],
+  "extra_agents": [
+   "direction"
+  ],
+  "agent_tone": "exigeant",
+  "difficulty": "expert",
+  "weeks": 5,
+  "events": "rares",
+  "products": 1,
+  "options": {
+   "lines": 2
+  },
+  "company_name": null,
+  "players_min": 2,
+  "players_max": 6,
+  "seed": 909,
+  "tunings": {
+   "mtbf_factor": "decouverte"
+  },
+  "event_plan": [],
+  "network": {
+   "fournisseur_economique": "national"
+  },
+  "suppliers": 3,
+  "clients": 1,
+  "buildings": null,
+  "ambiance": null,
+  "world_plan": []
+ },
+ "fallback": false,
+ "reasons": [],
+ "attempts": 1,
+ "unmet": [
+  "Le marketing n'est pas simulé dans cette usine."
+ ],
+ "model": "qwen2.5:3b",
+ "prompt_version": 6,
+ "prompt_tokens": 1311,
+ "completion_tokens": 202,
+ "duration_ms": 3925,
+ "load_ms": 16,
+ "brief_sha256": "74ac3253e71ad060d4b7a28dc86c917f1241c09ea07ed70a3e7044e3930ef733",
+ "essais": [
+  {
+   "params": {
+    "pack": "usine",
+    "theme": "industrie",
+    "modules": [
+     "pilotage",
+     "production",
+     "maintenance"
+    ],
+    "extra_agents": [
+     "direction"
+    ],
+    "agent_tone": "exigeant",
+    "difficulty": "expert",
+    "weeks": 5,
+    "events": "rares",
+    "products": 1,
+    "options": {
+     "lines": 2
+    },
+    "company_name": null,
+    "players_min": 2,
+    "players_max": 6,
+    "seed": 909,
+    "tunings": {
+     "mtbf_factor": "decouverte"
+    },
+    "event_plan": [],
+    "network": {
+     "fournisseur_economique": "national"
+    },
+    "suppliers": 3,
+    "clients": 1,
+    "buildings": null,
+    "ambiance": null,
+    "world_plan": []
+   },
+   "fallback": false,
+   "reasons": [],
+   "attempts": 1,
+   "unmet": [
+    "Le marketing n'est pas simulé dans cette usine."
+   ],
+   "model": "qwen2.5:3b",
+   "prompt_version": 6,
+   "prompt_tokens": 1311,
+   "completion_tokens": 202,
+   "duration_ms": 3925,
+   "load_ms": 16,
+   "brief_sha256": "74ac3253e71ad060d4b7a28dc86c917f1241c09ea07ed70a3e7044e3930ef733"
+  }
+ ]
+}

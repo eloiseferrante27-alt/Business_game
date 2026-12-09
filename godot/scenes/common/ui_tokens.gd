@@ -1,15 +1,79 @@
 class_name UiTokens
 extends RefCounted
 ## Jetons de direction artistique : seul endroit où l'on règle couleurs, rayons, espacements, polices et ambiance 3D.
-## Palette chaude (brun cacao, crème, accent abricot) ; structure reprise du jeu de référence Business_game, avec l'accord
-## de son autrice. Les noms LIME* désignent l'accent (nom historique, valeur abricot). Tailles ramenées à la lisibilité de G-mix (corps 18 px, jamais sous 15 px).
-## Palette choisie une fois au démarrage par Session (`use`) ; pas de changement à chaud : les écrans déjà construits gardent leurs couleurs.
-## `contrast_failures()` (appelée par `-Check`) calcule le rapport de contraste de chaque texte sur son fond (>= 4,5:1).
-
-const DEFAULT_PALETTE := "ardoise"
-## Palettes choisissables (argument `--palette=<id>` ou variable GMIX_PALETTE, lus par Session). `ardoise` (bleu et blanc) est la palette par défaut ;
-## `cacao` est la sombre, `chaud` et `sauge` d'autres claires (contrastes calculés par `contrast_failures`). Une couleur ne s'écrit qu'ici.
+## Charte G-MIX v1.0 (décembre 2026) : couleurs exactes, Inter et Inter Display.
+## LIME reste l'alias historique de l'accent Feuille ; le primaire est Forêt.
+## Pousse est réservé au contexte Forêt de `gmix_dark`, jamais au texte sur fond clair.
+## Les palettes historiques restent disponibles sur demande explicite.
+const FORET := Color("#0B3B2C")
+const FEUILLE := Color("#2E7D52")
+const POUSSE := Color("#7BD89E")
+const MENTHE := Color("#DDF1E4")
+const PAPIER := Color("#F4F7F2")
+const ENCRE := Color("#10201A")
+const CAPTION := Color("#3B4A43")
+const DEFAULT_PALETTE := "gmix"
 const PALETTES := {
+	"gmix": {
+		"INK": "#10201A",
+		"MUTED": "#3B4A43",
+		"LIME": "#2E7D52",
+		"LIME_HOVER": "#0B3B2C",
+		"LIME_PRESSED": "#0B3B2C",
+		"ON_LIME": "#F4F7F2",
+		"HEADING": "#0B3B2C",
+		"PRIMARY": "#0B3B2C",
+		"PRIMARY_HOVER": "#2E7D52",
+		"PRIMARY_PRESSED": "#0B3B2C",
+		"PRIMARY_TEXT": "#F4F7F2",
+		"OK": "#0B3B2C",
+		"WARN": "#855600",
+		"ERROR": "#A3392B",
+		"INFO": "#0B3B2C",
+		"BACKDROP": "#F4F7F2",
+		"PANEL": "#F4F7F2",
+		"FIELD": "#F4F7F2",
+		"EDGE": "#DDF1E4",
+		"BUTTON": "#F4F7F2",
+		"BUTTON_HOVER": "#DDF1E4",
+		"BUTTON_PRESSED": "#DDF1E4",
+		"BUTTON_OFF": "#F4F7F2",
+		"TEXT_OFF": "#3B4A43",
+		"PLACEHOLDER": "#3B4A43",
+		"TAB_OFF": "#F4F7F2",
+		"MENU_HOVER": "#DDF1E4",
+		"BEZEL": "#F4F7F2",
+	},
+	"gmix_dark": {
+		"INK": "#F4F7F2",
+		"MUTED": "#DDF1E4",
+		"LIME": "#7BD89E",
+		"LIME_HOVER": "#DDF1E4",
+		"LIME_PRESSED": "#7BD89E",
+		"ON_LIME": "#0B3B2C",
+		"HEADING": "#F4F7F2",
+		"PRIMARY": "#7BD89E",
+		"PRIMARY_HOVER": "#DDF1E4",
+		"PRIMARY_PRESSED": "#7BD89E",
+		"PRIMARY_TEXT": "#0B3B2C",
+		"OK": "#7BD89E",
+		"WARN": "#F2C45E",
+		"ERROR": "#FFC4BA",
+		"INFO": "#DDF1E4",
+		"BACKDROP": "#0B3B2C",
+		"PANEL": "#0B3B2C",
+		"FIELD": "#0B3B2C",
+		"EDGE": "#2E7D52",
+		"BUTTON": "#0B3B2C",
+		"BUTTON_HOVER": "#0B3B2C",
+		"BUTTON_PRESSED": "#0B3B2C",
+		"BUTTON_OFF": "#0B3B2C",
+		"TEXT_OFF": "#DDF1E4",
+		"PLACEHOLDER": "#DDF1E4",
+		"TAB_OFF": "#0B3B2C",
+		"MENU_HOVER": "#0B3B2C",
+		"BEZEL": "#0B3B2C",
+	},
 	"cacao": {  # cacao sombre
 		"INK": "#fbf3e6",
 		"MUTED": "#d3c4b2",
@@ -121,14 +185,23 @@ static var LIME: Color = _c("LIME")
 static var LIME_HOVER: Color = _c("LIME_HOVER")
 static var LIME_PRESSED: Color = _c("LIME_PRESSED")
 static var ON_LIME: Color = _c("ON_LIME")
+static var HEADING: Color = _c("HEADING")
+static var PRIMARY: Color = _c("PRIMARY")
+static var PRIMARY_HOVER: Color = _c("PRIMARY_HOVER")
+static var PRIMARY_PRESSED: Color = _c("PRIMARY_PRESSED")
+static var PRIMARY_TEXT: Color = _c("PRIMARY_TEXT")
 static var OK: Color = _c("OK")
 static var WARN: Color = _c("WARN")
 static var ERROR: Color = _c("ERROR")
 static var INFO: Color = _c("INFO")
+## Signal « information » des crises (cahier G-MIX UX-01 : bleu + symbole « i ») ; fixe, quelle que soit la palette, car
+## INFO varie avec elle (vert dans la palette par défaut). Attention et critique : WARN et ERROR.
+const SIGNAL_INFO := Color("#1F5FA8")
 static var BACKDROP: Color = _c("BACKDROP")
 static var PANEL: Color = _c("PANEL")
 static var FIELD: Color = _c("FIELD")
 static var EDGE: Color = _c("EDGE")
+static var CONTROL_EDGE: Color = PANEL.lerp(HEADING, 0.58) if palette_id.begins_with("gmix") else EDGE
 static var BUTTON: Color = _c("BUTTON")
 static var BUTTON_HOVER: Color = _c("BUTTON_HOVER")
 static var BUTTON_PRESSED: Color = _c("BUTTON_PRESSED")
@@ -154,11 +227,12 @@ const FIELD_PAD := Vector2i(10, 8)
 const TAB_PAD := Vector2i(20, 10)
 const GAP := 8
 
-# --- Polices (fichiers déposés par assets-3d ; absents : police par défaut de Godot) ---
-const FONT_DISPLAY := "res://assets/fonts/ManropeBold.tres"  # titres
-const FONT_BODY := "res://assets/fonts/DMSans.ttf"  # corps
-const FONT_BODY_BOLD := "res://assets/fonts/DMSansBold.tres"  # gras du corps
-const FONT_MONO := "res://assets/fonts/DMMono.ttf"  # étiquettes et chiffres
+# --- Polices officielles Inter 4.1, redistribuées sans modification sous SIL OFL 1.1 ---
+const FONT_DISPLAY := "res://assets/fonts/InterDisplay-Bold.ttf"  # titres
+const FONT_BODY := "res://assets/fonts/Inter-Regular.ttf"  # corps
+const FONT_BODY_BOLD := "res://assets/fonts/Inter-SemiBold.ttf"  # gras du corps
+const FONT_MONO := "res://assets/fonts/Inter-SemiBold.ttf"  # étiquettes et chiffres
+const FONT_DISPLAY_BLACK := "res://assets/fonts/InterDisplay-Black.ttf"
 const BODY_SIZE := 18
 const MIN_SIZE := 15
 const HEADING_FROM := 20  # `Ui.label` pose la police des titres à partir de cette taille
@@ -180,7 +254,9 @@ const SUN_ENERGY := 0.8
 
 
 static func _c(key: String) -> Color:
-	return Color(str((PALETTES[palette_id] as Dictionary)[key]))
+	var palette: Dictionary = PALETTES[palette_id]
+	var fallback := {"HEADING": "INK", "PRIMARY": "LIME", "PRIMARY_HOVER": "LIME_HOVER", "PRIMARY_PRESSED": "LIME_PRESSED", "PRIMARY_TEXT": "ON_LIME"}
+	return Color(str(palette.get(key, palette.get(fallback.get(key, key)))))
 
 
 ## Applique une palette (id inconnu : palette par défaut) puis recopie les alias de `Ui`, de `GameText` et des courbes.
@@ -193,6 +269,11 @@ static func use(id: String) -> void:
 	LIME_HOVER = _c("LIME_HOVER")
 	LIME_PRESSED = _c("LIME_PRESSED")
 	ON_LIME = _c("ON_LIME")
+	HEADING = _c("HEADING")
+	PRIMARY = _c("PRIMARY")
+	PRIMARY_HOVER = _c("PRIMARY_HOVER")
+	PRIMARY_PRESSED = _c("PRIMARY_PRESSED")
+	PRIMARY_TEXT = _c("PRIMARY_TEXT")
 	OK = _c("OK")
 	WARN = _c("WARN")
 	ERROR = _c("ERROR")
@@ -201,6 +282,7 @@ static func use(id: String) -> void:
 	PANEL = _c("PANEL")
 	FIELD = _c("FIELD")
 	EDGE = _c("EDGE")
+	CONTROL_EDGE = PANEL.lerp(HEADING, 0.58) if palette_id.begins_with("gmix") else EDGE
 	BUTTON = _c("BUTTON")
 	BUTTON_HOVER = _c("BUTTON_HOVER")
 	BUTTON_PRESSED = _c("BUTTON_PRESSED")
@@ -242,6 +324,7 @@ static func text_pairs() -> Array:
 	var glass := PANEL.lerp(Color.WHITE, 1.0 - GLASS_ALPHA)
 	var pairs: Array = [
 		["texte sur panneau", INK, PANEL],
+		["titre sur panneau", HEADING, PANEL],
 		["légende sur panneau", MUTED, PANEL],
 		["accent sur panneau", LIME, PANEL],
 		["texte sur champ", INK, FIELD],
@@ -250,9 +333,9 @@ static func text_pairs() -> Array:
 		["texte sur bouton survolé", INK, BUTTON_HOVER],
 		["texte sur bouton enfoncé", INK, BUTTON_PRESSED],
 		["texte de contrôle inactif", TEXT_OFF, BUTTON_OFF],
-		["bouton principal", ON_LIME, LIME],
-		["bouton principal survolé", ON_LIME, LIME_HOVER],
-		["bouton principal enfoncé", ON_LIME, LIME_PRESSED],
+		["bouton principal", PRIMARY_TEXT, PRIMARY],
+		["bouton principal survolé", PRIMARY_TEXT, PRIMARY_HOVER],
+		["bouton principal enfoncé", PRIMARY_TEXT, PRIMARY_PRESSED],
 		["onglet choisi", INK, PANEL],
 		["onglet", MUTED, TAB_OFF],
 		["menu survolé", INK, MENU_HOVER],
@@ -262,7 +345,7 @@ static func text_pairs() -> Array:
 	for pair: Array in [["texte", INK], ["légende", MUTED], ["accent", LIME], ["ok", OK], ["alerte", WARN], ["erreur", ERROR], ["info", INFO]]:
 		pairs.append(["%s sur verre (monde clair derrière)" % pair[0], pair[1], glass])
 		pairs.append(["%s sur panneau" % pair[0], pair[1], PANEL])
-		pairs.append(["%s sur badge" % pair[0], pair[1], PANEL.lerp(pair[1], 0.08)])
+		pairs.append(["%s sur badge" % pair[0], pair[1], PANEL if palette_id == "gmix" else PANEL.lerp(pair[1], 0.08)])
 	return pairs
 
 
@@ -272,6 +355,11 @@ static func contrast_failures() -> Array[String]:
 	var current := palette_id
 	for id: String in PALETTES:
 		use(id)
+		if id.begins_with("gmix"):
+			for background: Color in [FIELD, BUTTON, BUTTON_HOVER]:
+				var control_ratio := contrast(CONTROL_EDGE, background)
+				if control_ratio < 3.0:
+					failures.append("contour interactif (%s) : %.2f:1" % [id, control_ratio])
 		for pair: Array in text_pairs():
 			var ratio := contrast(pair[1], pair[2])
 			if ratio < 4.5:

@@ -89,7 +89,12 @@ func _run() -> void:
 	for text in str(_args.get("sizes", SIZES)).split(","):
 		var parts := text.split("x")
 		await _resize(Vector2i(int(parts[0]), int(parts[1])))
-		if _args.has("only-ai"):
+		if _args.has("only-schema"):
+			await _become("admin")
+			await _show("home")
+			await _wait_lists(_screen())
+			await _design_screens(_screen())
+		elif _args.has("only-ai"):
 			await _become("admin")
 			await _show("home")
 			await _wait_lists(_screen())
@@ -164,11 +169,11 @@ func _tour() -> void:
 	(home.get("_advanced") as Control).visible = true
 	await _look("07c-accueil-formateur-options-avancees")
 	(home.get("_advanced") as Control).visible = false
-	tabs.current_tab = 1
-	await _look("07d-accueil-formateur-mes-jeux")
 	tabs.current_tab = 2
-	await _look("08-accueil-formateur-sessions")
+	await _look("07d-accueil-formateur-mes-jeux")
 	tabs.current_tab = 3
+	await _look("08-accueil-formateur-sessions")
+	tabs.current_tab = 4
 	await _look("09-accueil-formateur-comptes")
 	await _ai_settings_screens(home)
 	tabs.current_tab = 0
@@ -201,8 +206,8 @@ func _tour() -> void:
 
 func _ai_settings_screens(home: Control) -> void:
 	var tabs := home.get("_tabs") as TabContainer
-	tabs.current_tab = 4
-	var ai := tabs.get_child(4).get_child(0) as GmixAISettings
+	tabs.current_tab = 5
+	var ai := tabs.get_child(5).get_child(0) as GmixAISettings
 	await _wait(func() -> bool: return ai.get("_loaded"), 15.0)
 	var provider_select := ai.get("_provider") as OptionButton
 	provider_select.get_popup().hide()
@@ -257,6 +262,22 @@ func _design_screens(home: Control) -> void:
 	mode.item_selected.emit(1)
 	await _frames(2)
 	await _look("07e-conception-brief")
+	var schema := home.get("_schema") as GmixWorldSchema
+	var scroll := (home.get("_design") as Control).get_parent() as ScrollContainer
+	scroll.scroll_vertical = int(schema.position.y)
+	await _look("07e-maquette-template")
+	schema.call("_expand_preview")
+	await _look("07e-maquette-agrandie")
+	for child: Node in schema.get_children():
+		if child is Window:
+			child.queue_free()
+	await _frames(2)
+	var generated_spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://scenes/tools/fixtures/usine_spec.json"))
+	schema.show_spec(generated_spec)
+	await _frames(4)
+	await _look("07e-maquette-plan-godot")
+	schema.show_spec({})
+	scroll.scroll_vertical = 0
 	(home.get("_brief") as TextEdit).text = LONG_NAME + ". " + LONG_PROMPT
 	var demo_game := {"id": "demo", "title": LONG_NAME}
 	home.call("_design_show", {"status": "queued", "stage": "brief", "progress": 0})

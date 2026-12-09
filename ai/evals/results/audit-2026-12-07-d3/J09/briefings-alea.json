@@ -1,0 +1,141 @@
+{
+ "week": 2,
+ "event": {
+  "id": "retard_transport",
+  "title": "Perturbations routières",
+  "description": "Travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+ },
+ "briefings": {
+  "agent_fournisseur": {
+   "facts": [
+    "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière.",
+    "2 commande(s) de matière en route, soit 10 palettes."
+   ],
+   "urgent": true,
+   "line": "Vite : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+  },
+  "agent_reception": {
+   "facts": [
+    "Semaine passée : 4 camion(s) déchargé(s), 14 palettes.",
+    "Prochaine livraison attendue dans 1 jour(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_stock_mp": {
+   "facts": [
+    "Les 2 lignes ont été arrêtées 583 minutes au total faute de matière.",
+    "Magasin : 9 palettes sur 24 places, 5 libres une fois comptées les 10 en commande.",
+    "Tôle perforée et renforts : 4 palettes en stock ; Kit tubes et assise en acier : 5 palettes en stock."
+   ],
+   "urgent": true,
+   "line": "Attention : Les 2 lignes ont été arrêtées 583 minutes au total faute de matière."
+  },
+  "agent_production": {
+   "facts": [
+    "Ligne 1 (Porte-outils mural perforé) : 17,7 bons par heure mesurés pour 15,8 attendus.",
+    "Ligne 2 (Tabouret d'atelier) : 14,5 bons par heure mesurés pour 16,5 attendus.",
+    "3 ordre(s) de fabrication ouvert(s)."
+   ],
+   "urgent": true,
+   "line": "Vite : Ligne 2 (Tabouret d'atelier) : 14,5 bons par heure mesurés pour 16,5 attendus."
+  },
+  "agent_qualite": {
+   "facts": [
+    "Semaine passée : 1 277 produits contrôlés, 113 rebuts."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_emballage": {
+   "facts": [
+    "Semaine passée : 287 cartons et 47 palettes.",
+    "Entrepôt PF : 10 palettes sur 20."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_maintenance": {
+   "facts": [
+    "M2 · Pliage a perdu 63 minutes en panne.",
+    "Semaine passée : 1 panne(s) au total.",
+    "M3 · Soudage des renforts / M3 · Soudage (2 lignes) : 0 panne(s) depuis le début, 0,7 attendue(s) sans entretien d'après son MTBF.",
+    "Pièces de rechange en stock : M1 · Poinçonnage / M2 · Pliage 3 ; M1 · Découpe des tubes / M2 · Cintrage / M4 · Montage de l'assise 3 ; M3 · Soudage des renforts / M3 · Soudage 3 ; M4 · Montage des crochets 2.",
+    "Préventif : 2 fait(s), 0 non fait(s)."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_pilotage": {
+   "facts": [
+    "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière.",
+    "1 commande(s) ouverte(s), dont 0 en retard.",
+    "OTIF à 100 % (objectif 95 %), TRS à 80 % (objectif 80 %)."
+   ],
+   "urgent": true,
+   "line": "Il faut agir : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+  },
+  "agent_entrepot_pf": {
+   "facts": [
+    "10 palettes en stock sur 20 places.",
+    "Porte-outils mural perforé : 5 palettes ; Tabouret d'atelier : 5 palettes."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_client": {
+   "facts": [
+    "0 commande(s) attendue(s) chez nous."
+   ],
+   "urgent": false,
+   "line": null
+  },
+  "agent_direction": {
+   "facts": [
+    "Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière.",
+    "Il reste 4 semaine(s) ; objectifs : OTIF 95 %, TRS 80 %, trésorerie d'au moins 94 300 €."
+   ],
+   "urgent": true,
+   "line": "Il faut agir : Cette semaine, perturbations routières : travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière."
+  }
+ },
+ "alerts": [
+  {
+   "id": "starved:l1",
+   "level": "critical",
+   "department_id": "stock_mp",
+   "module_id": "pilotage",
+   "text": "Ligne 1 arrêtée 45 min faute de matière.",
+   "ref": "line:l1",
+   "action": null
+  },
+  {
+   "id": "starved:l2",
+   "level": "critical",
+   "department_id": "stock_mp",
+   "module_id": "pilotage",
+   "text": "Ligne 2 arrêtée 538 min faute de matière.",
+   "ref": "line:l2",
+   "action": null
+  },
+  {
+   "id": "trs_low:l2",
+   "level": "warning",
+   "department_id": "production",
+   "module_id": "production",
+   "text": "TRS de Ligne 2 à 72,6 % la semaine passée, sous le seuil d'attention de 73 %.",
+   "ref": "line:l2",
+   "action": null
+  },
+  {
+   "id": "event:retard_transport",
+   "level": "info",
+   "department_id": null,
+   "module_id": null,
+   "text": "Aléa annoncé pour la semaine qui vient : Perturbations routières.",
+   "ref": null,
+   "action": null
+  }
+ ],
+ "forced": true
+}

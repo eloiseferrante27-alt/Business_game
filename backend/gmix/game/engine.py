@@ -10,6 +10,7 @@ lobbies.state, appelle le moteur sous verrou de ligne et enregistre le nouvel é
 """
 
 import copy
+import itertools
 import math
 import random
 from typing import Any
@@ -39,6 +40,20 @@ def money(value: float) -> str:
 
 
 def initial_state(spec: dict[str, Any]) -> dict[str, Any]:
+    state = _initial_state(spec)
+    if spec.get("scenario"):
+        state["scenario"] = scenario.initial_state()
+    if spec.get("learning"):
+        state["learning"] = learning.initial_state(spec)
+    return state
+
+
+def guided(spec: dict[str, Any]) -> bool:
+    """Mode guidé explicite (MOD-01) : aucune semaine, aucun aléa, seules les actions du scénario."""
+    return (spec.get("learning") or {}).get("mode") == "guided"
+
+
+def _initial_state(spec: dict[str, Any]) -> dict[str, Any]:
     if spec.get("factory"):
         return factory_game.initial_state(spec)
     active = {m["id"] for m in spec["modules"]}
@@ -81,8 +96,49 @@ def start(spec: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         raise GameRuleError("La partie a déjà commencé")
     new = copy.deepcopy(state)
     new["status"] = "running"
-    new["event"] = factory_game.roll_event(spec, 1) if spec.get("factory") else _roll_event(spec, 1)
+    if guided(spec):
+        new["event"] = None
+    else:
+        new["event"] = factory_game.roll_event(spec, 1) if spec.get("factory") else _roll_event(spec, 1)
+    learning.announce(spec, new)
     return new
+
+
+def role_plan(spec: dict[str, Any], players: int) -> list[str]:
+    """Rôles tenus à `players` joueurs : le plus grand plan <= n, sinon le plus petit ; sans plans, tous les rôles."""
+    plans = sorted(spec.get("role_plans") or [], key=lambda p: p["players"])
+    if not plans:
+        return [r["id"] for r in spec["roles"]]
+    n = max(players, 1)
+    return list(next((p for p in reversed(plans) if p["players"] <= n), plans[0])["roles"])
+
+
+def role_actions(spec: dict[str, Any], role_id: str) -> set[str]:
+    """Actions d'un rôle : sa liste `actions`, ou celles de son module si elle est vide."""
+    role = next(r for r in spec["roles"] if r["id"] == role_id)
+    if role.get("actions"):
+        return set(role["actions"])
+    module = next((m for m in spec["modules"] if m["id"] == role["module_id"]), None)
+    return {a["id"] for a in module["actions"]} if module else set()
+
+
+def action_owners(spec: dict[str, Any], plan: list[str] | None) -> dict[str, str]:
+    """Action -> rôle propriétaire dans `plan` ; None : le rôle du module (`module.role_id`)."""
+    if plan is None:
+        return {a["id"]: m["role_id"] for m in spec["modules"] for a in m["actions"]}
+    return {a: r for r in plan for a in sorted(role_actions(spec, r))}
+
+
+def assign_seats(plan: list[str], members: list[tuple[str, str | None]]) -> dict[str, str]:
+    """Rôle de chaque membre : son choix s'il est dans le plan, puis les rôles libres dans l'ordre du plan, puis
+    (plus aucun libre) un tour du plan depuis le premier rôle (binôme)."""
+    seats = {u: r for u, r in members if r in plan}
+    free = [r for r in plan if r not in seats.values()]
+    doubles = itertools.cycle(plan)
+    for user, _ in members:
+        if user not in seats:
+            seats[user] = free.pop(0) if free else next(doubles)
+    return {user: seats[user] for user, _ in members}
 
 
 def act(
@@ -94,25 +150,48 @@ def act(
     *,
     actor: dict[str, Any],
     manager: bool,
-    occupied_roles: set[str] | None = None,  # conservé pour les appelants ; le droit est celui du rôle (annexe 0010 §5)
+    plan: list[str] | None = None,
 ) -> tuple[dict[str, Any], str]:
-    """Action d'un joueur. Un non-gestionnaire n'agit que sur le module de son rôle ; le formateur agit partout (un
-    module sans joueur tourne en pilote automatique, sauf la semaine où le formateur y a agi : voir `advance`)."""
+    """Action d'un joueur. Un non-gestionnaire n'agit que sur les actions de son rôle dans `plan` (None : le rôle du
+    module) ; le formateur agit partout (un module sans joueur tourne en pilote automatique, sauf la semaine où le
+    formateur y a agi : voir `advance`)."""
     if state["status"] != "running":
         raise GameRuleError("La partie n'est pas en cours")
+    if module_id == "scenario" and spec.get("scenario"):  # scénario à décisions : état partagé, tout membre agit
+        if guided(spec) and action_id == "rejouer":
+            raise GameRuleError("Nouvelle tentative : demandez-la au formateur (les bilans précédents sont conservés)")
+        new = copy.deepcopy(state)
+        new["scenario"], summary = scenario.act(_scenario(spec), state.get("scenario"), action_id, values)
+        if new.get("learning") and action_id in ("choisir", "valider"):
+            step = str(values.get("etape", ""))
+            mission = f"etape_{step.lower()}"
+            learning.set_mission(new["learning"], mission, "preuve_deposee" if action_id == "valider" else "en_travail",
+                                 None)  # fmt: skip
+        if guided(spec) and new["scenario"]["step"] == "bilan":
+            new["status"] = "finished"  # fin de tentative : le bilan est consultable, aucune semaine simulée
+        new["log"].append(
+            {"week": new["week"], "kind": "decision", "module": "scenario", "action": action_id,
+             "user_id": actor.get("user_id"), "name": actor.get("name"), "by": "formateur" if manager else "joueur",
+             "summary": summary, "ref": values.get("etape") or None}
+        )  # fmt: skip
+        return new, summary
+    if guided(spec):
+        raise GameRuleError("Mode guidé : seules les décisions du scénario sont jouables (usine en observation)")
     module = next((m for m in spec["modules"] if m["id"] == module_id), None)
     action = next((a for a in module["actions"] if a["id"] == action_id), None) if module else None
     if module is None or action is None:
         raise GameRuleError("Action inconnue dans ce business game")
-    role = next(r for r in spec["roles"] if r["id"] == module["role_id"])
+    owner = action_owners(spec, plan).get(action_id, module["role_id"])
+    role = next(r for r in spec["roles"] if r["id"] == owner)
     mine = actor.get("role") == role["id"]
     if not manager and not mine:
         if not actor.get("role"):
             raise GameRuleError("Choisissez un rôle")
         raise GameRuleError(f"Cette action revient au rôle « {role['title']} »")
-    clean = _validate(spec, action, values)
+    clean = _validate(spec, action, values, state)
     new = copy.deepcopy(state)
     summary = _HANDLERS[(module_id, action_id)](spec, new, clean)
+    learning.on_action(spec, new, action_id)
     new["log"].append(
         {"week": new["week"], "kind": "decision", "module": module_id, "action": action_id,
          "user_id": actor.get("user_id"), "name": actor.get("name"), "by": "joueur" if mine else "formateur",
@@ -129,10 +208,13 @@ def advance(
     pilote automatique pour la semaine. `None` : tous les modules sont joués."""
     if state["status"] != "running":
         raise GameRuleError("La partie n'est pas en cours")
-    played = played_modules(spec, state, autopilot_all, held_roles)
-    entries = _week_entries(spec, state, played)
+    if guided(spec):
+        raise GameRuleError("Mode guidé : aucune semaine à simuler")
+    actions = played_actions(spec, state, autopilot_all, held_roles)
+    played = {m["id"] for m in spec["modules"] if any(a["id"] in actions for a in m["actions"])}
+    entries = _week_entries(spec, state, actions)
     if spec.get("factory"):
-        new = factory_game.advance(spec, state, played)
+        new = factory_game.advance(spec, state, actions)
     else:
         new = copy.deepcopy(state)
         week = new["week"]
@@ -147,32 +229,51 @@ def advance(
         else:
             new["week"], new["event"] = week + 1, _roll_event(spec, week + 1)
     new["log"] += entries
+    if new.get("learning"):
+        pf = factory_game.public_state(spec, new)["factory"]["stocks"]["pf"] if spec.get("factory") else None
+        learning.after_week(spec, state, new, pf)
+        learning.announce(spec, new)
     return new
+
+
+def played_actions(
+    spec: dict[str, Any], state: dict[str, Any], autopilot_all: bool = False, held_roles: set[str] | None = None
+) -> set[str]:
+    """Actions jouées cette semaine : toutes (`held_roles` None), celles des rôles tenus et celles où une décision est
+    au journal de la semaine (une action libre quitte le pilote automatique la semaine où le formateur y agit)."""
+    if autopilot_all:
+        return set()
+    if held_roles is None:
+        return {a["id"] for m in spec["modules"] for a in m["actions"]}
+    known = {r["id"] for r in spec["roles"]}
+    held = set().union(*(role_actions(spec, r) for r in held_roles if r in known))
+    held |= {e["action"] for e in state["log"]
+             if e["week"] == state["week"] and e.get("kind", "decision") == "decision" and e.get("action")}  # fmt: skip
+    return held
 
 
 def played_modules(
     spec: dict[str, Any], state: dict[str, Any], autopilot_all: bool = False, held_roles: set[str] | None = None
 ) -> set[str]:
-    """Modules joués cette semaine : tous (`held_roles` None), ceux des rôles tenus et ceux où une décision est au
-    journal de la semaine (un module libre quitte le pilote automatique la semaine où le formateur y agit)."""
-    if autopilot_all:
-        return set()
-    if held_roles is None:
-        return {m["id"] for m in spec["modules"]}
-    acted = {
-        e["module"] for e in state["log"] if e["week"] == state["week"] and e.get("kind", "decision") == "decision"
-    }
-    return {m["id"] for m in spec["modules"] if m["role_id"] in held_roles or m["id"] in acted}
+    """Modules d'au moins une action jouée (voir `played_actions`)."""
+    actions = played_actions(spec, state, autopilot_all, held_roles)
+    return {m["id"] for m in spec["modules"] if any(a["id"] in actions for a in m["actions"])}
 
 
 def _week_entries(spec: dict[str, Any], state: dict[str, Any], played: set[str]) -> list[dict[str, Any]]:
-    """Journal de la semaine qui s'achève : un module en pilote automatique, l'aléa appliqué (sauf s'il est déjà
-    écrit par `force_event`)."""
+    """Journal de la semaine qui s'achève : un module sans action jouée en pilote automatique, ou une entrée par
+    action non jouée d'un module joué en partie ; l'aléa appliqué (sauf s'il est déjà écrit par `force_event`).
+    `played` : ensemble des actions jouées."""
     week, entries = state["week"], []
     for module in spec["modules"]:
-        if module["id"] not in played:
+        left = [a for a in module["actions"] if a["id"] not in played]
+        if len(left) == len(module["actions"]):
             entries.append(_entry(week, "auto", "moteur", f"Pilote automatique : {module['autopilot']}",
                                   module=module["id"]))  # fmt: skip
+        for a in left if len(left) < len(module["actions"]) else []:
+            text = a.get("autopilot") or module["autopilot"]
+            entries.append(_entry(week, "auto", "moteur", f"Pilote automatique : {text}", module=module["id"])
+                           | {"action": a["id"]})  # fmt: skip
     event = _event(spec, state.get("event"))
     if event and not any(e["week"] == week and e.get("kind") == "alea" and e.get("ref") == event["id"]
                          for e in state["log"]):  # fmt: skip
@@ -185,17 +286,25 @@ def _entry(week: int, kind: str, by: str, summary: str, *, module: str | None = 
             "summary": summary, "ref": ref}  # fmt: skip
 
 
-def force_event(spec: dict[str, Any], state: dict[str, Any], event_id: str) -> dict[str, Any]:
-    """Le formateur remplace l'aléa annoncé ; il s'applique à la prochaine avance."""
+def force_event(spec: dict[str, Any], state: dict[str, Any], event_id: str, actor: str = "formateur") -> dict[str, Any]:
+    """Le formateur remplace l'aléa annoncé ; il s'applique à la prochaine avance (aucun cumul d'effets, CRI-02)."""
     if state["status"] != "running":
         raise GameRuleError("La partie n'est pas en cours")
+    if guided(spec):
+        raise GameRuleError("Mode guidé : aucun aléa hebdomadaire")
     event = _event(spec, event_id)
     if event is None:
         raise GameRuleError("Aléa inconnu dans ce business game")
+    if spec.get("learning") and not learning.event_responses(spec, event_id):
+        raise GameRuleError(f"{event['title']} : aucune réponse jouable dans cette partie, crise non scénarisable")
     new = copy.deepcopy(state)
+    replaced = state.get("event")
     new["event"] = event_id
-    new["log"].append(_entry(new["week"], "alea", "formateur", f"Aléa imposé par le formateur : {event['title']}",
-                             ref=event_id))  # fmt: skip
+    summary = f"Aléa imposé par {actor} pour la semaine {new['week']} : {event['title']}"
+    if replaced and replaced != event_id:
+        summary += f" (remplace {replaced})"
+    new["log"].append(_entry(new["week"], "alea", "formateur", summary, ref=event_id))
+    learning.announce(spec, new, actor=actor)
     return new
 
 
@@ -210,8 +319,84 @@ def full_entry(entry: dict[str, Any]) -> dict[str, Any]:
             "ref": None} | entry  # fmt: skip
 
 
+# Une seule définition lisible par indicateur (KPI-01) : unité, période de la valeur affichée, sens de progrès et
+# formule ; cible et seuil partiel viennent de spec.criteria. Le client formate sans recréer de règle de verdict.
+KPI_DEFINITIONS = {
+    "otif": ("%", "semaine ; bilan : moyenne des semaines", "hausse",
+             "commandes échues livrées complètes et à temps / commandes échues"),
+    "trs": ("%", "semaine ; bilan : moyenne des lignes puis des semaines", "hausse",
+            "bons produits / capacité théorique du temps planifié (convention du jeu)"),
+    "stockouts": ("jours-ligne", "semaine ; bilan : somme sur la partie", "baisse",
+                  "jours où une ligne est arrêtée faute de matière ; deux lignes le même jour comptent deux"),
+    "cash": ("€", "fin de semaine", "hausse", "trésorerie courante ; ce n'est pas un bénéfice comptable"),
+    "good_share": ("%", "semaine", "hausse", "bons / sorties contrôlées ; non mesuré sans production"),
+    "breakdowns_avoided": ("%", "partie", "hausse", "pannes évitées au goulot : estimation, pas une preuve causale"),
+}  # fmt: skip
+
+
+# Atelier (moteur hebdomadaire de base) : `stockouts` y compte les références en rupture la dernière semaine.
+ATELIER_KPI_DEFINITIONS = KPI_DEFINITIONS | {
+    "stockouts": ("références", "dernière semaine", "baisse", "références de produits en rupture en fin de semaine"),
+    "trs": ("%", "semaine ; bilan : moyenne des semaines", "hausse", "TRS moyen des lignes de l'atelier"),
+}
+
+
+def kpi_meta(spec: dict[str, Any]) -> list[dict[str, Any]]:
+    """Métadonnées des indicateurs de la partie (critères de la spec, sinon cibles) ; servies avec la vue du lobby,
+    hors de l'état public du moteur (statiques : elles ne dépendent que de la spec)."""
+    criteria = {c["id"]: c for c in spec.get("criteria") or []}
+    ids = list(criteria) or [k if k != "cash_final" else "cash" for k in spec.get("targets", {})]
+    meta = []
+    for kpi_id in ids:
+        table = KPI_DEFINITIONS if spec.get("factory") else ATELIER_KPI_DEFINITIONS
+        unit, period, direction, formula = table.get(kpi_id, ("", "semaine", "hausse", ""))
+        crit = criteria.get(kpi_id, {})
+        meta.append({"id": kpi_id, "label": crit.get("label", kpi_id), "unit": unit, "period": period,
+                     "direction": direction, "target": crit.get("target"), "partial": crit.get("partial"),
+                     "formula": formula})  # fmt: skip
+    return meta
+
+
 def public_state(spec: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
-    """Ce que voient tous les membres du lobby (rien n'est caché dans une simulation, hormis le hasard à venir)."""
+    """Ce que voient tous les membres du lobby (rien n'est caché dans une simulation, hormis le hasard à venir ; le
+    corrigé d'un scénario n'apparaît qu'à son bilan)."""
+    view = _public_state(spec, state)
+    if spec.get("scenario"):
+        view["scenario"] = scenario.public_view(_scenario(spec), state.get("scenario"))
+    if spec.get("learning"):
+        view["learning"] = learning.public_view(spec, state)
+    if guided(spec):
+        view["alerts"] = []  # usine en observation : aucune alerte ne propose une action interdite (MOD-02)
+    return view
+
+
+def new_attempt(spec: dict[str, Any], state: dict[str, Any], actor: str) -> dict[str, Any]:
+    """Nouvelle tentative du mode guidé (MOD-03) : le bilan de la tentative close est archivé dans
+    `learning.history` ; scénario et missions repartent vides. Les preuves en base restent liées à l'ancienne."""
+    if not guided(spec):
+        raise GameRuleError("Une nouvelle tentative ne concerne que le mode guidé")
+    old = state.get("learning") or learning.initial_state(spec)
+    sc = state.get("scenario") or {}
+    done = sc.get("step") == "bilan"
+    archive = {"attempt_id": old["attempt_id"], "attempt": old.get("attempt", 1), "by": actor,
+               "choices": sc.get("choices", {}), "step": sc.get("step"),
+               "bilan": scenario.bilan(_scenario(spec), sc["choices"]) if done else None}  # fmt: skip
+    new = copy.deepcopy(state)
+    new["scenario"] = scenario.initial_state()
+    fresh = learning.initial_state(spec)
+    fresh["attempt"] = old.get("attempt", 1) + 1
+    fresh["history"] = [*old.get("history", []), archive]
+    new["learning"], new["status"] = fresh, "running"
+    summary = f"Nouvelle tentative n° {fresh['attempt']} ({actor})"
+    new["log"].append(_entry(new["week"], "tentative", "formateur", summary))  # pas une décision citable
+    return new
+
+
+def _scenario(spec: dict[str, Any]) -> dict[str, Any]:
+    return scenario.load_scenario(spec["scenario"]["id"])
+
+
+def _public_state(spec: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
     if spec.get("factory"):
         return factory_game.public_state(spec, state)
     week = state["week"]
@@ -288,6 +473,14 @@ def public_state(spec: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
 
 
 def debrief(spec: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
+    report = _debrief(spec, state)
+    sc = (state.get("scenario") or {}) if spec.get("scenario") else {}
+    if sc.get("step") == "bilan":
+        report["scenario"] = scenario.bilan(_scenario(spec), sc["choices"])
+    return report
+
+
+def _debrief(spec: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
     if spec.get("factory"):
         return factory_game.debrief(spec, state)
     history = state["history"]
@@ -322,7 +515,14 @@ def debrief(spec: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         "log": [full_entry(e) for e in state["log"]],
         "criteria": criteria_verdicts(spec, history, finals),
         "unsourced": _unsourced(spec),
+        "trainer_sources": trainer_sources(spec),
     }
+
+
+def trainer_sources(spec: dict[str, Any]) -> list[dict[str, Any]]:
+    """Passages validés du formateur, cités tels quels ; aucune autre fonction ne les lit (ADR 0013 §5 bis)."""
+    return [{"id": e["id"], "title": e["title"], "n": int(e["id"].partition("#")[2]), "text": e["text"]}
+            for e in spec.get("trainer_excerpts", []) if e.get("validated")]  # fmt: skip
 
 
 def _unsourced(spec: dict[str, Any]) -> list[dict[str, Any]]:
@@ -377,6 +577,9 @@ def _series(spec: dict[str, Any], history: list[dict[str, Any]], key: str) -> li
         return [_mean(history[: w + 1], key) for w in range(len(history))]
     if key == "stockouts" and spec.get("factory"):
         return [sum(h["stockouts"] for h in history[: w + 1]) for w in range(len(history))]
+    if key == "breakdowns_avoided":
+        return [factory_game.breakdowns_avoided(spec, {"history": history[: w + 1]})[0] or 0.0
+                for w in range(len(history))]  # fmt: skip
     return [h.get(key) for h in history]
 
 
@@ -415,14 +618,24 @@ def finish_alerts(alerts: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def common_alerts(spec: dict[str, Any], state: dict[str, Any], view: dict[str, Any]) -> list[dict[str, Any]]:
-    """Trésorerie négative et aléa annoncé : les mêmes dans l'atelier et dans l'usine."""
+    """Trésorerie négative et aléa annoncé : niveau, département et texte viennent du pack (`alerts:`) ; un pack qui
+    ne les déclare pas (atelier, finance_entreprise) garde ce gabarit par défaut."""
+    from gmix.game.spec import load_pack  # import tardif : spec ne dépend pas du moteur
+
+    tpl = {t["id"]: t for t in load_pack(spec["meta"].get("pack", "atelier")).get("alerts", [])}
+    cash = tpl.get("cash_negative", {"level": "critical", "module_id": "finance", "department_id": None,
+                                     "text": "Trésorerie négative : {cash} €."})  # fmt: skip
+    event = tpl.get("event", {"level": "info", "module_id": None, "department_id": None,
+                                  "text": "Aléa annoncé pour la semaine qui vient : {title}."})  # fmt: skip
     out = []
     if state["cash"] < 0:  # `alert` ne garde l'action que si le module joué la déclare (usine : pas de finance)
-        out.append(alert(spec, "cash:negative", "critical", f"Trésorerie négative : {money(state['cash'])}.",
-                         module_id="finance", action=("decouvert", {"limit": "20000"})))  # fmt: skip
+        out.append(alert(spec, "cash:negative", cash["level"], cash["text"].format(cash=num(state["cash"], 0)),
+                         module_id=cash["module_id"], department_id=cash["department_id"],
+                         action=("decouvert", {"limit": "20000"})))  # fmt: skip
     if view["event"]:
-        out.append(alert(spec, f"event:{view['event']['id']}", "info",
-                         f"Aléa annoncé pour la semaine qui vient : {view['event']['title']}."))  # fmt: skip
+        out.append(alert(spec, f"event:{view['event']['id']}", event["level"],
+                         event["text"].format(title=view["event"]["title"]), module_id=event["module_id"],
+                         department_id=event["department_id"]))  # fmt: skip
     return out
 
 
@@ -472,8 +685,14 @@ def _alerts(spec: dict[str, Any], state: dict[str, Any], view: dict[str, Any]) -
 # --- actions -----------------------------------------------------------------------------------------------
 
 
-def _validate(spec: dict[str, Any], action: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
+def _validate(
+    spec: dict[str, Any], action: dict[str, Any], values: dict[str, Any], state: dict[str, Any] | None = None
+) -> dict[str, Any]:
     sources = {"offers": spec["offers"], "lines": spec["lines"], "products": spec["products"]}
+    if spec.get("finance"):  # sources du module finance (annexe 0013 §4.4) : spec et état de la partie
+        fin, held = spec["finance"], (state or {}).get("finance") or {}
+        sources |= {"loan_offers": fin["loan_offers"], "investments": fin["investments"],
+                    "receivables": held.get("receivables", []), "payables": held.get("payables", [])}  # fmt: skip
     clean: dict[str, Any] = {}
     for field in action["fields"]:
         value = values.get(field["id"], field.get("default"))
@@ -754,6 +973,8 @@ def _event(spec: dict[str, Any], event_id: str | None) -> dict[str, Any] | None:
 
 def _roll_event(spec: dict[str, Any], week: int) -> str | None:
     """Aléa de la semaine, tiré une semaine à l'avance pour être annoncé ; aucun la première semaine."""
+    if (spec.get("learning") or {}).get("event_policy") == "planned_only" or guided(spec):
+        return None
     probability = spec["economy"]["events_probability"]
     rng = random.Random(spec["seed"] * 31 + week * 977)
     if week == 1 or probability <= 0 or rng.random() >= probability:
@@ -1039,4 +1260,4 @@ _FACTS = {
 }
 
 
-from gmix.game import factory_game  # noqa: E402,F401  (enregistre les handlers et les faits de l'usine)
+from gmix.game import factory_game, learning, scenario  # noqa: E402,F401  (factory_game enregistre ses handlers)

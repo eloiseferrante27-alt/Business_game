@@ -14,7 +14,7 @@ from gmix.game import engine, factory
 from gmix.game.engine import GameRuleError
 from gmix.game.factory_game import EVENT_EFFECTS
 from gmix.game.generation import autopilot_check, generate
-from gmix.game.spec import PUBLIC_ROOTS, UI_LIMITS, GameParams, SimSpec
+from gmix.game.spec import PUBLIC_ROOTS, UI_LIMITS, GameParams, SimSpec, load_pack
 
 MODULES = ["pilotage", "production", "maintenance"]
 ACTOR = {"user_id": 1, "name": "Test", "role": None}
@@ -49,7 +49,7 @@ def play(spec: dict[str, Any], *, autopilot: bool) -> dict[str, Any]:
 
 
 def act(spec: dict[str, Any], state: dict[str, Any], module: str, action: str, **values: Any) -> tuple[dict, str]:
-    return engine.act(spec, state, module, action, values, actor=ACTOR, manager=True, occupied_roles=set())
+    return engine.act(spec, state, module, action, values, actor=ACTOR, manager=True)
 
 
 @pytest.mark.parametrize("seed", [1, 5, 9])
@@ -183,10 +183,25 @@ def test_varied_factories_draw_machine_types_by_rank_and_keep_the_bottleneck() -
         assert max(first, key=lambda m: m["cycle_min"])["rank"] == 3
 
 
-def test_several_products_or_clients_are_refused_until_the_engine_plays_them() -> None:
-    for extra in ({"products": 2}, {"clients": 2}):
-        with pytest.raises(ValueError, match="entre 1 et 1"):
+def test_products_and_clients_outside_the_bounds_are_refused() -> None:
+    for extra in ({"products": 4, "clients": 4}, {"products": 1, "clients": 5}):
+        with pytest.raises(ValueError, match="less_than_equal|entre 1 et"):
             generate(GameParams(pack="usine", theme="industrie", modules=MODULES, seed=1, **extra))
+
+
+def test_three_products_four_clients_expert_is_playable() -> None:
+    spec = generate(GameParams(pack="usine", theme="industrie", modules=MODULES, seed=1, products=3, clients=4,
+                               difficulty="expert", buildings=3))  # fmt: skip
+    check = autopilot_check(spec)
+    assert check["playable"] and check["otif_mean"] >= 95
+
+
+def test_the_warehouse_grows_with_the_lines_only_for_several_products() -> None:
+    def pf(**kw: Any) -> int:
+        params = GameParams(pack="usine", theme="industrie", modules=MODULES, seed=1, **kw)
+        return generate(params)["factory"]["logistics"]["pf_capacity_pallets"]
+
+    assert pf(products=3, clients=3) == 30 and pf(products=1, options={"lines": 3}) == 20
 
 
 def test_the_world_is_placed_and_every_agent_has_a_route() -> None:
@@ -351,12 +366,47 @@ def test_stockout_margin_scales_with_the_number_of_lines() -> None:
     assert partial(difficulty="expert", lines=1) == 3
 
 
-def test_passive_wins_warns_when_a_do_nothing_player_reaches_the_targets() -> None:
-    """D17 : sans module Pilotage, le pilotage est automatique et le passif gagne ; la partie de référence résiste."""
-    j04 = autopilot_check(spec_of(modules=["production", "maintenance"], difficulty="equilibre"))
-    assert j04["passive_wins"] and "Pilotage" in j04["warnings"][0]
-    reference = autopilot_check(spec_of())
-    assert not reference["passive_wins"] and reference["warnings"] == []
+def test_passive_wins_refuses_the_game_when_a_do_nothing_player_reaches_the_targets() -> None:
+    """D17 : sans module Pilotage, le pilotage est automatique et le passif gagne : jeu refusé."""
+    j04 = autopilot_check(spec_of(modules=["production"], difficulty="equilibre"))
+    assert j04["passive_wins"] and "Pilotage" in j04["warnings"][0] and not j04["playable"]
+    reference = autopilot_check(spec_of(lines=1))  # avec la maintenance : D17 manque au passif
+    assert not reference["passive_wins"] and reference["warnings"] == [] and reference["playable"]
+
+
+def test_breakdowns_avoided_is_the_share_of_expected_failures_the_preventive_avoided() -> None:
+    from gmix.game import factory_game
+
+    spec, state = _wear_state(spec_of(lines=1), expected=20, failures=5, preventive=1, shape=2.0)
+    assert factory_game.breakdowns_avoided(spec, state) == (75.0, 20.0)
+    spec, state = _wear_state(spec_of(lines=1), expected=20, failures=30, preventive=0, shape=2.0)
+    assert factory_game.breakdowns_avoided(spec, state)[0] == 0.0  # bornée à [0, 100]
+    spec, state = _wear_state(spec_of(lines=1), expected=0, failures=0, preventive=0, shape=2.0)
+    assert factory_game.breakdowns_avoided(spec, state) == (None, 0.0)  # goulot jamais en marche
+    spec, state = _wear_state(spec_of(lines=1), expected=20, failures=20, preventive=0, shape=1.0)
+    assert factory_game.breakdowns_avoided(spec, state) == (None, 0.0)  # forme 1 : pas d'usure
+
+
+def test_breakdowns_avoided_criterion_applies_only_with_maintenance_and_is_missed_by_the_passive_player() -> None:
+    spec = spec_of()
+    crit = {c["id"]: c for c in spec["criteria"]}["breakdowns_avoided"]
+    wear = load_pack("usine")["criteria"]["breakdowns_avoided"]  # calibrage du game-designer, lu dans le pack
+    partial = wear["target"] - wear["margin"]["equilibre"]
+    assert (crit["target"], crit["partial"], crit["op"]) == (wear["target"], partial, ">=")
+    assert any(r["id"] == "pannes_evitees" for r in spec["game_rules"])
+    assert "breakdowns_avoided" not in {c["id"] for c in spec_of(modules=["production"])["criteria"]}
+    from gmix.game import generation
+
+    passive = engine.debrief(spec, generation._pilot_state(spec)["passive"])["criteria"]
+    assert {c["id"]: c["verdict"] for c in passive}["breakdowns_avoided"] == "non_atteint"
+
+
+def test_cash_and_event_alerts_come_from_the_pack() -> None:
+    spec = spec_of(lines=1)
+    state = engine.start(spec, engine.initial_state(spec))
+    state["cash"] = -500
+    cash = next(a for a in engine.public_state(spec, state)["alerts"] if a["id"] == "cash:negative")
+    assert (cash["department_id"], cash["level"]) == ("pilotage", "critical") and "500" in cash["text"]
 
 
 def test_line_trs_excludes_breaks_from_planned_time() -> None:
@@ -505,7 +555,7 @@ def test_an_action_outside_the_game_is_refused(running) -> None:
 
 def test_factory_spec_carries_criteria_rules_departments_and_rule_provenance() -> None:
     spec = spec_of()
-    assert {c["id"] for c in spec["criteria"]} == {"otif", "trs", "stockouts", "cash"}
+    assert {c["id"] for c in spec["criteria"]} == {"otif", "trs", "stockouts", "cash", "breakdowns_avoided"}
     assert next(c for c in spec["criteria"] if c["id"] == "cash")["target"] >= spec["economy"]["initial_cash"]
     deps = {d["id"] for d in spec["departments"]}
     assert all(r["department_id"] in deps for r in spec["roles"])

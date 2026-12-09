@@ -33,7 +33,9 @@ de ses joueurs. Pas d'inscription libre en v1.
 | `GET /api/v1/games/options`, `POST /games`, `POST /games/import`, `GET /games`, `GET/PUT /games/{id}(/spec)` | formateur (ses business games), admin |
 | `GET /api/v1/games/options` | formateur, admin (liste aussi les packs et leur couverture d'assets) |
 | `POST /games/designs` (202, usine seulement), `GET /games/{id}/job` | formateur (ses jeux), admin ; 409 si une conception du même compte est en cours ; 422 si des assets du pack manquent (sauf `force=true`, admin, audité) |
-| Cible ADR 0013, T8 (non livré ; contrats : [annexe 0013 §5](decisions/0013-annexe-contrats.md)) : `POST`, `GET` et `DELETE /games/{id}/documents`, `PUT /games/{id}/documents/{doc}/excerpts/{excerpt}` (validation d'un passage) | formateur propriétaire et admin ; joueur 403 ; autre formateur 404 ; recherche RAG filtrée par jeu |
+| T8 (fait le 28/11 ; [annexe 0013 §5 bis](decisions/0013-annexe-contrats.md)) : `POST /documents?title=` (corps brut ; 201 `pending`, 200 si déjà déposé), `GET /documents`, `GET /documents/{doc}`, `PUT /documents/{doc}/excerpts/{n}` (`{validated}`), `DELETE /documents/{doc}` (204 ; 409 si un jeu publié le cite) | formateur propriétaire et admin (partout) ; joueur 403 ; autre formateur 404 ; refus 415, 413 (5 Mio), 422, 409 au-delà de 20 documents, 503 si Kafka refuse |
+| `POST /games/designs` avec `document_ids` ; publication | 409 si un document n'est pas indexé ; 422 « Passages du formateur refusés » à l'écriture d'une spec ; 409 « Passages du formateur à valider » à la publication tant qu'un passage cité n'est pas validé |
+| Porte `audit` d'un domaine (`ai/domains.yaml`) | `a_signer` : le formateur ne voit pas le pack et reçoit 403 ; l'admin crée la partie avec `force`. `finance-entreprise` est à `signe` depuis le 08/12 (D3) : plus de 403 pour le formateur. Rôles de jeu de la finance : DAF, Trésorier·ère, Credit manager, Comptable fournisseurs (ROME, `rome-metiers-roles-finance`) |
 | `PUT /games/{id}/layout`, `PUT /games/{id}/params`, `POST /games/{id}/publish`, `POST /games/{id}/design/regenerate` (202) | formateur (ses jeux), admin ; 409 si le jeu est en `generating` ou joué par un lobby en cours ; `regenerate` : 409 aussi si le jeu n'a pas été conçu par l'IA ; `layout` et `params` repassent le jeu en `draft`, `publish` le met en `ready` après contrôle de la spec et du placement |
 | `POST /api/v1/groups` (201) | formateur, admin : crée le groupe et N équipes (un lobby chacune) sur un jeu `ready` |
 | `GET /groups` | formateur (ses groupes), joueur (groupes où il tient une équipe), admin (tous) ; le code d'accès n'est rendu qu'au formateur et à l'admin |
@@ -47,9 +49,26 @@ de ses joueurs. Pas d'inscription libre en v1.
 | `WebSocket /ws` (en-tête `Authorization: Bearer`), `POST /system/ping` | tout compte / formateur et admin |
 
 - Un lobby, un groupe ou un jeu d'un autre formateur répond 404 (pas d'énumération) ; une partie de l'ancien modèle répond 410.
-- Actions (annexe 0010 §5, `engine.act`) : un joueur n'agit que sur le module de **son** rôle (409 « Cette action
-  revient au rôle X », ou « Choisissez un rôle ») ; le formateur et l'admin agissent partout ; un module sans titulaire
-  tourne en pilote automatique, sauf la semaine où le formateur y a agi.
+- Actions (annexe 0010 §5, `engine.act`) : un joueur n'agit que sur les actions de **son** rôle (409 « Cette action
+  revient au rôle « X » », ou « Choisissez un rôle ») ; le formateur et l'admin agissent partout ; une action sans
+  titulaire tourne en pilote automatique (`Action.autopilot`), sauf la semaine où le formateur y a agi.
+
+## Rôles de jeu (T7, ADR 0013 annexe §3 ter)
+
+- Le pack déclare `roles` et `role_plans` (tout pack). Usine : 10 rôles aux intitulés ROME v62 (`knowledge/supply-chain/rome-metiers-roles-usine.md`), 5 plans.
+- Le nombre de rôles suit les membres hors formateur jusqu'au lancement, puis se fige dans `lobbies.settings["seats"]` ; une arrivée n'efface les choix que si elle change le plan.
+
+| Joueurs | Rôles de l'usine |
+|---|---|
+| 1 | `responsable_usine` |
+| 2 | `responsable_flux`, `responsable_atelier` |
+| 3 | `responsable_production`, `chef_de_ligne`, `responsable_maintenance` (rôles des modules) |
+| 4 | `acheteur`, `ordonnanceur`, `chef_de_ligne`, `responsable_maintenance` |
+| 5 | `acheteur`, `ordonnanceur`, `chef_de_ligne`, `technicien_methodes`, `chef_equipe_maintenance` (`priorite_reparation` et `pieces_rechange`) |
+| 6 | plan à 5 ; le 6e joueur double `acheteur` (U2, 27/11) |
+
+- `POST /{id}/leave` (204) : un membre ne retire que lui-même ; 409 « Vous n'êtes pas dans ce lobby » ; 409 « La partie est lancée : vous ne pouvez plus quitter le lobby » ; 404, 410. Les rôles des autres ne sont effacés que si le plan change ; `lobby.members` est publié et le partant est désabonné du WebSocket. Client : bouton « Quitter le lobby » (avec confirmation) dans la salle d'attente.
+- `PUT /{id}/role` : 422 « Ce rôle n'est pas proposé à {n} joueurs » ; 409 tant qu'un rôle du plan est libre ; 409 après le lancement. `engine.assign_seats` attribue les rôles au lancement.
 - `GET …/memory` ne rend que les échanges du joueur qui le demande ; l'agent, lui, se souvient de ceux de
   tout le lobby.
 - Mots de passe scrypt, jeton d'accès de 8 h, 5 essais de connexion par identifiant et adresse en 5 min.

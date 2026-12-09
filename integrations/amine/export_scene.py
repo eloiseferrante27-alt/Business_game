@@ -15,7 +15,7 @@ from threading import Event, Thread
 
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE / 'source'
-TARGET = HERE.parents[1] / 'godot/assets/amine_world'
+TARGET = HERE.parents[1] / 'godot/assets/template_world'
 
 def export_snapshot():
     """Build export data without ever opening the integrated atelier's save database."""

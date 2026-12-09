@@ -1,0 +1,304 @@
+# J02 : Équipements Véloce · Équipement automobile
+
+Équipements Véloce · Équipement automobile
+
+Un sous-traitant soude des pièces de structure pour la centrale d'achat d'un réseau de garages. Pendant 12 semaines, votre équipe assure les modules pilotage, production et maintenance pour livrer Centrale Garages Réunis à la date promise : support de roue de secours, traverse de pare-chocs et support de batterie, sans rupture de matière ni stock inutile. Niveau expert : pannes plus fréquentes, pannes du goulot au hasard, plus de défauts, fournisseurs moins fiables, demande plus variable, 5 jours de matière en stock, 1,2 jour de produits finis en stock, usine chargée à 92 %, livraison promise à J+1.
+
+- En 12 semaines : OTIF (à l'heure et complet) moyen d'au moins 95 %, TRS (rendement des lignes) moyen d'au moins 80 %, au plus 0 jour-ligne sans matière, trésorerie finale d'au moins 242 300 €.
+- Une commande compte pour l'OTIF si elle part complète au plus tard le jour promis ; l'OTIF de la semaine est la part de ces commandes.
+- Source : Fiche wikipedia-en-supply-chain-operations-reference (SCOR) : livraisons à temps et en totalité à la date promise, comptées ici par commande.
+- Le TRS d'une ligne vaut les produits bons fois leur temps de cycle idéal, divisés par le temps planifié hors pauses (convention du jeu) ; objectif : moyenne des lignes et des semaines.
+- Source : Fiche wikipedia-fr-taux-de-rendement-synthetique : TRS = Tb x Tf x Tq (l.40) ; une pause compte comme un arrêt ou réduit le temps d'ouverture selon les organisations (l.48).
+- Une ligne arrêtée faute de matière au cours d'un jour compte un jour-ligne ; le bilan les additionne sur la partie, et une usine qui ne produit rien manque ce critère.
+- La matière est payée à la réception des palettes acceptées ; une palette mise en quarantaine n'est pas payée.
+- Une commande de matière est un camion de 6 palettes au plus.
+- Chaque aléa est annoncé une semaine à l'avance : il reste un tour pour s'y préparer.
+- Un module sans joueur est tenu par le pilote automatique : point de commande, lancement d'OF par campagne, préventif sur le goulot.
+- OTIF moyen >= 95.0 (partiel 90.0)
+- TRS moyen >= 80.0 (partiel 75.0)
+- Jours-ligne arrêtés faute de matière (sur la partie) <= 0.0 (partiel 9.0)
+- Trésorerie finale >= 242300.0 (partiel 57000.0)
+- Pilotage
+- Lancer les ordres de fabrication et acheter la matière pour livrer chaque commande à la date promise.
+- Pilote automatique : ordre de fabrication (OF) quand le stock de produits finis (PF) plus l'encours passe sous une journée de demande ; matière première (MP) commandée au fournisseur standard au point de commande (consommation pendant le délai + 1 jour de révision + 2 jours de sécurité)
+- Production
+- Protéger le goulot de chaque ligne pour que pauses et pannes en amont ne lui fassent pas perdre de temps.
+- Pilote automatique : aucune protection
+- Maintenance
+- Choisir où faire le préventif, quelles pièces de rechange garder et dans quel ordre réparer, avec un seul technicien.
+- Pilote automatique : préventif sur le goulot de chaque ligne, réparations dans l'ordre d'arrivée, pièces de rechange pour toutes les machines (chaque pièce utilisée est recommandée)
+- Paul, Commercial du fournisseur
+- Sceptique : prudent, se méfie des solutions miracles ; pointe les risques, pose une question en retour ; préfixe « Attention : »
+- recevoir les commandes de l'usine
+- préparer les palettes
+- envoyer le camion avec le bon de livraison
+- Noah, Réceptionnaire
+- Pressé : toujours entre deux tâches, efficace ; très bref, presque télégraphique ; préfixe « Vite : »
+- décharger les camions
+- contrôler et étiqueter les palettes
+- mettre les non-conformes en quarantaine et prévenir le pilotage
+- Inès, Magasinière-cariste
+- Exigeant : direct, attaché aux résultats, peu patient avec les erreurs ; phrases sèches, va droit au chiffre ; préfixe « Il faut agir : »
+- ranger les palettes reçues
+- sortir la matière dans l'ordre d'arrivée
+- préparer et livrer le kit de chaque OF
+- signaler le stock sous le point de commande
+- Idriss, Chef de ligne
+- Sceptique : prudent, se méfie des solutions miracles ; pointe les risques, pose une question en retour ; préfixe « Attention : »
+- lancer les OF sur les lignes
+- suivre la cadence et les arrêts
+- relayer l'opérateur du goulot pendant les pauses
+- appeler la maintenance
+- Léa, Contrôleuse qualité
+- Pressé : toujours entre deux tâches, efficace ; très bref, presque télégraphique ; préfixe « Vite : »
+- contrôler chaque produit en sortie de ligne
+- trier conformes et rebuts
+- prévenir le chef de ligne quand le rebut grimpe
+- Malik, Emballeur
+- Exigeant : direct, attaché aux résultats, peu patient avec les erreurs ; phrases sèches, va droit au chiffre ; préfixe « Il faut agir : »
+- mettre 4 produits par carton
+- étiqueter et peser
+- monter et filmer les palettes
+- les envoyer à l'entrepôt
+- Karim, Technicien de maintenance
+- Sceptique : prudent, se méfie des solutions miracles ; pointe les risques, pose une question en retour ; préfixe « Attention : »
+- aller réparer les machines en panne
+- faire le préventif pendant les pauses
+- tenir le tableau des interventions
+- Sophie, Responsable de production
+- Pressé : toujours entre deux tâches, efficace ; très bref, presque télégraphique ; préfixe « Vite : »
+- recevoir les commandes client
+- créer et lancer les OF
+- commander la matière
+- suivre les indicateurs
+- Maya, Magasinière PF
+- Exigeant : direct, attaché aux résultats, peu patient avec les erreurs ; phrases sèches, va droit au chiffre ; préfixe « Il faut agir : »
+- ranger les palettes venant de l'emballage
+- préparer les commandes
+- charger le camion du client
+- signaler le stock PF sous le minimum
+- Mme Durand, Acheteuse du client
+- Sceptique : prudent, se méfie des solutions miracles ; pointe les risques, pose une question en retour ; préfixe « Attention : »
+- passer les commandes
+- suivre les livraisons à la date promise
+- se plaindre des retards
+- Claire, Directrice du site
+- Pressé : toujours entre deux tâches, efficace ; très bref, presque télégraphique ; préfixe « Vite : »
+- fixer les objectifs
+- suivre les indicateurs
+- arbitrer les priorités
+- Point de commande
+- On recommande quand le stock, commandes en cours comprises, passe sous le point de commande, égal à la consommation prévue pendant le délai d'approvisionnement plus le stock de sécurité.
+- Source : Wikipédia (en), « Reorder point », révision 1361046588 : https://en.wikipedia.org/wiki/Reorder_point?oldid=1361046588
+- Stock de sécurité
+- Le stock de sécurité couvre l'incertitude de la demande et des délais ; plus ils sont imprévisibles et plus le service visé est élevé, plus il doit être important.
+- Source : Wikipédia (fr), « Stock de sécurité », révision 209683581 : https://fr.wikipedia.org/wiki/Stock_de_s%C3%A9curit%C3%A9?oldid=209683581
+- Délai et fiabilité des fournisseurs
+- Plus les délais de réapprovisionnement sont aléatoires, plus le stock de sécurité doit être important ; un fournisseur aux délais irréguliers oblige donc à garder davantage de matière en réserve.
+- Source : Wikipédia (fr), « Stock de sécurité », révision 209683581 : https://fr.wikipedia.org/wiki/Stock_de_s%C3%A9curit%C3%A9?oldid=209683581
+- OTIF (à l'heure et complet)
+- Le modèle SCOR mesure la performance de livraison comme la part des produits livrés à temps et en totalité à la date promise.
+- Source : Wikipédia (en), « Supply chain operations reference », révision 1378804368 : https://en.wikipedia.org/wiki/Supply_chain_operations_reference?oldid=1378804368
+- Loi de Little
+- En régime stable, l'encours moyen égale le débit multiplié par le temps moyen passé dans le système : à débit égal, plus d'encours veut dire des produits qui attendent plus longtemps.
+- Source : Wikipédia (en), « Little's law », révision 1370351232 : https://en.wikipedia.org/wiki/Little%27s_law?oldid=1370351232
+- Takt time
+- Le takt time est le temps disponible divisé par le nombre d'unités demandées : le rythme à tenir pour suivre le client. Il ne se confond pas avec le temps de cycle réel, qui compte aussi les pièces défectueuses et les réglages.
+- Source : Wikipédia (fr), « Takt time », révision 229912463 : https://fr.wikipedia.org/wiki/Takt_time?oldid=229912463
+- Charge et attente
+- Selon l'approximation de Kingman, l'attente devant un poste croît avec u ÷ (1 − u), u étant son taux d'occupation, et avec la variabilité des arrivées et des temps de service : près de 100 % de charge, elle explose.
+- Source : Wikipédia (en), « Kingman's formula », révision 1322269537 : https://en.wikipedia.org/wiki/Kingman%27s_formula?oldid=1322269537
+- Goulot et contrainte
+- Dans une ligne en série, le poste le plus lent fixe le débit maximal : augmenter sa capacité augmente le débit de l'ensemble, améliorer les autres ne sert à rien. Tant que la demande reste sous ce débit, c'est le marché qui limite l'usine ; lors d'un pic ou après une panne, ce poste devient la contrainte et chaque heure qu'il perd est perdue pour la ligne.
+- Source : Wikipédia (fr), « Théorie des contraintes », révision 237231287 : https://fr.wikipedia.org/wiki/Th%C3%A9orie_des_contraintes?oldid=237231287
+- Protéger la contrainte par des tampons
+- Un stock tampon placé devant la contrainte lui évite de manquer de travail quand un poste amont s'arrête, et de la place libre derrière elle évite qu'un arrêt en aval la bloque. Le tampon achète du temps ; il doit suffire sans être excessif.
+- Source : Wikipédia (en), « Theory of constraints », révision 1380318896 : https://en.wikipedia.org/wiki/Theory_of_constraints?oldid=1380318896
+- Rendement cumulé
+- La probabilité qu'un produit sorte bon d'un procédé à plusieurs étapes est le produit des rendements de chaque étape : le rendement de la ligne n'est donc jamais meilleur que celui de sa moins bonne machine.
+- Source : Wikipédia (en), « Rolled throughput yield », révision 1313806052 : https://en.wikipedia.org/wiki/Rolled_throughput_yield?oldid=1313806052
+- Taux de rendement synthétique (TRS)
+- Le TRS (OEE en anglais) multiplie trois taux : disponibilité (temps de marche ÷ temps d'ouverture), performance (vitesse réelle ÷ vitesse maximale) et qualité (bons ÷ produits). Le temps d'ouverture est une convention : ici, les pauses le réduisent ; d'autres organisations comptent la pause comme un arrêt. À 100 %, la machine tourne sans arrêt, à pleine vitesse, sans défaut.
+- Source : Wikipédia (fr), « Taux de rendement synthétique », révision 234398211 : https://fr.wikipedia.org/wiki/Taux_de_rendement_synth%C3%A9tique?oldid=234398211
+- Changement de série (SMED)
+- Le SMED réduit le temps de changement de série pour pouvoir produire en petits lots ; « single minute » veut dire moins de 10 minutes.
+- Source : Wikipédia (en), « Single-minute exchange of die », révision 1360889711 : https://en.wikipedia.org/wiki/Single-minute_exchange_of_die?oldid=1360889711
+- Disponibilité, MTBF et MTTR
+- La disponibilité est le temps de marche divisé par le temps total. Pour les pannes, avec le MTBF compté en heures de marche entre deux pannes, elle vaut MTBF ÷ (MTBF + MTTR) ; l'attente du technicien et son trajet allongent l'arrêt et la font encore baisser.
+- Source : Wikipédia (en), « Availability », révision 1378432007 : https://en.wikipedia.org/wiki/Availability?oldid=1378432007
+- Pannes d'usure et pannes au hasard
+- Réviser ou remplacer à date fixe ne se justifie que si l'équipement s'use avec l'usage : son risque de panne croît avec l'âge et l'entretien le remet à zéro. Les études des compagnies aériennes des années 1960 ont montré que la grande majorité des pannes ne sont pas forcément liées à l'âge : contre celles-là, le préventif à date fixe n'aide pas.
+- Source : Wikipédia (en), « Reliability-centered maintenance », révision 1318353310 : https://en.wikipedia.org/wiki/Reliability-centered_maintenance?oldid=1318353310
+- Maintenance préventive et corrective
+- Le préventif inspecte et entretient l'équipement à intervalles planifiés pour remplacer les pièces usées avant la panne ; le correctif répare après la panne, souvent plus cher à cause des arrêts et des dégâts en chaîne.
+- Source : Wikipédia (en), « Maintenance », révision 1380603447 : https://en.wikipedia.org/wiki/Maintenance?oldid=1380603447
+- Premier entré, premier sorti (FIFO)
+- Sortir d'abord ce qui est arrivé en premier évite que le stock vieillisse ou se dégrade avant d'être utilisé.
+- Source : Wikipédia (en), « Stock rotation », révision 1363766650 : https://en.wikipedia.org/wiki/Stock_rotation?oldid=1363766650
+- Carte p
+- La carte p suit la part de produits non conformes d'un échantillon ; sa limite haute vaut p + 3 × racine(p (1 − p) ÷ n). Un lot au-delà signale probablement un changement du procédé plutôt qu'un simple aléa.
+- Source : Wikipédia (en), « P-chart », révision 1322280790 : https://en.wikipedia.org/wiki/P-chart?oldid=1322280790
+- Perturbations routières
+- Travaux et bouchons sur les routes des fournisseurs : 25 % de risque de retard en plus pour les livraisons de matière.
+- Hausse de l'acier
+- Les prix d'achat de la matière augmentent de 10 %.
+- Commandes exceptionnelles du client
+- Le client ajoute des commandes : la demande grimpe de 15 % sur la semaine.
+- Creux de demande
+- Le client commande moins cette semaine : la demande baisse de 15 %.
+- Lot de matière non conforme
+- Un lot du fournisseur est défectueux ; le taux de palettes reçues non conformes, mises en quarantaine, prend 10 points de plus.
+- Vague de chaleur dans l'atelier
+- Les fortes chaleurs fatiguent les machines ; elles tombent en panne environ 40 % plus souvent cette semaine.
+- Vos indicateurs
+- Le bandeau montre l'OTIF, le TRS, les jours-ligne sans matière et la trésorerie face à leur cible.
+- Chaque machine
+- Approchez une machine : son panneau donne son état, sa disponibilité, ses pannes et sa table d'attente.
+- Le goulot de chaque ligne
+- La machine la plus lente d'une ligne fixe son débit maximal : quand la demande l'atteint, chaque minute qu'elle perd est perdue pour la ligne.
+- Le tableau de bord
+- Il montre le flux, les lignes et les machines : comparez le débit de bons attendu et le débit mesuré de chaque ligne.
+- Vos décisions
+- Approchez le poste de votre module ou utilisez la barre d'actions pour décider ; l'aide rouvre ce guide.
+- Tubes et platines de support · Forges de Bourgogne (Dijon) · 1 j · 89 % à l'heure · 10,08 €/u. · min. 1 palette(s)
+- Tubes et platines de support · Aciers de Franche-Comté (Besançon) · 3 j · 87 % à l'heure · 9,00 €/u. · min. 1 palette(s)
+- Tubes et platines de support · Bracket Parts Import (Le Havre) · 5 j · 77 % à l'heure · 7,92 €/u. · min. 4 palette(s)
+- Tubes et platines de support · Aciers Plats de Lorraine (Metz) · 3 j · 87 % à l'heure · 9,00 €/u. · min. 1 palette(s)
+- Tubes et platines de support · Emboutissage de Champagne (Reims) · 1 j · 89 % à l'heure · 10,08 €/u. · min. 1 palette(s)
+- Tubes et platines de support · Pièces Acier Aquitaine (Bordeaux) · 5 j · 77 % à l'heure · 7,92 €/u. · min. 4 palette(s)
+- Tubes et platines de support · Mécanosoudure du Jura (Dole) · 3 j · 87 % à l'heure · 9,00 €/u. · min. 1 palette(s)
+- Tubes et platines de support · Atlantique Emboutissage (Nantes) · 5 j · 77 % à l'heure · 7,92 €/u. · min. 4 palette(s)
+- Tubes et platines en acier · Forges de Bourgogne (Dijon) · 1 j · 89 % à l'heure · 15,68 €/u. · min. 1 palette(s)
+- Tubes et platines en acier · Aciers de Franche-Comté (Besançon) · 3 j · 87 % à l'heure · 14,00 €/u. · min. 1 palette(s)
+- Tubes et platines en acier · Bracket Parts Import (Le Havre) · 5 j · 77 % à l'heure · 12,32 €/u. · min. 4 palette(s)
+- Tubes et platines en acier · Aciers Plats de Lorraine (Metz) · 3 j · 87 % à l'heure · 14,00 €/u. · min. 1 palette(s)
+- Tubes et platines en acier · Emboutissage de Champagne (Reims) · 1 j · 89 % à l'heure · 15,68 €/u. · min. 1 palette(s)
+- Tubes et platines en acier · Pièces Acier Aquitaine (Bordeaux) · 5 j · 77 % à l'heure · 12,32 €/u. · min. 4 palette(s)
+- Tubes et platines en acier · Mécanosoudure du Jura (Dole) · 3 j · 87 % à l'heure · 14,00 €/u. · min. 1 palette(s)
+- Tubes et platines en acier · Atlantique Emboutissage (Nantes) · 5 j · 77 % à l'heure · 12,32 €/u. · min. 4 palette(s)
+- Flans d'acier · Forges de Bourgogne (Dijon) · 1 j · 89 % à l'heure · 6,72 €/u. · min. 1 palette(s)
+- Flans d'acier · Aciers de Franche-Comté (Besançon) · 3 j · 87 % à l'heure · 6,00 €/u. · min. 1 palette(s)
+- Flans d'acier · Bracket Parts Import (Le Havre) · 5 j · 77 % à l'heure · 5,28 €/u. · min. 4 palette(s)
+- Flans d'acier · Aciers Plats de Lorraine (Metz) · 3 j · 87 % à l'heure · 6,00 €/u. · min. 1 palette(s)
+- Flans d'acier · Emboutissage de Champagne (Reims) · 1 j · 89 % à l'heure · 6,72 €/u. · min. 1 palette(s)
+- Flans d'acier · Pièces Acier Aquitaine (Bordeaux) · 5 j · 77 % à l'heure · 5,28 €/u. · min. 4 palette(s)
+- Flans d'acier · Mécanosoudure du Jura (Dole) · 3 j · 87 % à l'heure · 6,00 €/u. · min. 1 palette(s)
+- Flans d'acier · Atlantique Emboutissage (Nantes) · 5 j · 77 % à l'heure · 5,28 €/u. · min. 4 palette(s)
+- Ligne 1 · Support de roue de secours · 800 u./sem. à 100 %
+- Ligne 2 · Traverse de pare-chocs · 800 u./sem. à 100 %
+- Ligne 3 · Support de batterie · 800 u./sem. à 100 %
+
+## Non sourcé (vue formateur)
+- campus.cellule_m (calibre) : Règle de jeu : pas de la grille du campus, multiple de grid.site_cell_m (0,5). L'allée d'une cellule entre deux bâtiments (layout.check_placement) fait 4 m, au-dessus des 3,70 m d'une allée à double sens pour deux chariots veh_forklift (2 x 1,15 m + 1,40 m : INRS ED 949, § 2.2.2, et ED 6350, annexe 3, fiche inrs-allees-chariots-et-pietons) ; le passage piéton séparé (0,80 m) n'y est pas garanti, à vérifier avant d'y voir un plan réel.
+- campus.tailles_batiments (calibre) : building_archetypes.*.size_cells, règle de jeu, indicatif. Hall : 9 x 6 cellules (36 x 24 m) logent la production à 3 lignes (22 x 11,5 m), contrôle et emballage (10 m de large) et les allées de 2,5 m ; le minimum est porté à 10 x 6 (40 x 24 m) le 27/11/2026 : à 36 m, l'entrée (milieu de façade) tombe devant le bureau du pilotage, et le chemin des chariots production -> entrepot_pf passe à 1,3 m du poste (règle postes_proteges_chariots, INRS ED 6350, § 4.4) ; à 40 m, il passe à plus de 1,5 m dans la disposition de référence ; s'il loge aussi la logistique, 12 x 8 (48 x 32 m) au moins, l'emprise du hall en U ; 15 x 11 couvre son agrandissement maximal (60 x 42 m, monde.agrandissement_hall_m). Entrepôt : 9 x 6 cellules pour réception (15,5 x 9 m), quai (12 x 6,5 m), racks MP (10 x 18 m) et PF (15,5 x 9,5 m) du hall en U, soit 545 m² hors allées. Maintenance : 3 x 2 cellules (12 x 8 m) pour l'établi et le tableau (10 x 3,5 m dans le hall en U).
+- client.charge (calibre) : difficulties.load (0,80 ; 0,85 ; 0,92) : demande par jour = charge x débit réel attendu (expected_h) des machines de la partie, facteurs de difficulté compris, x lignes actives x 8 h ; la génération vérifie une charge réelle < 0,95. Au-delà de 0,9, l'attente croît très vite (wikipedia-en-kingman-s-formula). Expert porté à 0,92 au calibrage du 05/11/2026 (232 produits par jour, graine 5). Le cahier (100 / jour) chargeait l'usine à 23 %.
+- client.delai_promis_jours (calibre) : difficulties.promised_days : J+2 (J+1 en expert). Le cahier promet 5 jours, une semaine entière : aucun retard possible.
+- client.orders_per_day (calibre) : Customer.orders_per_day : une commande par jour ouvré, passée à 8 h, d'environ une journée de demande.
+- client.partage_demande (calibre) : Règle de jeu, non sourcée (annexe 0013 § 3 bis, complément 7) : la demande d d'un produit (client.charge) est répartie entre ses n clients, d // n chacun et 1 de plus pour les d % n premiers ; la somme reste d, donc la charge calibrée et le jeu de référence (n = 1) ne changent pas. Exemple : 225 produits par jour pour 2 clients, 113 et 112. Simplification assumée : la demande réelle est concentrée sur peu de clients (wikipedia-fr-principe-de-pareto l.28 : environ 80 % du CA par 20 % des clients, observation empirique, non loi) ; des parts égales gardent chaque client lisible et l'OTIF de chacun comparable. Créneau : chaque client garde client.pickup_window_min (14 h - 15 h 30 ; extra_clients ne porte que des noms, aucun créneau propre). Conflit au quai unique : 2 min par palette (entrepot_pf.chargement_min_palette) ; à 3 lignes en expert, environ 360 produits par jour (estimation : 225 du jeu de référence à 0,85 et 2 lignes, porté à 3 lignes et 0,92), soit 15 à 20 palettes (± 15 % de variabilité, palette entamée par client), 30 à 40 min de quai pour 90 min de fenêtre : une file de camions est possible mais finit avant 16 h tant que les arrivées s'étalent. Mesuré le 27/11/2026 (étape 7 T4b, 3 produits, 4 clients, expert, 3 bâtiments, graines 1 à 3, deux secteurs, pilote et joueur passif) : environ 35 min de chargement par jour (8,6 min par camion, 24 au plus), attente au quai 1,8 min en moyenne, 22 au plus, dernier camion parti à 15 h 48, aucun après 16 h, aucun camion MP dans la fenêtre : le quai ne déborde pas, un seul créneau gardé pour tous les clients.
+- client.pickup_window_min (calibre) : Customer.pickup_window_min : camion du client entre 14 h et 15 h 30, après les livraisons MP (8 h - 10 h) ; le quai partagé n'est en conflit qu'en cas de retard.
+- client.supplementaires (calibre) : Règle de jeu, non sourcée. Client k (1 à 4) achète le produit k modulo le nombre de produits (chaque produit a au moins un client : il faut clients >= produits) ; la demande d'un produit (client.charge) est partagée entre ses clients (client.partage_demande), une commande par client et par jour (client.orders_per_day), même fenêtre d'enlèvement (client.pickup_window_min), site cloné de network.sites.client en client_b, _c, _d (proche). Ids c1 à c4 ; une commande porte client_id et product_id, le camion d'un client n'emporte que le PF de son produit (annexe 0013 § 3 bis, compléments 7 et 10). Aucun nombre nouveau.
+- client.variabilite (exemple) : Cahier §4.1 : ± 10 % (équilibré) ; 5 % et 15 % en découverte et expert (difficulties.demand_variability, calibre).
+- emballage.colis_par_palette (exemple) : Cahier §3.5.
+- emballage.filmage_min_palette (exemple) : Cahier §3.5.
+- emballage.min_par_colis (exemple) : Cahier §3.5 (mettre en carton, fermer, étiqueter, peser).
+- emballage.produits_par_colis (calibre) : Cahier : 1, soit 6 produits par palette en 6 x 2 + 5 = 17 min, 21 / h : l'emballage serait le goulot de l'usine. Avec 4 : 60 x 4 x 6 / (6 x 2 + 5) = 84,7 / h >= 72 / h (annexe §5) et des palettes de 24.
+- entrepot_pf.capacite_palettes (exemple) : Cahier §4 : 480 produits, environ 2 jours de demande à 2 lignes (entrepot_pf.lignes_cahier). Mesure du 27/11/2026 (étape 7 T4b) : à 3 produits et 3 lignes, 20 palettes tiennent 1,4 jour de demande et chaque produit y garde sa palette entamée ; l'entrepôt plein bloque l'emballage jusqu'au camion du client (OTIF du pilote 25 à 79 % en expert). À 30 palettes (même couverture en jours, loi de Little, wikipedia-en-little-s-law : stock = débit x temps de séjour), OTIF 97 à 100 %. Règle codée (factory_generation) : capacité = 20 x max(lignes, 2) / 2, soit 20 à 1 et 2 lignes (référence inchangée), 30 à 3 lignes.
+- entrepot_pf.chargement_min_palette (exemple) : Cahier §4.
+- entrepot_pf.lignes_cahier (exemple) : Cahier §4 : l'entrepôt de 20 palettes sert l'usine du cahier à 2 lignes. Base de la règle de capacité ci-dessus (entrepot_pf.capacite_palettes), à lire par factory_generation.
+- entrepot_pf.stock_initial_jours (calibre) : difficulties.pf_stock_days (1,2 ; 1 ; 0,5 jour de demande), toujours sous les 20 palettes.
+- fournisseur.camion_palettes (exemple) : Cahier §2 : camion de 4 à 6 palettes ; le maximum borne une commande (une commande = un camion).
+- fournisseur.commande_min_palettes (exemple) : Cahier §2 ; profils rapide et standard.
+- fournisseur.creneau_livraison_min (exemple) : Cahier §2 : créneau 8 h - 10 h.
+- fournisseur.delai_jours (exemple) : Cahier §2, délai de livraison ; profil standard.
+- fournisseur.ecart_fiabilite (calibre) : difficulties.reliability_shift : points ajoutés à la fiabilité des trois profils (+3, 0, -8), plafonnée à 100.
+- fournisseur.fiabilite_delai (exemple) : Cahier §2 ; profil standard.
+- fournisseur.profils (calibre) : Standard = fournisseur du cahier. Arbitrage voulu : le rapide coûte 12 % de plus ; l'économique coûte 12 % de moins mais livre en 5 jours, moins souvent à l'heure et par 4 palettes, ce qui demande plus de stock de sécurité et peut saturer les 24 places de racks à 3 lignes. Écarts indicatifs, non sourcés. Ordre des fournisseurs d'un produit (themes) = ordre des profils.
+- fournisseur.retard_jours (calibre) : Une livraison en retard arrive le jour ouvré suivant ; le cahier ne dit pas de combien.
+- fournisseur.stock (exemple) : Cahier §2 : stock du fournisseur illimité par défaut.
+- fournisseur.supplementaires (calibre) : Règle de jeu, non sourcée. Les 3 premiers fournisseurs sont ceux du produit de référence (mp.suppliers, un par profil). Un fournisseur ajouté (themes.<secteur>.extra_suppliers) prend les nombres de son profil (fournisseur.profils, ecart_fiabilite compris) et le site de ce profil (network.sites.fournisseur_<profil>, sa distance par défaut) : aucun délai, prix ni fiabilité nouveau. Chaque fournisseur retenu offre la MP de chaque produit de la partie (négociant ou centre de service de l'acier, plausible pour tubes, tôles et plats ; indicatif). Le pilote commande toujours au premier fournisseur standard : le calibrage des ruptures (D9) reste valable. Un fournisseur ajouté ne crée pas d'arbitrage nouveau (même profil) : il varie le réseau et la carte. Villes : décor, aucune distance réelle n'est calculée.
+- fournisseur.taux_non_conforme (exemple) : Cahier §2 (« livraisons non conformes ») ; appliqué palette par palette, la palette part en quarantaine.
+- interface.seuils_attention (calibre) : panels[].columns[].warn : OTIF 90 pour 95 (5 points sous la cible, écart de l'exemple de l'annexe 0008 §2) ; TRS 73 pour 80 depuis le 19/11/2026 (7 points : seuil d'une semaine, sous la zone partielle 75-80 de la moyenne, voir l'alerte trs_low). Marge de 5 points de criteria = bas de la zone partielle ; n'entre dans aucun calcul de la simulation.
+- limites.batiments (calibre) : limits.buildings [1, 3, 1], règle de jeu, non sourcée (annexe 0013 §1). 1 = hall en U du jeu de référence (place_world, template usine). 2 ou 3 = hall_production plus entrepot et/ou atelier_maintenance (campus) ; 3 = nombre d'archétypes dont le moteur chronomètre la liaison (kit, transfert PF, technicien), voir campus. Ouvert aux formateurs le 27/11/2026 (étape 9 du plan T5, annexe 0013 §2 bis), après place_campus et le compte de walls et door par required_assets.
+- limites.clients (calibre) : limits.clients [1, 4, 1], règle de jeu, non sourcée. 1 = jeu de référence (themes.<secteur>.client) ; au-delà, themes.<secteur>.extra_clients dans l'ordre (client.supplementaires) ; 4 = plafond de Factory.clients. Au moins un client par produit (clients >= produits, GameParams, annexe 0013 § 3 bis, complément 11) ; demande d'un produit répartie entre ses clients (client.partage_demande) ; le PNJ du département client ne parle que du client c1. Ouvert à l'étape 7 du plan T4b (27/11/2026) ; quai unique mesuré à 4 clients (client.partage_demande).
+- limites.fournisseurs (calibre) : limits.suppliers [3, 8, 3], règle de jeu, non sourcée. 3 = un fournisseur par profil (rapide, standard, économique), le moins pour garder l'arbitrage coût, délai, fiabilité ; défaut = jeu de référence. Au-delà : les fournisseurs de themes.<secteur>.extra_suppliers dans l'ordre (fournisseur.supplementaires) ; 8 = plafond de GameParams.suppliers.
+- limites.produits (calibre) : limits.products [1, 3, 1], règle de jeu, non sourcée. Défaut 1 = jeu de référence. Maximum 3 et non 4 (annexe 0013 §1) : chaque produit a au moins sa ligne (Line.product_id, annexe §3) et la zone production tient 3 lignes au plus (block_types.ligne, params.lines). Produits pris dans themes.<secteur>.products (4 par secteur), produit k = products[(i + k - 1) mod 4] (annexe 0013 § 3 bis, complément 8) ; une MP et un composant c<k> par produit ; vue par produit : panneau par_produit (factory.by_product). Ouvert à l'étape 7 du plan T4b (27/11/2026). À 3 produits (3 lignes), magasin MP et entrepôt PF du cahier (24 et 20 palettes, dimensionnés pour 2 lignes) bloquent le pilote en équilibré et en expert : voir entrepot_pf.capacite_palettes et stock_mp.capacite_palettes (calibrages codés).
+- machine.buffer (exemple) : Cahier §5.2 : table d'attente de 10 produits en sortie de chaque machine.
+- machine.cycle_min (exemple) : Cahier §5.2 : 2 ; 1,5 ; 3 ; 1 min. M3 est le goulot (20 / h).
+- machine.defect_rate (exemple) : Cahier §5.2 : 2 %, 1 %, 3 %, 2 % ; rendement cumulé de la ligne = 98 x 99 x 97 x 98 % = 92,2 %.
+- machine.facteur_mtbf (calibre) : difficulties.mtbf_factor (1,5 ; 1 ; 0,6) appliqué aux MTBF du cahier.
+- machine.mtbf_h (exemple) : Cahier §5.2 : 40, 80, 60, 100 h. Convention du jeu (maintenance.convention_mtbf) : temps moyen de marche entre deux pannes, réparation exclue.
+- machine.mttr_h (exemple) : Cahier §5.2 : 1 ; 0,5 ; 1 ; 0,5 h de réparation active ; l'arrêt réel ajoute l'attente et le trajet du technicien.
+- machine.operators (exemple) : Cahier §3.3 : un opérateur par machine.
+- machine.outil (calibre) : Usure d'outil : tranche 2 (le cahier ne donne aucune durée de vie) ; tool_life absent.
+- machine.pauses (calibre) : Cahier : 110 min de marche / 10 min d'arrêt. Remplacé par les pauses du personnel (clock.breaks) qui arrêtent toute la ligne au même moment ; run_min = 480 et stop_min = 0 (aucun arrêt propre à la machine).
+- machine.protect_buffer (calibre) : Factory.protect_buffer, action proteger_goulot, mode tampon_avant : table devant le goulot portée de 10 à 30 produits, soit 90 min de travail du goulot, plus qu'une réparation de M1 (1 h) ; prix : 20 produits d'encours en plus (loi de Little).
+- machine.setup_min (exemple) : Cahier §5.2 : 10, 5, 0, 5 min à chaque changement de lot (aucun sur le goulot).
+- machine.transfer_min (exemple) : Cahier §8 : 0,5 min ; 3 transferts pour 4 machines (le cahier en compte 4), M4 envoie au contrôle.
+- machine.types_par_operation (calibre) : Règle de jeu, non sourcée : machine_types.<type>.ranks = rangs d'opération (1 à 4) où ce type peut servir ; le type écrit dans themes.*.products[].operations reste le défaut (jeu de référence). Types et nombres = les 4 machines de l'exemple du cahier (machine.*, exemple). m3 seul au rang 3 et seul à 3 min : le goulot reste au rang 3, à 20 / h et sans réglage, donc les calibrages qui en dépendent tiennent (postes hors lignes >= 1,2 x 3 lignes, lot de 24 sans coût de débit, difficulties.bottleneck_shape). transfer_min dépend du rang, pas du type : 0,5 min, sauf le dernier rang, 0 (machine.transfer_min). Jouabilité des types hors défaut à mesurer au pilote avant tirage (moteur-jeu).
+- machine.weibull_shape (calibre) : Forme 2 : risque de panne croissant avec l'âge (usure), pour que le préventif ait un effet, comme sur une machine qui s'use (wikipedia-en-reliability-centered-maintenance : le préventif ne vaut que si l'équipement s'use). Le goulot prend la forme du profil (difficulties.bottleneck_shape : 3, 2, 1) : usure marquée en découverte, pannes au hasard en expert (forme 1 = loi exponentielle, taux constant), où le préventif du goulot n'évite rien ; valeurs 1, 2, 3 = choix de calibrage, non sourcés. Loi de Weibull : fiche nist-sematech-weibull (NIST appelle gamma la forme) : forme 1 = modèle exponentiel, taux de panne constant (l.68-69) ; taux de panne polynomial d'exposant forme - 1 (l.77-78), donc croissant avec l'âge si la forme dépasse 1 (déduction de la formule, l.30 ; le texte ne dit pas « usure »).
+- maintenance.cout_degats_panne (calibre) : Pièces cassées et dégâts en chaîne d'une panne, en plus de la réparation (factory.costs.damage_per_failure, P3 de docs/audits/preventif-2026-11-19.md). Principe sourcé : le correctif coûte plus que le préventif à cause des dégâts consécutifs (wikipedia-en-maintenance l.50) ; montant : choix de calibrage, non sourcé, indicatif. Mesure du 21/11/2026 (J04, 3 lignes, sans aléas, graines 5 à 8 ; préventif du goulot contre aucun ; Δ trésorerie moyen) : forme 2 au MTBF du jeu +262 € (-425 à +1 225, neutre au bruit près) ; forme 2 au MTBF x 0,4 +451 € ; forme 3 +265 € ; forme 1 -3 038 € (le préventif n'évite rien). 0 € : -1 238 € même en usure ; 150 € : -112 € à x 1 mais -137 € à x 0,4 (le préventif ne paie jamais) : 200 retenu. Depuis pieces_rechange (27/11/2026), ces 200 € comprennent la pièce de rechange de la panne (maintenance.pieces.prix, 150 €, payée à sa commande) : la génération écrit damage_per_failure = 200 - 150 = 50 € de dégâts hors pièce ; le coût total d'une panne ne change pas.
+- maintenance.cout_preventif (calibre) : Indicatif, non sourcé. Une heure d'arrêt du goulot ne coûte des ventes que si la ligne est saturée : quand le marché limite l'usine, elle se rattrape sur l'attente du goulot (wikipedia-fr-theorie-des-contraintes l.32 ; audit du préventif du 19/11/2026, J04 : 0 produit perdu).
+- maintenance.cout_reparation_h (calibre) : Technicien et pièces courantes : ordre de grandeur indicatif, non sourcé.
+- maintenance.pieces.delai_jours (calibre) : Pièce commandée (après une panne sans pièce, au recomplètement ou à une hausse du stock) livrée à l'ouverture du jour ouvré suivant, 8 h. Ordre de grandeur (fiche trumpf-pieces-detachees-expedition-jour-meme) : l.8 « 85 % des commandes quittent l'atelier le jour même par camion » ; l.11, les clients internationaux reçoivent leur commande « en deux jours environ ». Calibré, non sourcé : la page ne donne aucun délai pour la France (l.17) ; J+1 est une déduction (expédition le jour même, transport national plus court que l'international), à vérifier ; une seule entreprise, chiffres non audités (l.15-16). Une pièce spécifique fabriquée à la demande prend souvent plus longtemps (non modélisé).
+- maintenance.pieces.niveau_service (calibre) : Niveau de service alpha du stock de pièces du pilote automatique (maintenance.pieces.stock_pilote) : probabilité que la demande pendant le délai soit servie par le stock en main, sans attente (wikipedia-en-service-level l.20). Le stock qui le garantit = consommation pendant le délai + stock de sécurité, la consommation suivant une loi de Poisson (wikipedia-en-reorder-point l.13 et l.36). Le seuil de 99 % est un choix de calibrage, non sourcé : le pilote ne manque presque jamais de pièce, et le stock reste petit (8 à 16 pièces en tout). Strictement entre 0 et 1 (contrat Factory.spares.service_level). Ce 99 % est un alpha par période (l.21) : un type de machine sur 100 jours connaît au plus un jour où une panne attend. La part des pannes qui attendent est un niveau bêta (l.26), autre mesure : les jours sans panne comptent dans l'alpha, pas dans le bêta. Maintenu à 0,99 le 28/11/2026 : un stock dimensionné pour que la panne reste un fait de MTTR, coût de possession faible (maintenance.pieces.possession) ; le joueur apprend le nombre et la cible (goulot ou toutes), le pilote reste la référence honnête. Mesures du 28/11/2026 (moteur-jeu, pilote, 36 parties : 2 secteurs, 1 et 3 produits, 3 difficultés, graines 1 à 3). Avant le correctif : 24 pannes sur 570 ont attendu une pièce (4,2 %), car la pièce n'était pas recommandée à sa sortie du stock (contraire à maintenance.pieces.regle). Après le correctif (factory._take_spare recommande la pièce dès qu'elle est utilisée, testé) : 0 panne sur 574 a attendu ; les 36 parties sont jouables.
+- maintenance.pieces.par_panne (calibre) : Simplification du jeu, non sourcée : chaque réparation consomme une pièce (un kit : roulement, capteur, électrovanne...) du type de la machine ; dans la réalité, certaines pannes (bourrage, déréglage) n'en demandent aucune. Les machines d'un même type (machines[].type) partagent leurs pièces, sur toutes les lignes.
+- maintenance.pieces.prix (calibre) : Kit de pièces d'usure d'une panne, ordre de grandeur indicatif, non sourcé (à vérifier). Borné par les 200 € de maintenance.cout_degats_panne, qui comptaient déjà les pièces cassées : 150 € de pièce, facturés à l'expédition (le jour de la commande), et 50 € de dégâts hors pièce à la réparation. Au pilote automatique, chaque pièce utilisée est recommandée à l'instant où elle sort du stock : le coût d'une panne et la trésorerie ne changent que du coût de possession (maintenance.pieces.possession).
+- maintenance.preventif_min (calibre) : Graissage, contrôle, pièce d'usure : indicatif. Égal à la pause de 20 min pour qu'un préventif fait pendant cette pause n'arrête pas la production.
+- maintenance.preventif_regle (calibre) : Une intervention par machine ciblée et par tour, faite pendant les pauses du personnel (les plus longues d'abord), goulots d'abord ; la part qui dépasse la pause arrête la machine ; une panne passe avant ; l'âge de la machine revient à zéro. Règle détaillée : annexe §5 (29/10).
+- maintenance.techniciens (exemple) : Cahier §3.6 : une seule réparation à la fois.
+- maintenance.trajet_min (exemple) : Cahier §3.6 : déplacement jusqu'à la machine.
+- monde.agrandissement_hall_m (calibre) : Règle de jeu, non sourcée (placeur à graine, layout.HALL_GROWTH_M) : le hall de 48 x 30 m grandit d'une de ces valeurs par côté, départements en place ; seules les allées s'élargissent (règles aisle_min respectées, ce sont des minimums). Aucun calcul du moteur ne dépend de la taille du hall avant les trajets calculés (T5).
+- pilotage.chefs_de_ligne (exemple) : Cahier §3.3 : un chef de ligne pour toutes les lignes.
+- pilotage.cout_operateur_h (calibre) : Coût employeur d'un opérateur, ordre de grandeur indicatif (à vérifier : INSEE, coût horaire de la main-d'œuvre) ; sert aux heures de relève.
+- pilotage.effets_aleas (calibre) : Ampleur des effets des aléas (events) : indicative, non sourcée.
+- pilotage.journee_min (exemple) : Cahier §3.7 : journée de 8 h simulées.
+- pilotage.jours_par_tour (calibre) : Décision de l'utilisateur du 28/10/2026 : un tour = une semaine de 5 jours rejouée.
+- pilotage.lancement_avec_rebut (calibre) : Pilote automatique : lots à lancer = besoin en bons / (24 x rendement cumulé attendu), arrondi au-dessus. Le « x (1 + taux de rebut) » du cahier sous-estime le surplus : écart faible à 7,8 % de rebut (1,078 contre 1,084), net à 20 % (1,20 contre 1,25).
+- pilotage.objectif_otif (calibre) : Repris de l'atelier ; OTIF commande par commande (wikipedia-en-supply-chain-operations-reference).
+- pilotage.objectif_trs (calibre) : 80 % depuis le 19/11/2026 (choix de calibrage, non sourcé) : le TRS exclut désormais les pauses, le pilote mesure 82,7-92,0 % à une ligne et 79,5-82,3 % à trois lignes (graines 5 à 8, partie de référence et jeux J01 à J10) ; 80 est atteint partout sauf l'équilibré à trois lignes (partiel, 79,5-80,5 %), le passif est à 0 %. Une cible unique reste plus basse que le TRS à une ligne : la sous-charge des trois lignes (charge répartie, magasin PF borné) baisse le TRS sans faute du joueur. Les attentes de matière comptent comme pertes de disponibilité sur le temps planifié (machine « No Input », wikipedia-en-overall-equipment-effectiveness).
+- pilotage.pauses (calibre) : 2 x 10 + 1 x 20 min (40 min sur 480, comme les 4 x 10 du cahier : disponibilité 440 / 480 = 91,7 %). La pause de 20 min consécutives dès 6 h de travail quotidien est le minimum du Code du travail, art. L3121-16 (texte lu sur des reprises secondaires, Légifrance à vérifier ; hors corpus) ; les deux pauses de 10 min sont un usage d'entreprise.
+- pilotage.pf_max_jours (calibre) : Lancement par campagne : sous pf_min, le pilote lance jusqu'à pf_max = 3 jours de demande, borné par le magasin PF, au lieu d'un jour ; évite de vider et redémarrer la ligne chaque jour. Mesure du 05/11/2026 (graines 5 à 8, équilibré) : 3 jours = plafond du magasin PF (4 ou 5 jours ne changent rien), TRS 77,0-78,0 % ; 2 jours donne 77,5-79,1 % mais une rupture en découverte (graine 7) et 73,8 % en expert : 3 gardé. Indicatif, non sourcé.
+- pilotage.pf_min_jours (calibre) : pf_min : le pilote automatique lance un OF quand stock PF + encours < une journée de demande.
+- pilotage.prix_et_couts (calibre) : Prix de vente, coût de transformation (main-d'œuvre comprise, environ 4 opérateurs x 3 min = 0,2 h par produit) et coût de la MP des themes : ordres de grandeur indicatifs, non sourcés.
+- pilotage.releve_pauses (calibre) : Mode releve_pauses : le chef de ligne fait tourner le goulot pendant les pauses ; seul, il ne relève qu'une ligne à la fois (une autre demande est refusée). Gain : 40 min de goulot par jour, environ +9 % ; coût : minutes de relève x pilotage.cout_operateur_h. Règle détaillée : annexe §5 (29/10).
+- pilotage.taille_lot (calibre) : Cahier : 20. 24 = une palette de 24 (4 colis x 6) : les lots font des palettes entières, la palettisation continue d'un lot à l'autre. Avec 0 min de réglage au goulot, la taille du lot ne coûte rien au débit.
+- pilotage.taux_interet_semaine (calibre) : Agios repris de l'atelier ; indicatif.
+- pilotage.taux_possession_semaine (calibre) : 25 % par an, ordre de grandeur usuel du coût de possession, repris de l'atelier ; indicatif, non sourcé.
+- pilotage.temps_de_lot (exemple) : Cahier §8 : temps d'un lot de n = premier produit + (n - 1) x cycle du goulot, sans attente ; premier produit = somme des cycles + 3 transferts = 9 min. Formule du cahier sans fiche : montrée au débrief comme exemple.
+- pilotage.tresorerie_initiale_semaines (calibre) : difficulties.cash_weeks (6, 4, 3 semaines d'achats de MP), comme l'atelier. Expert porté de 2,5 à 3 le 19/11/2026 : à une ligne (J02, graine 5), le pilote, qui n'achète que dans la limite de sa trésorerie, ne pouvait plus recommander en semaine 2 (2 jours-ligne sans matière) ; mesure : docs/audits/preventif-2026-11-19.md § 5.
+- placement_rules.allees_chariot (calibre) : 2,5 m n'est pas dans la source : c'est 5 cellules, la plus petite allée du plan, au-dessus des 2,15 m de la règle INRS à sens unique. Le double sens (2 chariots : 3,70 m ; chariot et transpalette : 3,10 m) et le passage piéton séparé ne sont pas garantis : allées à sens unique, à vérifier avant d'y voir un plan réel.
+- placement_rules.ecran_indicateurs (calibre) : Mise en scène : un écran se lit de face, depuis l'allée où l'on passe ; aucune source, n'entre dans aucun calcul.
+- placement_rules.marche_en_avant (exemple) : Ordre du cahier (plan en U) ; l'expression et l'ordre ne sont pas dans INRS ED 6350 (fiche inrs-implantation-plateformes-logistiques, « Ce que la source NE dit pas »).
+- placement_rules.quai_entrepot_pf (exemple) : Cahier : l'entrepôt PF charge le camion du client au quai partagé ; non énoncé par la source lue.
+- placement_rules.quai_reception (exemple) : Cahier : quai partagé réception et expédition ; contiguïté non énoncée par la source lue (INRS ED 6350).
+- placement_rules.quarantaine_separee (calibre) : Quarantaine des palettes non conformes (ref quarantine) à une allée au moins des racks MP (ref mp), pour qu'une palette bloquée ne soit pas rangée ni consommée par erreur. Maîtrise des éléments de sortie non conformes : ISO 9001, § 8.7, non lue (à vérifier) ; 2,5 m = une allée du plan.
+- qualite.controle_min_produit (calibre) : Cahier : 1 min, soit 60 / h, autant que 3 lignes au goulot (60 / h) : le contrôle deviendrait le goulot de l'usine. 0,7 min donne 60 / 0,7 = 85,7 / h >= 1,2 x 60 = 72 / h (annexe §5). Indicatif.
+- qualite.facteur_defauts (calibre) : difficulties.defect_factor (0,5 ; 1 ; 1,5) appliqué aux taux de défaut du cahier.
+- qualite.frequence (exemple) : Cahier §3.4 : 100 % (1 sur N : module qualité, tranche 2).
+- reception.controle_min_palette (exemple) : Cahier §3.1.
+- reception.dechargement_min_palette (exemple) : Cahier §3.1.
+- reception.quais (exemple) : Cahier §3.1 : un quai partagé avec l'expédition (décision de l'utilisateur du 28/10/2026).
+- reception.quarantaine_palettes (exemple) : Cahier §3.1.
+- reception.zone_depose_palettes (exemple) : Cahier §3.1 (décor et file d'attente du contrôle).
+- reseau.distance.import (calibre) : Pays voisin d'Europe : 1 300 / 70 = 18,6 h, 3 jours à 9 h par jour. Indicatif.
+- reseau.distance.national (calibre) : Autre bout du pays : 800 / 70 = 11,4 h, au-delà des 9 h de l'art. 6 du règlement 561/2006, donc 2 jours. Indicatif.
+- reseau.distance.proche (calibre) : Fournisseur de la région ou d'une région voisine : 250 / 70 = 3,6 h de conduite, 1 jour. Indicatif.
+- reseau.preparation.client (calibre) : Le client enlève lui-même (client.pickup_window_min) : la distance du client ne change aucun calcul du moteur, elle place seulement son site sur la carte.
+- reseau.preparation.fournisseur_economique (calibre) : Commandes groupées par 4 palettes : avec la classe national, 3 + 2 = 5 jours, délai du profil économique. Classe import : 6 jours.
+- reseau.preparation.fournisseur_rapide (calibre) : Expédition le jour de la commande : avec la classe proche, 0 + 1 = 1 jour, délai du profil rapide.
+- reseau.preparation.fournisseur_standard (calibre) : Préparation et chargement : avec la classe proche, seule permise, 2 + 1 = 3 jours, délai du fournisseur du cahier (exemple). Classe national (4 jours) retirée le 21/11/2026 : voir network.sites.fournisseur_standard.
+- reseau.vitesse.route (calibre) : Vitesse moyenne d'un camion porteur sur la journée de conduite (autoroute, nationale, traversées) : ordre de grandeur indicatif. Le règlement 561/2006 ne donne aucune vitesse ; limites du Code de la route pour les poids lourds : à vérifier.
+- roles.maintenance_preventive_corrective (calibre) : Plan à 5 joueurs : préventif (action preventif) au rôle technicien_methodes, ordre des réparations (priorite_reparation) au rôle chef_equipe_maintenance. Choix de jeu, non sourcé : il faut un 5e rôle et la maintenance est le seul module à deux actions qui reste. Le ROME ne fait pas cette répartition : la fiche I1326 (Responsable d'équipe maintenance) « Planifie les interventions de maintenance préventive et corrective » (définition, ROME, version 62, lu le 27/11/2026) ; la fiche H1404, qui contient l'appellation du préparateur méthodes en maintenance, ne parle pas du préventif. Les deux types de maintenance sont sourcés : wikipedia-en-maintenance l.25-26 (« checked and serviced in a planned manner » ; « repaired or replaced after wear, malfunction or break down »). Pièces de rechange (pieces_rechange, 27/11/2026) au même rôle chef_equipe_maintenance, sourcé : fiche rome-metiers-roles-usine l.31, savoir-faire de la fiche I1326 « Gérer les stocks de pièces de rechange » (OGR 483226). Aux plans à 1 et 2 joueurs, l'action suit les autres actions de maintenance (responsable_usine, responsable_atelier) ; à 3 et 4, responsable_maintenance tient tout le module.
+- stock_mp.capacite_palettes (exemple) : Cahier §3.2 : racks de 24 emplacements. Commun à toutes les matières. Mesure du 27/11/2026 (étape 7 T4b) : à 3 matières, le pilote commande des camions de 6 palettes dans l'ordre c1, c2, c3 ; le point de commande vaut 7 palettes par matière ((3 + 1 + 2) jours x 1,1 palette par jour), les deux premières prennent le magasin et la troisième manque (4 à 16 jours-ligne de rupture en équilibré et en expert). 30 palettes ne tiennent pas dans la zone stock_mp (5 racks et la préparation des kits) : capacité gardée. Règle codée (factory_game, pilote automatique) : camion d'une matière borné à sa part du magasin moins son point de commande, au moins le minimum du fournisseur ; à 1 produit 24 - 12 > 6, camion de 6 inchangé.
+- stock_mp.chariots (exemple) : Cahier §3.2 : chariot de 1 200 kg (batterie : tranche 2).
+- stock_mp.commande_initiale (calibre) : D9 (a), codé (factory_generation._initial_order) et mesuré le 19/11/2026 ; choix de calibrage, non sourcé. Calibrage valable pour le fournisseur standard à la distance proche (délai 3 j), seule permise depuis le 21/11/2026 : en national (4 j), ni cover_extra_days 2, ni deux camions au départ, ni 3,5 j de stock en expert ne gardaient le pilote sous le partiel des ruptures (J02, graines 202 et 5 à 8 : 9 à 11 jours-ligne à 3 lignes). cover_extra_days 2 a été essayé : il supprime les ruptures de semaine 1 en expert, mais donne à l'équilibré (4 j < 3 + 2) une commande qui arrive au jour 4, quand le stock s'épuise, et qui retarde la première commande du pilote (ruptures en équilibré) : 1 gardé. Seulement si mp_stock_days < délai + cover_extra_days (comparaison en jours, sans arrondi) : au départ, une commande `offer` déjà en route de min(fournisseur.camion_palettes, place libre du magasin, ceil(round((délai + cover_extra_days - mp_stock_days) x conso, 2))) palettes, conso = mp_day ÷ unités par palette (toutes lignes, rendement compris), arrivée au jour floor(mp_stock_days), payée à la réception. Découverte (5 j) et équilibré (4 j) : aucune, délai standard 3 + 1 = 4. Expert, J01 (2 000 u./sem., 5 j, 120 u./palette, rendement omis, conso 3,33) : (4 - 2,5) x 3,33 = 5 palettes, arrivée au jour 2 ; le stock reste bas sans rupture certaine.
+- stock_mp.kit_min (calibre) : Cahier sans valeur : prélever la matière d'un lot de 24 et la livrer en tête de ligne. Indicatif ; à 3 lignes, environ 15 kits par jour occupent le chariot 2 h.
+- stock_mp.sortie_fifo (exemple) : Cahier §3.2 : sortie dans l'ordre d'arrivée. Pratique décrite par wikipedia-en-stock-rotation (notion rotation_fifo).
+- stock_mp.stock_initial_jours (calibre) : difficulties.mp_stock_days (5, 4, 2,5 jours de consommation) : au plus 15 palettes à 3 lignes, sous les 24 places.
+- stock_mp.stock_securite_jours (calibre) : Pilote automatique : point de commande = consommation pendant (délai du fournisseur standard + période de révision de 1 jour + ce stock de sécurité). En révision périodique, la couverture vaut délai + période de révision (wikipedia-en-safety-stock, § Inventory policy). Le moteur lit cette valeur (factory.mp_safety_days) : point = délai + 1 + 2 jours. 1 jour jusqu'au 19/11/2026 ; 2 mesurés ce jour-là (standard proche) : en expert à 3 lignes, 0 à 7 jours-ligne sans matière au lieu de 0 à 27 (partie de référence et jeux J01 à J10, graines 5 à 8) ; 1,5 laisse des ruptures en équilibré à une ligne. La formule de la fiche (l. 31, SS = z x racine(E(L) sigma_D² + E(D)² sigma_L²)) donne environ 0,6 jour en expert à 95 % (z = 1,65 ; 393 unités par jour, ± 15 % ; délai 3 jours, en retard d'un jour 13 fois sur 100) : l'écart couvre ce que la formule ignore ici, les palettes en quarantaine, un seul camion par commande livré entre 8 h et 10 h, après le démarrage des lignes, et les achats bornés par la trésorerie. Choix de calibrage, non sourcé.
+- stock_mp.unites_par_palette (calibre) : themes.*.mp.units_per_pallet (120 à 150) : à 3 lignes, environ 3 palettes consommées par jour, un camion de 6 tous les 2 jours, racks de 24 suffisants ; kits de quelques kilos, palette sous les 1 200 kg du chariot. Indicatif.
+- trajet.chariot_m_min (calibre) : Logistics.forklift_m_per_min : chariot élévateur (kits, palettes PF), vitesse moyenne d'un trajet, démarrage et freinage compris. Règle de jeu, non sourcée : aucune source lue ne chiffre une vitesse de chariot. Fiche circulation-vitesse-chariots-interieur : Code du travail, art. R4323-51 (texte lu sur code.travail.gouv.fr, Légifrance à vérifier), l'employeur « établit des règles de circulation adéquates » ; INRS ED 766 (4e éd., 2019, p. 22, hors corpus) demande de ralentir à l'approche des piétons, sans chiffre. Indicatif, une seule vitesse dedans et dehors (l'annexe 0013 §3 n'en prévoit qu'une).
+- trajet.formules (calibre) : Règle de jeu (annexe 0013 §2 bis, décision 3 ; layout.travel_min, en campus seulement). t = travel_min(a, b, mode) = path_m(a, b) ÷ vitesse du mode ; path_m part du centre de l'aire du département et passe par les portes des pièces et les entrées des bâtiments. Kit (t = stock_mp -> production, chariot) : kit remis à la ligne à 8 + t, chariot occupé 8 + 2t (aller chargé, retour à vide) ; stock_mp.kit_min (8 min) ne compte plus que la préparation. Technicien (t = maintenance -> production, à pied) : aller seul, remplace maintenance.trajet_min. Exemple : racks à 40 m de la production, t = 0,4 min, kit remis à 8,4 min, chariot libre à 8,8 min ; atelier de maintenance à 60 m, 60 / 75 = 0,8 min (3 min fixes dans le hall en U). Simplification du jeu : les trajets ne s'arrêtent pas aux pauses (pilotage.pauses), seule la préparation du kit les saute ; un trajet commencé juste avant une pause s'achève pendant celle-ci (t de l'ordre de la minute dans un campus : cas rare).
+- trajet.manutention_palette_min (calibre) : Logistics.pallet_handling_min (annexe 0013 §2 bis, décision 2 ; condition de l'archétype entrepot), en campus seulement : chaque palette filmée va de l'emballage à l'entrepôt PF par le chariot (partagé avec les kits, une palette en attente servie avant les kits). Avec t = travel_min(emballage, entrepot_pf, chariot) : palette livrée au PF à 1 + t, chariot libre à 1 + 2t après la prise (1 min de prise et dépose, indicatif, non sourcé). Prise seulement si une place PF est libre en comptant les palettes en route (place réservée à la prise) ; l'emballage attend la prise, le stock PF augmente à l'arrivée. Exemple : 35 m, t = 0,35 min, palette livrée à 1,35 min, chariot libre à 1,7 min ; à 3 lignes, jusqu'à 17 palettes par jour, soit 29 min de chariot en plus des 18 kits (environ 160 min) : le chariot reste sous les 480 min de la journée. Simplification du jeu : la prise, la dépose et le trajet d'une palette ne s'arrêtent pas aux pauses (pilotage.pauses).
+- trajet.marche_m_min (calibre) : Logistics.walk_m_per_min : technicien à pied (maintenance -> production). Fiche bohannon-vitesse-de-marche (Bohannon R. W., Age and Ageing 26(1), 1997, p. 15-19, résumé seul lu) : vitesse confortable moyenne de 1,27 m/s (femmes de 70 ans) à 1,46 m/s (hommes de 40 ans), soit 76 à 88 m/min (conversion). 75 m/min, un peu sous le bas de cette plage : choix prudent du jeu (marche d'atelier avec virages, portes et arrêts aux croisements de chariots), non chiffre de la source. Indicatif.
+- zonage.marche_max_maintenance_m (calibre) : Règle de jeu, non sourcée (zoning_rules max_walk_m, layout.path_m) : chemin à pied du centre de la maintenance au centre de la production (pas à chaque machine) d'au plus 150 m, soit 2 min à trajet.marche_m_min (75 m/min), sous les 3 min du cahier (maintenance.trajet_min) : un campus n'allonge pas l'arrêt d'une panne au-delà du jeu de référence. Le trajet reste petit devant le MTTR (30 à 60 min) : la leçon vraie est que la distance pèse surtout sur les kits du chariot, peu sur les pannes.

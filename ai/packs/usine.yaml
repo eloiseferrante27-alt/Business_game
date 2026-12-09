@@ -46,6 +46,9 @@
 #     encours (`loi_de_little`, `point_de_commande`, `stock_de_securite`, `delai_et_fiabilite`).
 #  6. Expliquer pourquoi une usine chargée près de 100 % livre en retard (comprendre) -> charge de la difficulté,
 #     attente des commandes -> notion `charge_et_attente`.
+#  7. Dimensionner le stock de pièces de rechange (appliquer) -> action `pieces_rechange` -> pannes qui ont attendu
+#     une pièce, minutes d'arrêt, coût de possession ; leçon : l'arrêt réel d'une panne (MDT) ajoute au MTTR le
+#     délai d'une pièce absente (values maintenance.pieces.*, notions `disponibilite`, `stock_de_securite`).
 #
 # Hors corpus, donc non présenté comme notion : temps d'un lot = premier produit + (n - 1) x cycle du goulot
 # (formule du cahier, affichée comme `exemple` au débrief) ; loi de Weibull (fiche nist-sematech-weibull depuis le
@@ -292,10 +295,20 @@ zoning_rules:
     provenance: {status: calibre, note: "Voir values zonage.marche_max_maintenance_m."}
 
 # Ambiances (clé du contrat depuis T2 : annexe 0013 §1 GameParams.ambiance, §2 et §2 bis décision 1) : décor seul,
-# aucun calcul. styles = matériaux de façade permis (variante style de prop_wall_panel). palette, season et vegetation
-# limitées à reference, ete et normale (aspect actuel) tant que Godot n'en rend pas d'autre.
+# aucun calcul. styles = matériaux de façade permis (variante style de prop_wall_panel). palette = couleurs des sols,
+# façades, clôtures, portes et routes (spec.PALETTES, rendues par la maquette) ; season et vegetation limitées à ete
+# et normale tant que Godot n'en rend pas d'autre. La première est l'ambiance par défaut.
 ambiances:
   zone_industrielle: {label: Zone industrielle, palette: reference, season: ete, vegetation: normale, styles: [bardage, brique]}
+  usine_moderne: {label: Usine moderne, palette: moderne, season: ete, vegetation: normale, styles: [bardage]}
+  site_classique: {label: Site industriel classique, palette: classique, season: ete, vegetation: normale, styles: [brique]}
+  epure: {label: Style épuré, palette: epure, season: ete, vegetation: normale, styles: [bardage]}
+
+# Connexions entre départements (layout.connections), en plus du flux marche_en_avant (logistique) et des trajets à pied
+# de layout.TIMED_LINKS : une porte de chaque côté, un trajet praticable par les routes et les allées du campus.
+circulation:
+  logistic: [[quai, reception]]               # le camion déchargé au quai passe en réception
+  pedestrian: [[pilotage, production], [pilotage, quai]]  # tournée du pilotage : lignes et quai (bureaux loin du quai, apart)
 
 clock:
   days_per_turn: 5
@@ -306,13 +319,14 @@ clock:
 
 limits:                  # [min, max, défaut], format de `ranges` (annexe §1, 29/10) ; défauts = jeu de référence
   weeks: [4, 12, 6]
-  products: [1, 1, 1]    # bloqué à 1 jusqu'à T4b (moteur mono-produit) ; cible [1, 3, 1], values limites.produits
+  products: [1, 3, 1]    # ouvert en T4b (étape 7, 27/11) ; values limites.produits
   suppliers: [3, 8, 3]   # values limites.fournisseurs
-  clients: [1, 1, 1]     # bloqué à 1 jusqu'à T4b (moteur mono-client) ; cible [1, 4, 1], values limites.clients
+  clients: [1, 4, 1]     # ouvert en T4b (étape 7, 27/11) ; au moins un client par produit ; values limites.clients
   buildings: [1, 3, 1]   # values limites.batiments ; 1 = hall en U du jeu de référence, 2 ou 3 = campus
 
 params:
   - {id: lines, label: Lignes de production, type: int, min: 1, max: 3, default: 2}
+  - {id: monde_dense, label: Monde industriel dense, type: int, min: 0, max: 1, default: 0}
 
 # Facteurs appliqués aux valeurs de référence (machine_types, fournisseur standard). Tous `calibre` : voir
 # machine.facteur_mtbf, qualite.facteur_defauts, client.charge, client.delai_promis_jours, client.variabilite,
@@ -432,7 +446,7 @@ criteria:
     margin_lines: 2
     status: calibre
     note: >-
-      Compte attendu de moteur-jeu : somme de history[].stockouts sur toute la partie (jours-ligne arrêtés faute de
+      Compte du moteur (factory_game, bilan) : somme de history[].stockouts sur toute la partie (jours-ligne arrêtés faute de
       matière), et non plus la dernière semaine ; non atteint si aucun produit n'est sorti de la partie (good_share
       None chaque semaine), sinon le joueur passif, qui n'a jamais lancé d'OF, l'atteindrait. Partiel : 2 jours-ligne
       (un jour sur les deux lignes), 6 en expert, pour 2 lignes. Calibrage valable pour le fournisseur standard à la
@@ -449,6 +463,40 @@ criteria:
     note: >-
       Lu par generation.apply_rules : partiel = initial_cash + partial_share x gain du pilote, soit finir sans perdre
       d'argent ; sans partiel si le gain est nul. Pilote : 96 802 à 206 146 € pour des cibles de 66 000 à 154 200 € ; passif : sous la trésorerie de départ.
+      Ces bornes datent d'avant pieces_rechange (à remesurer). Voulu : cash_final = départ + cash_share x gain du
+      pilote (generation.py), donc tout coût nouveau du pilote (pièces, possession) déplace la cible, le critère et
+      le texte de game_rules.objectifs ; 6 références sur 12 changées le 28/11/2026, attendu. Le recomplètement des
+      pièces est corrigé depuis (maintenance.pieces.niveau_service) : références régénérées le 28/11 après ce correctif.
+  # D17 (audit T0, docs/audits/liste-a-signer.md), lu par generation.apply_rules (BREAKDOWNS_MIN = 3).
+  breakdowns_avoided:
+    label: Pannes évitées au goulot
+    op: ">="
+    target: 50
+    unit: "%"
+    margin: {decouverte: 40, equilibre: 40, expert: 40}
+    applies_when: >-
+      module maintenance joué, goulot à usure (weibull_shape > 1) et au moins 4 pannes attendues au goulot sans
+      préventif dans la partie du pilote automatique
+    rule: "Pannes évitées au goulot : part des pannes attendues d'après le MTBF que l'entretien préventif a évitées ; objectif d'au moins {breakdowns_avoided:g} %."
+    status: calibre
+    note: >-
+      Valeur = (attendues - observées) ÷ attendues x 100, bornée à [0, 100], sur toute la partie et tous les goulots
+      à usure : attendues = heures de marche du goulot ÷ (MTBF x mtbf_factor), observées = pannes du goulot (calcul
+      du bilan, factory_game._wear et bottleneck_wear). Source de la formule : MTBF = temps de marche ÷ nombre de
+      pannes (wikipedia-en-mean-time-between-failures l.14) ; à forme > 1, le taux de panne croît avec l'âge
+      (nist-sematech-weibull l.76-78) et le préventif a un effet ; à forme 1 (taux constant), aucun critère. Cible
+      50 % et partiel 10 % (marge 40) : calibrés le 07/12/2026, non sourcés. Le pilote fait déjà le préventif
+      maximal (un par semaine sur chaque goulot, mode « goulot ») : son écart vient du hasard des pannes, environ
+      racine(attendues) pannes, soit 40 points à 6 attendues (même ordre que le seuil 2 x racine(attendues) de
+      bottleneck_wear). Mesure, graines 1 à 36, 1 et 3 produits (expert : forme 1, critère absent) : pilote 66 à
+      100 % en découverte, 12 à 100 % en équilibré (78 % des parties au moins 50 %) ; même pilote sans préventif :
+      0 à 51 % (2 % des parties au moins 50 %). Avec l'ancien partiel de 25 %, 4 parties sur 72 en équilibré
+      (dont la graine 5 à un produit, 19,4 %) devenaient injouables. Seuil de 4 pannes attendues : au-dessous, une
+      panne de plus ou de moins déplace la valeur de plus de 25 points. Goulot sans
+      marche dans la partie jouée (aucune panne attendue) : non atteint, comme le critère des ruptures. J04, graine
+      404 : (11,7 - 1) ÷ 11,7 = 91 % au pilote ; joueur passif (aucun OF, goulot à l'arrêt) : non atteint, graines
+      5 à 8, 3 difficultés, 1 et 3 produits. Refus : si le joueur passif atteint tous les critères, celui-ci compris, la génération refuse le jeu
+      (playable faux) au lieu d'avertir (generation.autopilot_check, PASSIVE_WINS_WARNING).
 
 # Règles à cocher (annexe 0010 §6), gabarits lus par generation.apply_rules (clés : weeks, company, otif, trs,
 # stockouts, cash_final, initial_cash). Seulement des mécaniques que le moteur applique ; la règle d'annulation de
@@ -473,8 +521,8 @@ game_rules:
   - id: pilote_automatique
     text: "Un module sans joueur est tenu par le pilote automatique : point de commande, lancement d'OF par campagne, préventif sur le goulot."
 
-# Alertes de l'usine (annexe 0010 §2), lues par factory_game._alerts (une alerte absente d'ici n'est pas émise),
-# sauf cash_negative et event, encore écrites en dur par engine.common_alerts (annexe 0010 §12, moteur-jeu). Seuils
+# Alertes de l'usine (annexe 0010 §2), lues par factory_game._alerts (une alerte absente d'ici n'est pas émise) ;
+# cash_negative et event sont lues par engine.common_alerts (gabarit par défaut si le pack ne les déclare pas). Seuils
 # et textes ne prennent que des faits calculés par le moteur ({clés} = champs de la vue) ; 120 caractères au plus
 # après substitution. Pas d'alerte d'usure : aucun seuil sourcé.
 alerts:
@@ -513,6 +561,18 @@ alerts:
     action: {action_id: priorite_reparation, values: {ordre: goulot}, unless: "priorité déjà au goulot"}
     status: source
     citation: "Notion goulot (fiche wikipedia-fr-theorie-des-contraintes) : chaque heure perdue par la contrainte est perdue pour la ligne."
+  - id: spare_missing
+    level: critical
+    department_id: maintenance
+    module_id: maintenance
+    when: "machine en panne qui attend la livraison de sa pièce (factory_game._waiting_spares : {machine}, {day})"
+    text: "{machine} attend sa pièce de rechange, livrée {day} à 8 h."
+    action: {action_id: pieces_rechange, values: {cible: toutes, pieces: "stock visé du type + 1"},
+             unless: "stock visé du type déjà à 6, le maximum de l'action"}
+    status: source
+    citation: >-
+      Fiche wikipedia-en-mean-time-between-failures l.25 : l'arrêt moyen (MDT) inclut « waiting for components to
+      arrive », en plus du MTTR. Critique même hors goulot : la machine reste arrêtée jusqu'à la livraison.
   - id: trs_low
     level: warning
     department_id: production
@@ -579,7 +639,18 @@ values:
   reception.quais: {value: 1, unit: camion à la fois, status: exemple, note: "Cahier §3.1 : un quai partagé avec l'expédition (décision de l'utilisateur du 28/10/2026)."}
 
   # --- Stock MP (cahier §3.2) ----------------------------------------------------------------------------
-  stock_mp.capacite_palettes: {value: 24, unit: palette, status: exemple, note: "Cahier §3.2 : racks de 24 emplacements."}
+  stock_mp.capacite_palettes:
+    value: 24
+    unit: palette
+    status: exemple
+    note: >-
+      Cahier §3.2 : racks de 24 emplacements. Commun à toutes les matières. Mesure du 27/11/2026 (étape 7 T4b) : à
+      3 matières, le pilote commande des camions de 6 palettes dans l'ordre c1, c2, c3 ; le point de commande vaut
+      7 palettes par matière ((3 + 1 + 2) jours x 1,1 palette par jour), les deux premières prennent le magasin et la
+      troisième manque (4 à 16 jours-ligne de rupture en équilibré et en expert). 30 palettes ne tiennent pas dans la
+      zone stock_mp (5 racks et la préparation des kits) : capacité gardée. Règle codée (factory_game, pilote
+      automatique) : camion d'une matière borné à sa part du magasin moins son point de commande, au moins le minimum
+      du fournisseur ; à 1 produit 24 - 12 > 6, camion de 6 inchangé.
   stock_mp.chariots: {value: 1, unit: chariot, status: exemple, note: "Cahier §3.2 : chariot de 1 200 kg (batterie : tranche 2)."}
   stock_mp.kit_min: {value: 8, unit: min par kit, status: calibre, note: "Cahier sans valeur : prélever la matière d'un lot de 24 et la livrer en tête de ligne. Indicatif ; à 3 lignes, environ 15 kits par jour occupent le chariot 2 h."}
   stock_mp.sortie_fifo: {value: FIFO, status: exemple, note: "Cahier §3.2 : sortie dans l'ordre d'arrivée. Pratique décrite par wikipedia-en-stock-rotation (notion rotation_fifo)."}
@@ -678,7 +749,18 @@ values:
   emballage.filmage_min_palette: {value: 5, unit: min, status: exemple, note: "Cahier §3.5."}
 
   # --- Entrepôt PF (cahier §4) ---------------------------------------------------------------------------
-  entrepot_pf.capacite_palettes: {value: 20, unit: palette, status: exemple, note: "Cahier §4 : 480 produits, environ 2 jours de demande à 2 lignes."}
+  entrepot_pf.capacite_palettes:
+    value: 20
+    unit: palette
+    status: exemple
+    note: >-
+      Cahier §4 : 480 produits, environ 2 jours de demande à 2 lignes (entrepot_pf.lignes_cahier). Mesure du
+      27/11/2026 (étape 7 T4b) : à 3 produits et 3 lignes, 20 palettes tiennent 1,4 jour de demande et chaque produit
+      y garde sa palette entamée ; l'entrepôt plein bloque l'emballage jusqu'au camion du client (OTIF du pilote 25 à
+      79 % en expert). À 30 palettes (même couverture en jours, loi de Little, wikipedia-en-little-s-law : stock =
+      débit x temps de séjour), OTIF 97 à 100 %. Règle codée (factory_generation) : capacité =
+      20 x max(lignes, 2) / 2, soit 20 à 1 et 2 lignes (référence inchangée), 30 à 3 lignes.
+  entrepot_pf.lignes_cahier: {value: 2, unit: ligne, status: exemple, note: "Cahier §4 : l'entrepôt de 20 palettes sert l'usine du cahier à 2 lignes. Base de la règle de capacité ci-dessus (entrepot_pf.capacite_palettes), à lire par factory_generation."}
   entrepot_pf.chargement_min_palette: {value: 2, unit: min par palette, status: exemple, note: "Cahier §4."}
   entrepot_pf.stock_initial_jours: {status: calibre, note: "difficulties.pf_stock_days (1,2 ; 1 ; 0,5 jour de demande), toujours sous les 20 palettes."}
 
@@ -728,7 +810,105 @@ values:
       du 21/11/2026 (J04, 3 lignes, sans aléas, graines 5 à 8 ; préventif du goulot contre aucun ; Δ trésorerie
       moyen) : forme 2 au MTBF du jeu +262 € (-425 à +1 225, neutre au bruit près) ; forme 2 au MTBF x 0,4 +451 € ;
       forme 3 +265 € ; forme 1 -3 038 € (le préventif n'évite rien). 0 € : -1 238 € même en usure ; 150 € : -112 € à
-      x 1 mais -137 € à x 0,4 (le préventif ne paie jamais) : 200 retenu.
+      x 1 mais -137 € à x 0,4 (le préventif ne paie jamais) : 200 retenu. Depuis pieces_rechange (27/11/2026), ces
+      200 € comprennent la pièce de rechange de la panne (maintenance.pieces.prix, 150 €, payée à sa commande) : la
+      génération écrit damage_per_failure = 200 - 150 = 50 € de dégâts hors pièce ; le coût total d'une panne ne
+      change pas.
+  maintenance.pieces.regle:
+    status: source
+    source: wikipedia-en-mean-time-to-repair
+    note: >-
+      Le MTTR exclut le délai d'une pièce absente (l.6 : « does not include lead time for parts not readily
+      available or other Administrative or Logistic Downtime ») ; l'arrêt moyen (MDT) l'inclut
+      (wikipedia-en-mean-time-between-failures l.25 : « waiting for components to arrive ») ; la disponibilité
+      opérationnelle dépend de la quantité et de la proximité des pièces (wikipedia-en-availability l.63). Règle du
+      jeu (action pieces_rechange) : quand le technicien arrive à la machine, une pièce du type de la machine en
+      stock -> réparation de MTTR ; sinon la machine reste en panne jusqu'à la livraison de la pièce
+      (maintenance.pieces.delai_jours), le technicien repart puis revient (trajet + MTTR). Chaque pièce utilisée est
+      recommandée (recomplètement pièce pour pièce). Métier : ROME I1326 « Gérer les stocks de pièces de rechange »
+      (rome-metiers-roles-usine l.31).
+  maintenance.pieces.par_panne:
+    value: 1
+    unit: pièce par panne
+    status: calibre
+    note: >-
+      Simplification du jeu, non sourcée : chaque réparation consomme une pièce (un kit : roulement, capteur,
+      électrovanne...) du type de la machine ; dans la réalité, certaines pannes (bourrage, déréglage) n'en
+      demandent aucune. Les machines d'un même type (machines[].type) partagent leurs pièces, sur toutes les lignes.
+  maintenance.pieces.delai_jours:
+    value: 1
+    unit: jour ouvré
+    status: calibre
+    source: trumpf-pieces-detachees-expedition-jour-meme
+    note: >-
+      Pièce commandée (après une panne sans pièce, au recomplètement ou à une hausse du stock) livrée à l'ouverture
+      du jour ouvré suivant, 8 h. Ordre de grandeur (fiche trumpf-pieces-detachees-expedition-jour-meme) : l.8
+      « 85 % des commandes quittent l'atelier le jour même par camion » ; l.11, les clients internationaux reçoivent
+      leur commande « en deux jours environ ». Calibré, non sourcé : la page ne donne aucun délai pour la France
+      (l.17) ; J+1 est une déduction (expédition le jour même, transport national plus court que l'international),
+      à vérifier ; une seule entreprise, chiffres non audités (l.15-16). Une pièce spécifique fabriquée à la
+      demande prend souvent plus longtemps (non modélisé).
+  maintenance.pieces.prix:
+    value: 150
+    unit: € par pièce
+    status: calibre
+    note: >-
+      Kit de pièces d'usure d'une panne, ordre de grandeur indicatif, non sourcé (à vérifier). Borné par les 200 € de
+      maintenance.cout_degats_panne, qui comptaient déjà les pièces cassées : 150 € de pièce, facturés à
+      l'expédition (le jour de la commande), et 50 € de dégâts hors pièce à la réparation. Au pilote automatique,
+      chaque pièce utilisée est recommandée à l'instant où elle sort du stock : le coût d'une panne et la trésorerie
+      ne changent que du coût de possession (maintenance.pieces.possession).
+  maintenance.pieces.niveau_service:
+    value: 0.99
+    unit: probabilité de ne pas manquer de pièce pendant le délai
+    status: calibre
+    source: wikipedia-en-service-level
+    note: >-
+      Niveau de service alpha du stock de pièces du pilote automatique (maintenance.pieces.stock_pilote) :
+      probabilité que la demande pendant le délai soit servie par le stock en main, sans attente
+      (wikipedia-en-service-level l.20). Le stock qui le garantit = consommation pendant le délai + stock de
+      sécurité, la consommation suivant une loi de Poisson (wikipedia-en-reorder-point l.13 et l.36). Le seuil de
+      99 % est un choix de calibrage, non sourcé : le pilote ne manque presque jamais de pièce, et le stock reste
+      petit (8 à 16 pièces en tout). Strictement entre 0 et 1 (contrat Factory.spares.service_level).
+      Ce 99 % est un alpha par période (l.21) : un type de machine sur 100 jours connaît au plus un jour où une
+      panne attend. La part des pannes qui attendent est un niveau bêta (l.26), autre mesure : les jours sans
+      panne comptent dans l'alpha, pas dans le bêta. Maintenu à 0,99 le 28/11/2026 : un stock dimensionné pour
+      que la panne reste un fait de MTTR, coût de possession faible (maintenance.pieces.possession) ; le joueur
+      apprend le nombre et la cible (goulot ou toutes), le pilote reste la référence honnête. Mesures du 28/11/2026
+      (moteur-jeu, pilote, 36 parties : 2 secteurs, 1 et 3 produits, 3 difficultés, graines 1 à 3). Avant le
+      correctif : 24 pannes sur 570 ont attendu une pièce (4,2 %), car la pièce n'était pas recommandée à sa sortie
+      du stock (contraire à maintenance.pieces.regle). Après le correctif (factory._take_spare recommande la pièce
+      dès qu'elle est utilisée, testé) : 0 panne sur 574 a attendu ; les 36 parties sont jouables.
+  maintenance.pieces.possession:
+    status: source
+    source: wikipedia-fr-stock
+    note: >-
+      Coût de possession = coût de stockage unitaire x quantité moyenne stockée (l.116) ; la valeur du stock pèse
+      sur la trésorerie (l.112). Par semaine : pilotage.taux_possession_semaine (0,0048, soit 25 % par an, calibre)
+      x maintenance.pieces.prix x pièces en stock en moyenne sur la semaine (moyenne pondérée par le temps simulé ;
+      pièces en route exclues). Exemple : 11 pièces à 150 € (équilibré, 2 lignes) = 1 650 € de stock, 7,92 € par
+      semaine. Faible devant une panne du goulot qui attend sa pièce une demi-journée (environ 80 produits à 20 par
+      heure) : garder les pièces des machines critiques paie presque toujours ; la décision porte sur le nombre.
+  maintenance.pieces.stock_pilote:
+    status: source
+    source: wikipedia-en-reorder-point
+    note: >-
+      Stock de départ et cible du pilote automatique, par type de machine, fixes pour la partie : S = plus petit
+      entier >= 1 tel que P(N >= S) <= 1 - maintenance.pieces.niveau_service (1 %), N suivant une loi de
+      Poisson de moyenne m = pannes attendues pendant le délai = maintenance.pieces.delai_jours x somme, sur les
+      machines du type, de (minutes de la journée hors pauses / 60) / MTBF de la machine (440 / 60 = 7,33 h :
+      borne haute, la machine marcherait tout le temps ouvert). Fiche l.13 : point de commande = consommation
+      pendant le délai + stock de sécurité ; l.36 : consommation supposée suivre une loi de Poisson. 99 % : niveau
+      de service alpha (maintenance.pieces.niveau_service), choix de calibrage pour que le pilote ne manque
+      presque jamais de pièce : au plus 1 % de risque par type et par jour (l'estimation du 27/11, « moins d'une
+      panne sur 1 000 », confondait alpha et part des pannes ; mesures avant et après correctif : niveau_service).
+      Stock de départ = S, gratuit (décision du 28/11/2026) : dotation de départ, comme les stocks de départ de
+      matières et de produits finis (components[].initial_stock, products[].initial_stock), comptée dans l'actif de
+      départ et non dans la trésorerie ; le coût de possession court dès la semaine 1. Le payer ne changerait que la trésorerie de départ (11 pièces à 150 € =
+      1 650 € en équilibré, 2 lignes), puis l'objectif de trésorerie, calé sur le pilote, suivrait.
+      Résultat (S par type m1, m2, m3, m4) : découverte 1 ligne 2, 2, 2, 2 ; équilibré 2 lignes 3, 3, 3, 2 ; expert
+      3 lignes 5, 4, 4, 3 ; 8 à 16 pièces en tout. Exemple : équilibré, 2 lignes, m1 (MTBF 40 h) : m = 2 x 7,33 / 40
+      = 0,37 ; P(N >= 2) = 5,3 %, P(N >= 3) = 0,6 % : S = 3.
 
   # --- Pilotage (cahier §3.7) ----------------------------------------------------------------------------
   pilotage.journee_min: {value: 480, unit: min, status: exemple, note: "Cahier §3.7 : journée de 8 h simulées."}
@@ -796,6 +976,59 @@ values:
   pilotage.effets_aleas: {status: calibre, note: "Ampleur des effets des aléas (events) : indicative, non sourcée."}
   interface.seuils_attention: {status: calibre, note: "panels[].columns[].warn : OTIF 90 pour 95 (5 points sous la cible, écart de l'exemple de l'annexe 0008 §2) ; TRS 73 pour 80 depuis le 19/11/2026 (7 points : seuil d'une semaine, sous la zone partielle 75-80 de la moyenne, voir l'alerte trs_low). Marge de 5 points de criteria = bas de la zone partielle ; n'entre dans aucun calcul de la simulation."}
 
+  # --- Rôles de jeu (annexe 0013 §3 ter, sections `roles` et `role_plans`) -----------------------------------
+  roles.organisation_par_fonctions:
+    status: source
+    source: wikipedia-fr-gestion-de-la-production
+    note: >-
+      Plans à 2 et 4 joueurs. Fiche l.119 : « L'ordonnancement se charge de lancer les ordres de fabrication ou
+      d'achat [...] auprès du service concerné » : OF et commandes de MP sont deux sorties d'une même fonction flux
+      (plan à 2), passées à deux services distincts, ordonnancement et achats (plan à 4) ; l.74 : « Planning et
+      ordonnancement établissent les programmes de fabrication ». Atelier = production + maintenance (plan à 2) :
+      la fiche ROME H2507 (production) cite aussi « Planifier des interventions de maintenance »
+      (roles.intitules_rome) ; à 1 joueur, un·e directeur·rice tient tout.
+      Intitulés montrés au joueur : roles.intitules_rome.
+  roles.maintenance_preventive_corrective:
+    status: calibre
+    note: >-
+      Plan à 5 joueurs : préventif (action preventif) au rôle technicien_methodes, ordre des réparations
+      (priorite_reparation) au rôle chef_equipe_maintenance. Choix de jeu, non sourcé : il faut un 5e rôle et la
+      maintenance est le seul module à deux actions qui reste. Le ROME ne fait pas cette répartition : la fiche I1326
+      (Responsable d'équipe maintenance) « Planifie les interventions de maintenance préventive et corrective »
+      (définition, ROME, version 62, lu le 27/11/2026) ; la fiche H1404, qui contient l'appellation du préparateur méthodes
+      en maintenance, ne parle pas du préventif. Les deux types de maintenance sont sourcés : wikipedia-en-maintenance
+      l.25-26 (« checked and serviced in a planned manner » ; « repaired or replaced after wear, malfunction or break
+      down »). Pièces de rechange (pieces_rechange, 27/11/2026) au même rôle chef_equipe_maintenance, sourcé :
+      fiche rome-metiers-roles-usine l.31, savoir-faire de la fiche I1326 « Gérer les stocks de pièces de rechange »
+      (OGR 483226). Aux plans à 1 et 2 joueurs, l'action suit les autres actions de maintenance (responsable_usine,
+      responsable_atelier) ; à 3 et 4, responsable_maintenance tient tout le module.
+  roles.intitules_rome:
+    status: source
+    source: rome-metiers-roles-usine
+    note: >-
+      Fiche rome-metiers-roles-usine l.10-21 (tableau rôle, code ROME, appellation, OGR), l.25 (mission I1326) et
+      l.26 (H2507) ; l.30 : le référentiel des appellations range 12139, 12185, 18813 et 14436 sous H2502 et 12418 sous I1304, les
+      fiches métier sous H2507, H2510 et I1326 (code des fiches retenu) ; l.4 : licence ouverte non confirmée.
+      Intitulés des 10 rôles = appellations du ROME de France Travail, version 62 (26M10, publiée le 19/10/2026),
+      lues le 27/11/2026 dans l'open data
+      (https://api.francetravail.fr/api-nomenclatureemploi/v1/open-data/json et l'arborescence principale
+      261014-rome_arboprincipale-octobre-2026.xlsx, jeu data.gouv.fr « Répertoire Opérationnel des Métiers et des
+      Emplois (ROME) ») ; fiche en ligne : https://candidat.francetravail.fr/metierscope/fiche-metier/<code>. Forme
+      « ·e » du pack = forme « masculin / féminin » du ROME. Rôle : code, appellation exacte (code OGR) :
+      responsable_usine H2510 « Directeur / Directrice d'unité de production » (14436) ; responsable_flux H1403
+      « Gestionnaire de flux de production » (15331 ; définition : « planifie et gère les flux d'approvisionnement
+      et les délais de fabrication ») ; responsable_atelier H2507 « Chef / Cheffe de fabrication » (12139 ; la fiche
+      cite « Planifier des interventions de maintenance » et « Maintenance préventive et corrective », fiche du
+      corpus l.26, hors cœur de métier) ;
+      responsable_production H2507 « Responsable de production » (18813) ; chef_de_ligne H2507 « Chef / Cheffe de
+      ligne de production » (12185) ; responsable_maintenance I1102 « Responsable de maintenance industrielle »
+      (18789) ; acheteur M1101 « Acheteur approvisionneur / Acheteuse approvisionneuse » (10242) ; ordonnanceur
+      H1403 « Gestionnaire d'ordonnancement » (15360) ; technicien_methodes H1404 « Préparateur / Préparatrice
+      méthodes de travaux en maintenance industrielle » (18033) ; chef_equipe_maintenance I1326 « Chef / Cheffe
+      d'équipe de maintenance industrielle » (12418). Remplacés le 27/11 faute d'appellation ROME : Responsable
+      d'usine, Responsable des flux, Responsable d'atelier, Ordonnanceur·se, Technicien·ne méthodes maintenance,
+      Chef·fe de ligne, Responsable maintenance.
+
   # --- Réseau logistique (ADR 0009, section `network`) ----------------------------------------------------
   # Délai de transport = préparation + arrondi au-dessus (km / vitesse / heures de conduite par jour), borné 1 à 8 :
   # dérivation du jeu, pas une citation. Classes par défaut : rapide 0 + 1 = 1 j, standard 2 + 1 = 3 j, économique
@@ -826,9 +1059,12 @@ values:
     note: >-
       limits.products [1, 3, 1], règle de jeu, non sourcée. Défaut 1 = jeu de référence. Maximum 3 et non 4 (annexe 0013
       §1) : chaque produit a au moins sa ligne (Line.product_id, annexe §3) et la zone production tient 3 lignes au plus
-      (block_types.ligne, params.lines). Produits pris dans themes.<secteur>.products (4 par secteur). Aujourd'hui
-      [1, 1, 1] : le moteur ne joue qu'un produit (sinon erreur 500) ; la cible [1, 3, 1] revient avec la tranche T4b
-      (annexe 0013 § 3 bis).
+      (block_types.ligne, params.lines). Produits pris dans themes.<secteur>.products (4 par secteur), produit
+      k = products[(i + k - 1) mod 4] (annexe 0013 § 3 bis, complément 8) ; une MP et un composant c<k> par
+      produit ; vue par produit : panneau par_produit (factory.by_product). Ouvert à l'étape 7 du plan T4b
+      (27/11/2026). À 3 produits (3 lignes), magasin MP et entrepôt PF du cahier (24 et 20 palettes, dimensionnés
+      pour 2 lignes) bloquent le pilote en équilibré et en expert : voir entrepot_pf.capacite_palettes et
+      stock_mp.capacite_palettes (calibrages codés).
   limites.fournisseurs:
     status: calibre
     note: >-
@@ -840,9 +1076,10 @@ values:
     status: calibre
     note: >-
       limits.clients [1, 4, 1], règle de jeu, non sourcée. 1 = jeu de référence (themes.<secteur>.client) ; au-delà,
-      themes.<secteur>.extra_clients dans l'ordre (client.supplementaires) ; 4 = plafond de Factory.clients. Aujourd'hui
-      [1, 1, 1] : le moteur ne joue qu'un client (sinon erreur 500) ; la cible [1, 4, 1] revient avec la tranche T4b
-      (annexe 0013 § 3 bis).
+      themes.<secteur>.extra_clients dans l'ordre (client.supplementaires) ; 4 = plafond de Factory.clients. Au moins un
+      client par produit (clients >= produits, GameParams, annexe 0013 § 3 bis, complément 11) ; demande d'un produit
+      répartie entre ses clients (client.partage_demande) ; le PNJ du département client ne parle que du client c1.
+      Ouvert à l'étape 7 du plan T4b (27/11/2026) ; quai unique mesuré à 4 clients (client.partage_demande).
   fournisseur.supplementaires:
     status: calibre
     note: >-
@@ -858,9 +1095,31 @@ values:
     status: calibre
     note: >-
       Règle de jeu, non sourcée. Client k (1 à 4) achète le produit k modulo le nombre de produits (chaque produit a
-      au moins un client : il faut clients >= produits) ; la demande d'un produit (client.charge) est partagée à parts
-      égales entre ses clients, une commande par client et par jour (client.orders_per_day), même fenêtre
-      d'enlèvement (client.pickup_window_min), site cloné de network.sites.client (proche). Aucun nombre nouveau.
+      au moins un client : il faut clients >= produits) ; la demande d'un produit (client.charge) est partagée entre ses
+      clients (client.partage_demande), une commande par client et par jour (client.orders_per_day), même fenêtre
+      d'enlèvement (client.pickup_window_min), site cloné de network.sites.client en client_b, _c, _d (proche). Ids
+      c1 à c4 ; une commande porte client_id et product_id, le camion d'un client n'emporte que le PF de son produit
+      (annexe 0013 § 3 bis, compléments 7 et 10). Aucun nombre nouveau.
+  client.partage_demande:
+    value: parts_egales
+    unit: répartition de la demande d'un produit entre ses clients
+    status: calibre
+    note: >-
+      Règle de jeu, non sourcée (annexe 0013 § 3 bis, complément 7) : la demande d d'un produit (client.charge) est
+      répartie entre ses n clients, d // n chacun et 1 de plus pour les d % n premiers ; la somme reste d, donc la
+      charge calibrée et le jeu de référence (n = 1) ne changent pas. Exemple : 225 produits par jour pour 2 clients,
+      113 et 112. Simplification assumée : la demande réelle est concentrée sur peu de clients
+      (wikipedia-fr-principe-de-pareto l.28 : environ 80 % du CA par 20 % des clients, observation empirique, non
+      loi) ; des parts égales gardent chaque client lisible et l'OTIF de chacun comparable. Créneau : chaque client
+      garde client.pickup_window_min (14 h - 15 h 30 ; extra_clients ne porte que des noms, aucun créneau propre).
+      Conflit au quai unique : 2 min par palette (entrepot_pf.chargement_min_palette) ; à 3 lignes en expert,
+      environ 360 produits par jour (estimation : 225 du jeu de référence à 0,85 et 2 lignes, porté à 3 lignes et
+      0,92), soit 15 à 20 palettes (± 15 % de variabilité, palette entamée par client), 30 à 40 min de quai
+      pour 90 min de fenêtre : une file de camions est possible mais finit avant 16 h tant que les arrivées
+      s'étalent. Mesuré le 27/11/2026 (étape 7 T4b, 3 produits, 4 clients, expert, 3 bâtiments, graines 1 à 3, deux
+      secteurs, pilote et joueur passif) : environ 35 min de chargement par jour (8,6 min par camion, 24 au plus),
+      attente au quai 1,8 min en moyenne, 22 au plus, dernier camion parti à 15 h 48, aucun après 16 h, aucun camion
+      MP dans la fenêtre : le quai ne déborde pas, un seul créneau gardé pour tous les clients.
   machine.types_par_operation:
     status: calibre
     note: >-
@@ -942,7 +1201,9 @@ values:
       8 + t, chariot occupé 8 + 2t (aller chargé, retour à vide) ; stock_mp.kit_min (8 min) ne compte plus que la
       préparation. Technicien (t = maintenance -> production, à pied) : aller seul, remplace maintenance.trajet_min.
       Exemple : racks à 40 m de la production, t = 0,4 min, kit remis à 8,4 min, chariot libre à 8,8 min ; atelier
-      de maintenance à 60 m, 60 / 75 = 0,8 min (3 min fixes dans le hall en U).
+      de maintenance à 60 m, 60 / 75 = 0,8 min (3 min fixes dans le hall en U). Simplification du jeu : les trajets
+      ne s'arrêtent pas aux pauses (pilotage.pauses), seule la préparation du kit les saute ; un trajet commencé
+      juste avant une pause s'achève pendant celle-ci (t de l'ordre de la minute dans un campus : cas rare).
   trajet.manutention_palette_min:
     value: 1
     unit: min par palette (prise et dépose)
@@ -955,15 +1216,17 @@ values:
       Prise seulement si une place PF est libre en comptant les palettes en route (place réservée à la prise) ;
       l'emballage attend la prise, le stock PF augmente à l'arrivée. Exemple : 35 m, t = 0,35 min, palette livrée à
       1,35 min, chariot libre à 1,7 min ; à 3 lignes, jusqu'à 17 palettes par jour, soit 29 min de chariot en plus
-      des 18 kits (environ 160 min) : le chariot reste sous les 480 min de la journée.
+      des 18 kits (environ 160 min) : le chariot reste sous les 480 min de la journée. Simplification du jeu : la prise,
+      la dépose et le trajet d'une palette ne s'arrêtent pas aux pauses (pilotage.pauses).
   zonage.marche_max_maintenance_m:
     value: 150
     unit: m de marche
     status: calibre
     note: >-
       Règle de jeu, non sourcée (zoning_rules max_walk_m, layout.path_m) : chemin à pied du centre de la maintenance
-      au centre de la production (pas à chaque machine) d'au plus 150 m, soit 2 min à trajet.marche_m_min (75 m/min), sous les 3 min du cahier (maintenance.trajet_min) :
-      un campus n'allonge pas l'arrêt d'une panne au-delà du jeu de référence. Le trajet reste petit devant le MTTR
+      au centre de la production (pas à chaque machine) d'au plus 150 m, soit 2 min à trajet.marche_m_min (75 m/min),
+      sous les 3 min du cahier (maintenance.trajet_min) : un campus n'allonge pas l'arrêt d'une panne au-delà du
+      jeu de référence. Le trajet reste petit devant le MTTR
       (30 à 60 min) : la leçon vraie est que la distance pèse surtout sur les kits du chariot, peu sur les pannes.
 
 # Archétypes de machine : les 4 machines de l'exemple du cahier (§5.2). L'opération affichée vient du produit.
@@ -1156,11 +1419,79 @@ themes:
           per_unit: 1
           units_per_pallet: 120
           suppliers: [[Forges de Bourgogne, Dijon], [Aciers de Franche-Comté, Besançon], [Bracket Parts Import, Le Havre]]
+  # Unité de produit = un colis (un cycle machine = un colis) pour garder les ordres de grandeur des autres secteurs ;
+  # MP en lots palettisés (le moteur compte en palettes). `department_labels` : libellés propres au secteur, appliqués
+  # par layout.themed_pack ; un département absent garde le libellé commun.
+  laiterie:
+    label: Produits laitiers
+    description: Une laiterie transforme le lait de coopératives locales en yaourts, fromage blanc, crème et lait UHT pour une enseigne de grande distribution.
+    companies: [Laiterie des Trois Vallées, Crèmerie du Bocage, Fromagerie Coopérative du Plateau]
+    client: Fraîcheur Distribution
+    extra_clients: [Restauration Collective de l'Ouest, Épiceries Fines Réunies, Cash & Frais Grossistes]
+    extra_suppliers:
+      - {name: Coopérative Laitière du Perche, city: Alençon, profile: standard}
+      - {name: Collecte des Prés Salés, city: Avranches, profile: rapide}
+      - {name: Lait Collecte Grand Ouest, city: Rennes, profile: economique}
+      - {name: Coopérative des Monts du Lyonnais, city: Saint-Symphorien-sur-Coise, profile: standard}
+      - {name: Lait des Plaines du Nord, city: Arras, profile: economique}
+    department_labels:
+      fournisseur: Coopérative de collecte du lait
+      reception: Réception du lait
+      stock_mp: Tanks de lait cru
+      production: Salle de fabrication
+      qualite: Laboratoire qualité
+      emballage: Conditionnement
+      entrepot_pf: Chambre froide produits finis
+    products:
+      - name: Yaourt nature, colis de 96 pots
+        category: Ultra-frais
+        price: 28
+        cost: 7
+        operations: [[Standardisation du lait, m1], [Pasteurisation, m2], [Ensemencement et étuvage, m3], [Conditionnement en pots, m4]]
+        mp:
+          name: Lait cru et ferments lactiques
+          cost: 8
+          per_unit: 1
+          units_per_pallet: 120
+          suppliers: [[Coopérative du Bocage Normand, Vire], [Laiterie Collecte de Bretagne, Vitré], [Milk Trade Import, Anvers]]
+      - name: Fromage blanc, carton de 12 seaux
+        category: Ultra-frais
+        price: 30
+        cost: 7
+        operations: [[Standardisation du lait, m1], [Pasteurisation, m2], [Caillage et égouttage, m3], [Lissage et conditionnement, m4]]
+        mp:
+          name: Lait cru et présure
+          cost: 9
+          per_unit: 1
+          units_per_pallet: 120
+          suppliers: [[Coopérative du Bocage Normand, Vire], [Collecte Laitière du Maine, Laval], [Curd Milk Import, Anvers]]
+      - name: Crème fraîche, carton de 24 pots
+        category: Crèmerie
+        price: 36
+        cost: 7.5
+        operations: [[Écrémage, m1], [Pasteurisation de la crème, m2], [Maturation, m3], [Conditionnement en pots, m4]]
+        mp:
+          name: Crème crue
+          cost: 11
+          per_unit: 1
+          units_per_pallet: 120
+          suppliers: [[Crèmerie Coopérative du Bessin, Bayeux], [Collecte Laitière du Maine, Laval], [Cream Trade Import, Rotterdam]]
+      - name: Lait UHT demi-écrémé, carton de 30 briques
+        category: Lait de consommation
+        price: 26
+        cost: 7
+        operations: [[Standardisation du lait, m1], [Homogénéisation, m2], [Stérilisation UHT, m3], [Conditionnement en briques, m4]]
+        mp:
+          name: Lait cru
+          cost: 7
+          per_unit: 1
+          units_per_pallet: 150
+          suppliers: [[Coopérative du Bocage Normand, Vire], [Laiterie Collecte de Bretagne, Vitré], [Raw Milk Import, Anvers]]
 
 # Départements (cahier §1 et image « Chaque département a ses agents ») : 8 dans l'usine, 2 externes, plus le quai
 # partagé, zone sans agent ni poste (annexe §5, 29/10). area = x_min, z_min, x_max, z_max (m).
-# Un agent parlant par département du cahier ; `facts` = clé de engine._FACTS (à
-# écrire par moteur-jeu, étape 6) ; le commentaire « dit » liste les faits attendus, tous calculés par le moteur
+# Un agent parlant par département du cahier ; `facts` = clé de engine._FACTS (étendu
+# par factory_game) ; le commentaire « dit » liste les faits attendus, tous calculés par le moteur
 # (aucun chiffre inventé), une ou deux phrases chacun. Le placeur pose les éléments selon le `block` du
 # département (bord, rayonnages, ligne, site), leur `role` et `front` ; une zone externe déclare `site` au lieu
 # de `area`. Il trace la zone (prop_floor_zone, ref dept:<id>) et place les lignes dans `production`. `ref: mp`
@@ -1369,7 +1700,8 @@ departments:
       character: char_manager_f
       facts: usine_client
       # dit : commande du jour (produits, jour promis) ; OTIF du dernier tour (urgent sous l'objectif) ; commandes
-      # reçues en retard.
+      # reçues en retard. Plusieurs clients : elle est le client c1 et ne dit que ses commandes et ses faits
+      # (annexe 0013 § 3 bis, PNJ) ; les autres clients n'ont pas de PNJ.
       tasks: [passer les commandes, suivre les livraisons à la date promise, se plaindre des retards]
       notions: [otif]
 
@@ -1393,17 +1725,24 @@ modules:
           - {id: line, label: Ligne, type: choice, source: lines}
           # 40 lots de 24 = 960 > environ 700 produits par ligne et par semaine : un lancement peut charger la ligne
           - {id: lots, label: Nombre de lots de 24, type: int, min: 1, max: 40, step: 1, default: 5}
+        # T7 : journal quand cette action seule est en pilote automatique (son rôle n'est pas tenu)
+        autopilot: >-
+          ordre de fabrication (OF) quand le stock de produits finis (PF) plus l'encours passe sous une journée de
+          demande
       - id: commander_mp
         label: Commander la matière première
         fields:
           - {id: offer, label: Matière et fournisseur, type: choice, source: offers}
           - {id: pallets, label: Palettes (un camion), type: int, min: 1, max: 6, step: 1, default: 4}
+        autopilot: >-
+          matière première (MP) commandée au fournisseur standard au point de commande (consommation pendant le
+          délai + 1 jour de révision + 2 jours de sécurité)
     autopilot: ordre de fabrication (OF) quand le stock de produits finis (PF) plus l'encours passe sous une journée de demande ; matière première (MP) commandée au fournisseur standard au point de commande (consommation pendant le délai + 1 jour de révision + 2 jours de sécurité)
     notions: [point_de_commande, stock_de_securite, delai_et_fiabilite, otif, loi_de_little, takt_time, charge_et_attente]
   production:
     title: Production
     description: Protéger le goulot de chaque ligne pour que pauses et pannes en amont ne lui fassent pas perdre de temps.
-    role: {id: chef_de_ligne, title: Chef·fe de ligne, mission: Faire tourner le goulot de chaque ligne le plus longtemps possible}
+    role: {id: chef_de_ligne, title: Chef·fe de ligne de production, mission: Faire tourner le goulot de chaque ligne le plus longtemps possible}
     stations: [tableau_ligne, machine]
     actions:
       - id: proteger_goulot
@@ -1417,12 +1756,15 @@ modules:
               - {id: aucune, label: "Aucune : le goulot s'arrête aux pauses et quand l'amont s'arrête"}
               - {id: releve_pauses, label: "Relève : le chef de ligne fait tourner le goulot pendant les pauses (une seule ligne à la fois)"}
               - {id: tampon_avant, label: "Tampon : table de 30 produits devant le goulot, plus d'encours"}
+        autopilot: aucune protection
     autopilot: aucune protection
     notions: [goulot, tampon_avant_goulot, rendement_en_cascade, capacite_et_trs, changement_de_serie]
   maintenance:
     title: Maintenance
-    description: Choisir où faire le préventif et dans quel ordre réparer, avec un seul technicien.
-    role: {id: responsable_maintenance, title: Responsable maintenance, mission: Garder les goulots disponibles au juste coût}
+    description: >-
+      Choisir où faire le préventif, quelles pièces de rechange garder et dans quel ordre réparer, avec un seul
+      technicien.
+    role: {id: responsable_maintenance, title: Responsable de maintenance industrielle, mission: Garder les goulots disponibles au juste coût}
     stations: [maintenance, machine]
     actions:
       - id: preventif
@@ -1436,6 +1778,7 @@ modules:
               - {id: aucune, label: "Aucune : pas de coût ; une machine qui s'use tombe plus souvent en panne en vieillissant"}
               - {id: goulot, label: "Le goulot : une intervention pendant une pause"}
               - {id: toutes, label: "Toutes les machines de la ligne : plus de coût et de temps de technicien"}
+        autopilot: préventif sur le goulot de chaque ligne
       - id: priorite_reparation
         label: Régler l'ordre des réparations
         fields:
@@ -1445,8 +1788,74 @@ modules:
             options:
               - {id: arrivee, label: Dans l'ordre d'arrivée des pannes}
               - {id: goulot, label: Les goulots d'abord}
-    autopilot: préventif sur le goulot de chaque ligne, réparations dans l'ordre d'arrivée
-    notions: [disponibilite, pannes_par_usure, maintenance_preventive, goulot]
+        autopilot: réparations dans l'ordre d'arrivée
+      # Règle, coûts et pilote : values maintenance.pieces.* ; stock tenu par type de machine (machines[].type).
+      - id: pieces_rechange
+        label: Régler le stock de pièces de rechange
+        fields:
+          - id: cible
+            label: Machines dont on garde des pièces
+            type: choice
+            options:
+              - {id: aucune, label: "Aucune : pas de stock ; chaque panne attend sa pièce, livrée le lendemain à 8 h"}
+              - {id: goulot, label: "Les goulots : les autres machines en panne attendent leur pièce"}
+              - {id: toutes, label: "Toutes les machines : plus de pièces à acheter et à stocker"}
+          - {id: pieces, label: Pièces gardées par type de machine, type: int, min: 1, max: 6, step: 1, default: 3}
+        autopilot: >-
+          pièces de rechange gardées pour toutes les machines, assez pour couvrir 99 fois sur 100 les pannes du délai
+          de livraison ; chaque pièce utilisée est recommandée
+    autopilot: >-
+      préventif sur le goulot de chaque ligne, réparations dans l'ordre d'arrivée, pièces de rechange pour toutes
+      les machines (chaque pièce utilisée est recommandée)
+    notions: [disponibilite, pannes_par_usure, maintenance_preventive, goulot, stock_de_securite]
+
+# Rôles de jeu en plus de modules.*.role (annexe 0013 §3 ter, T7) : `module` = page de tablette, qui doit tenir au
+# moins une des `actions`. Découpage par fonctions : values roles.organisation_par_fonctions et
+# roles.maintenance_preventive_corrective. Le jeu n'a ni action qualité ni action expédition : 5 rôles au plus.
+roles:
+  responsable_usine:
+    title: Directeur·rice d'unité de production
+    mission: Livrer chaque commande à l'heure en tenant seul la matière, les lignes et les machines
+    module: pilotage
+    actions: [lancer_of, commander_mp, proteger_goulot, preventif, priorite_reparation, pieces_rechange]
+  responsable_flux:
+    title: Gestionnaire de flux de production
+    mission: Faire entrer la matière et lancer les OF au rythme de la demande, sans rupture ni stock inutile
+    module: pilotage
+    actions: [lancer_of, commander_mp]
+  responsable_atelier:
+    title: Chef·fe de fabrication
+    mission: Garder les goulots en marche en arbitrant protection, préventif, pièces de rechange et réparations
+    module: production
+    actions: [proteger_goulot, preventif, priorite_reparation, pieces_rechange]
+  acheteur:
+    title: Acheteur·se approvisionneur·se
+    mission: Commander la matière à temps, au bon fournisseur
+    module: pilotage
+    actions: [commander_mp]
+  ordonnanceur:
+    title: Gestionnaire d'ordonnancement
+    mission: Lancer les ordres de fabrication au rythme de la demande sans saturer les lignes
+    module: pilotage
+    actions: [lancer_of]
+  technicien_methodes:
+    title: Préparateur·rice méthodes de travaux en maintenance industrielle
+    mission: Programmer le préventif là où il protège le plus la production
+    module: maintenance
+    actions: [preventif]
+  chef_equipe_maintenance:
+    title: Chef·fe d'équipe de maintenance industrielle
+    mission: Tenir le stock de pièces de rechange et l'ordre des réparations pour perdre le moins de production
+    module: maintenance
+    actions: [priorite_reparation, pieces_rechange]
+
+# Joueurs -> rôles ; chaque plan tient chaque action une fois. 6 joueurs : plan à 5, le 6e double `acheteur` (U2).
+role_plans:
+  1: [responsable_usine]
+  2: [responsable_flux, responsable_atelier]
+  3: [responsable_production, chef_de_ligne, responsable_maintenance]   # rôles des modules : le jeu de référence
+  4: [acheteur, ordonnanceur, chef_de_ligne, responsable_maintenance]
+  5: [acheteur, ordonnanceur, chef_de_ligne, technicien_methodes, chef_equipe_maintenance]
 
 # Agent facultatif choisi par le formateur.
 extra_agents:
@@ -1704,6 +2113,18 @@ panels:
       - {key: quantity, label: Lancés, format: int}
       - {key: done, label: Faits, format: int}
       - {key: status, label: État, format: state, labels: {attente: En attente, en_cours: En cours, termine: Terminé}}
+  # Une ligne par produit, même à 1 produit (annexe 0013 § 3 bis, complément 10) : aucun calcul nouveau.
+  - id: par_produit
+    type: table
+    title: Produits
+    placement: tableau_de_bord
+    source: factory.by_product
+    columns:
+      - {key: name, label: Produit}
+      - {key: quantity, label: Stock PF (produits), format: int}
+      - {key: pallets, label: Stock PF (palettes), format: int}
+      - {key: shipped, label: Expédiés, format: int}
+      - {key: otif, label: OTIF, format: pct, target: targets.otif, warn: 90}
   - id: poste_machine
     type: table
     title: Cette machine
@@ -1720,7 +2141,9 @@ panels:
     source: factory.orders.customer
     columns:
       - {key: id, label: Commande}
-      - {key: quantity, label: Produits, format: int}
+      - {key: client_id, label: Client}
+      - {key: product_id, label: Produit}
+      - {key: quantity, label: Quantité, format: int}
       - {key: due_day, label: Jour promis, format: int}
       - {key: shipped, label: Expédiés, format: int}
       - {key: status, label: État, format: state, labels: {ouverte: Ouverte, livree: Livrée, en_retard: En retard}}
@@ -1808,7 +2231,9 @@ panels:
     source: factory.orders.customer
     columns:
       - {key: id, label: Commande}
-      - {key: quantity, label: Produits, format: int}
+      - {key: client_id, label: Client}
+      - {key: product_id, label: Produit}
+      - {key: quantity, label: Quantité, format: int}
       - {key: due_day, label: Jour promis, format: int}
       - {key: shipped, label: Expédiés, format: int}
       - {key: status, label: État, format: state, labels: {ouverte: Ouverte, livree: Livrée, en_retard: En retard}}

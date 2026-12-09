@@ -1,6 +1,7 @@
 """Domaines d'expertise sélectionnables par le formateur (ai/domains.yaml)."""
 
 from functools import lru_cache
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, Field
@@ -17,6 +18,7 @@ class DomainSpec(BaseModel):
     references: list[str] = Field(min_length=2)
     roles: list[str] = Field(min_length=2)
     active: bool = True
+    audit: Literal["a_signer", "signe"] | None = None  # absente : domaine antérieur à l'audit (ADR 0013 §4 bis)
 
 
 @lru_cache

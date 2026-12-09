@@ -1,6 +1,7 @@
 """Groupes de travail : un groupe rassemble des équipes, chacune jouée comme un lobby (une entreprise), ADR 0011 §2.
 La partie de chaque équipe passe par /api/v1/lobbies/{id} ; ce routeur crée, liste, fait rejoindre et compare."""
 
+import asyncio
 import uuid
 from typing import Any, Literal
 
@@ -137,7 +138,9 @@ async def get_group_debrief(group_id: uuid.UUID, user: CurrentUser, session: Ses
     teams = await _teams(session, group)
     if not _manages(user, group) and any(t.state.get("status") != "finished" for t in teams):
         raise HTTPException(status.HTTP_409_CONFLICT, "Le débrief du groupe s'ouvre quand toutes les équipes ont fini")
+    pairs = [(t.spec, t.state) for t in teams]  # lus ici : pas d'accès ORM dans le thread
+    debriefs = await asyncio.to_thread(lambda: [engine.debrief(s, st) for s, st in pairs])  # CPU, hors boucle
     return {
         "id": str(group.id), "name": group.name,
-        "teams": [{"lobby_id": str(t.id), "name": t.name, "debrief": engine.debrief(t.spec, t.state)} for t in teams],
+        "teams": [{"lobby_id": str(t.id), "name": t.name, "debrief": d} for t, d in zip(teams, debriefs, strict=True)],
     }  # fmt: skip

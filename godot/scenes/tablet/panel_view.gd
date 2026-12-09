@@ -6,8 +6,8 @@ extends RefCounted
 ## Les textes sont des Label (pas de BBCode) ; couleurs et polices viennent du thème commun et de UiTokens.
 
 const ABSENT := "Donnée absente."
-const CARD_WIDTH := 200  # largeur d'un indicateur : plusieurs par ligne, la rangée passe à la ligne
-static var CHART_COLORS: Array = [UiTokens.LIME, UiTokens.INFO, UiTokens.WARN, UiTokens.OK]
+const CARD_WIDTH := 178  # largeur d'un indicateur : plusieurs par ligne, la rangée passe à la ligne
+static var CHART_COLORS: Array = [UiTokens.LIME, UiTokens.SIGNAL_INFO, UiTokens.WARN, UiTokens.ERROR]
 
 
 ## Panneaux de `spec.panels` d'un emplacement et d'un public (`formateur` ou `joueur` ; `tous` convient aux deux).
@@ -78,6 +78,8 @@ static func verdict(column: Dictionary, value: Variant, state: Dictionary) -> Va
 	var target: Variant = resolve(state, str(column["target"])) if column.get("target") != null else null
 	if target == null or value == null:
 		return null
+	if str(column.get("target", "")).ends_with("cash_final") and state.get("status") != "finished":
+		return [Ui.MUTED, "objectif de fin de partie"]
 	var lower: bool = column.get("better", "higher") == "lower"
 	var v := float(value)
 	if (v <= float(target)) if lower else (v >= float(target)):
@@ -102,7 +104,11 @@ static func _kpis(box: VBoxContainer, panel: Dictionary, data: Variant, state: D
 		tile.custom_minimum_size.x = CARD_WIDTH
 		var inner := Ui.vbox(tile, 4)
 		inner.add_child(Ui.label(str(column["label"]), 0, Ui.MUTED, true))
-		var big := Ui.label(format_value(value, column), 28, Ui.TEXT, true)
+		var formatted := format_value(value, column)
+		if column.get("format") == "money" and value != null:
+			formatted = ("%.2f M€" % (float(value) / 1000000.0)).replace(".", ",") if absf(float(value)) >= 1000000 else formatted
+		var big := Ui.label("Non mesuré" if value == null else formatted, 22 if value == null else 26, Ui.TEXT, false)
+		big.tooltip_text = format_value(value, column)
 		inner.add_child(big)
 		var result: Variant = verdict(column, value, state)
 		if result != null:
@@ -179,20 +185,31 @@ static func _chart(box: VBoxContainer, panel: Dictionary, data: Variant, state: 
 		var column: Dictionary = columns[i]
 		var target: Variant = resolve(state, str(column["target"])) if column.get("target") != null else null
 		chart.series.append({
+			"label": column.get("label", column["key"]),
+			"column": column,
 			"color": CHART_COLORS[i % CHART_COLORS.size()],
 			"values": (data as Array).map(func(row: Variant) -> Variant: return (row as Dictionary).get(column["key"])),
 			"target": target,
 		})
+	for crisis: Dictionary in state.get("learning", {}).get("crises", []):
+		if crisis.get("effective_week") != null and not chart.marks.has(crisis["effective_week"]):
+			chart.marks.append(crisis["effective_week"])
+	if panel.get("label_key") != null:
+		chart.labels = (data as Array).map(func(row: Dictionary) -> String: return str(row.get(panel["label_key"], "")))
 	chart.weeks = (data as Array).map(func(row: Variant) -> int: return int((row as Dictionary).get("week", 0)))
 	box.add_child(chart)
 	var legend := Ui.flow(box, 16)
+	if not chart.marks.is_empty():
+		legend.add_child(Ui.label("│ Semaine d'incident" if panel.get("compact_legend", false) else "Trait vertical : semaine d'effet d'une crise (voir Missions et décisions)", Ui.MIN_FONT, Ui.WARN, true))
 	for i in columns.size():
 		var color: Color = CHART_COLORS[i % CHART_COLORS.size()]
 		var target: Variant = resolve(state, str(columns[i]["target"])) if columns[i].get("target") != null else null
 		var text := "━ %s" % columns[i]["label"]
 		if target != null:
-			text += " (cible en pointillés : %s)" % format_value(target, columns[i])
-		legend.add_child(Ui.label(text, 0, color))
+			text += (" · cible %s" if panel.get("compact_legend", false) else " (cible en pointillés : %s)") % format_value(target, columns[i])
+		var entry := Ui.label(text, Ui.MIN_FONT if panel.get("compact_legend", false) else 0, color)
+		entry.set_meta("series_color", i)
+		legend.add_child(entry)
 
 
 static func _flow(box: VBoxContainer, data: Variant) -> void:
@@ -221,7 +238,21 @@ static func _flow(box: VBoxContainer, data: Variant) -> void:
 class LineChart extends Control:
 	var series: Array = []  # [{color, values, target, partial (facultatif : seuil partiel)}]
 	var weeks: Array = []
+	var labels: Array = []
 	var marks: Array = []  # semaines d'aléa : filet vertical (le texte « S3 : titre » est dans la légende)
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_PASS
+
+	func _gui_input(event: InputEvent) -> void:
+		if not event is InputEventMouseMotion or weeks.is_empty() or size.x <= 64.0:
+			return
+		var at := clampi(floori(((event as InputEventMouseMotion).position.x - 52.0) / (size.x - 64.0) * weeks.size()), 0, weeks.size() - 1)
+		var lines := PackedStringArray([str(labels[at]) if at < labels.size() else "S%d" % int(weeks[at])])
+		for one: Dictionary in series:
+			if at < one["values"].size():
+				lines.append("%s : %s" % [one.get("label", "Valeur"), "Non mesuré" if one["values"][at] == null else GmixPanelView.format_value(one["values"][at], one.get("column", {}))])
+		tooltip_text = "\n".join(lines)
 
 	func _draw() -> void:
 		var left := 52.0
@@ -248,37 +279,39 @@ class LineChart extends Control:
 		high += pad
 		var font := get_theme_default_font()
 		var px := Ui.MIN_FONT
-		draw_rect(area, UiTokens.FIELD)
-		draw_string(font, Vector2(0, area.position.y + px), GameText.number(high), HORIZONTAL_ALIGNMENT_LEFT, left - 6.0, px, Ui.MUTED)
-		draw_string(font, Vector2(0, area.end.y), GameText.number(low), HORIZONTAL_ALIGNMENT_LEFT, left - 6.0, px, Ui.MUTED)
+		draw_rect(area, GmixGameSkin.FIELD if has_meta("game_skin") else UiTokens.FIELD)
+		draw_string(font, Vector2(0, area.position.y + px), GameText.number(high), HORIZONTAL_ALIGNMENT_LEFT, left - 6.0, px, get_theme_color("font_color", "Label"))
+		draw_string(font, Vector2(0, area.end.y), GameText.number(low), HORIZONTAL_ALIGNMENT_LEFT, left - 6.0, px, get_theme_color("font_color", "Label"))
 		var count := weeks.size()
 		var step := area.size.x / maxf(count, 1.0)
 		var every := maxi(1, ceili(float(count) / maxf(floorf(area.size.x / 40.0), 1.0)))  # une graduation tous les 40 px au plus
 		for i in count:
 			var x := area.position.x + step * (i + 0.5)
 			if i % every == 0:
-				draw_string(font, Vector2(x - 12.0, size.y - 4.0), "S%d" % int(weeks[i]), HORIZONTAL_ALIGNMENT_LEFT, 40.0, px, Ui.MUTED)
+				draw_string(font, Vector2(x - 12.0, size.y - 4.0), str(labels[i]) if i < labels.size() else "S%d" % int(weeks[i]), HORIZONTAL_ALIGNMENT_LEFT, 40.0, px, get_theme_color("font_color", "Label"))
 		for mark: Variant in marks:
 			var at := weeks.find(int(mark))
 			if at >= 0:
 				var mx := area.position.x + step * (at + 0.5)
 				draw_line(Vector2(mx, area.position.y), Vector2(mx, area.end.y), Color(Ui.WARN, 0.5), 2.0)
 		for one: Dictionary in series:
-			var color: Color = one["color"]
+			var color: Color = GmixGameSkin.chart_color(series.find(one)) if has_meta("game_skin") else one["color"]
 			if one.get("partial") != null:
 				var py := _y(float(one["partial"]), area, low, high)
 				draw_dashed_line(Vector2(area.position.x, py), Vector2(area.end.x, py), Color(color, 0.35), 2.0, 3.0)
 			if one["target"] != null:
 				var ty := _y(float(one["target"]), area, low, high)
 				draw_dashed_line(Vector2(area.position.x, ty), Vector2(area.end.x, ty), Color(color, 0.7), 2.0, 8.0)
-			var points := PackedVector2Array()
+			var previous: Variant = null
 			for i in count:
-				if one["values"][i] != null:
-					points.append(Vector2(area.position.x + step * (i + 0.5), _y(float(one["values"][i]), area, low, high)))
-			if points.size() > 1:
-				draw_polyline(points, color, 3.0, true)
-			for point in points:
+				if i >= one["values"].size() or one["values"][i] == null:
+					previous = null  # une mesure absente coupe la courbe
+					continue
+				var point := Vector2(area.position.x + step * (i + 0.5), _y(float(one["values"][i]), area, low, high))
+				if previous != null:
+					draw_line(previous, point, color, 3.0, true)
 				draw_circle(point, 4.0, color)
+				previous = point
 
 	func _y(value: float, area: Rect2, low: float, high: float) -> float:
 		return area.end.y - (value - low) / (high - low) * area.size.y

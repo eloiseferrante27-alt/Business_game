@@ -29,7 +29,7 @@ Côté client, le format reçu est `{type, payload, meta}`.
 | Type | Topic | Émetteur -> destinataire | Payload |
 |---|---|---|---|
 | `lobby.state` | game.events | API -> WebSocket des membres du lobby | lobby_status, state (état public), action {type : start, advance ou action, by, module, summary} |
-| `lobby.members` | game.events | idem | members [{user_id, display_name, game_role}] |
+| `lobby.members` | game.events | idem | {members: [{user_id, display_name, game_role}], seats: {players, roles, owners}} (players : membres hors formateur, figé au lancement) |
 | `lobby.round` | game.events | idem ; consommé par le client Godot (`realtime.gd` -> `Session`, barre « prêt ») | round (prêts, vote, pause) |
 | `npc.exchange` | npc.transcripts | API (non relayé) | npc_id, message, reply, intent, sources |
 | `generation.requested` | generation.commands | API -> worker `generation` | job_id, game_id, sections, seed, note |
@@ -41,10 +41,10 @@ pures) : la réponse HTTP porte le nouvel état, `lobby.state` le diffuse aux au
 indisponible : l'action est enregistrée quand même et les clients se resynchronisent par
 `GET /api/v1/lobbies/{id}`. La conception d'un jeu par l'IA (`POST /games/designs`, `POST /games/{id}/design/regenerate`)
 passe par Kafka : le worker `generation` (`.\scripts\worker.ps1 generation`) consomme `gmix.generation.commands`, appelle
-aujourd'hui la tâche `factory.design` et publie sur `gmix.generation.events`.
-La progression se lit en base par `GET /games/{id}/job` (étapes : `concept`, `simulation`, `checks` ; cible T9 :
-`spec.DesignStage`). Cible ADR 0013, sans topic nouveau ([annexe 0013 §6](decisions/0013-annexe-contrats.md)) : T8
-ajoute `document.requested` (gmix.rag.commands, API -> nouveau worker `rag`), `document.indexed` et `document.failed`
+`gmix.llm.design_team.run_design` (T9, 8 étapes sur le 3b, 60 s par étape, 600 s par job, puis repli ; `POST /games/designs` accepte tout pack factory, la finance reste réservée à l'admin avec `force`) et publie sur `gmix.generation.events`.
+La progression se lit en base par `GET /games/{id}/job` (étapes : `concept`, `simulation`, `checks` ; T9 :
+`spec.DesignStage`). T8 (fait le 28/11, sans topic nouveau, [annexe 0013 §5 bis](decisions/0013-annexe-contrats.md)) :
+`document.requested` (gmix.rag.commands, API -> worker `rag`, groupe `worker-rag`, `.\scripts\worker.ps1 rag`), `document.indexed` et `document.failed`
 (gmix.rag.events), et à l'audit `document.uploaded`, `document.deleted`, `excerpt.validated`. Si la commande ne part pas, l'API répond une erreur
 et ne garde ni jeu ni job. Au démarrage, le worker passe en `failed` les jobs restés `running`. Seule la génération
 par paramètres (`POST /games`, atelier, ADR 0006) reste synchrone et sans Kafka.

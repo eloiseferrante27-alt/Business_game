@@ -93,6 +93,10 @@ class LLMService:
             for model in catalog.models.values():
                 if model.kind == "chat":
                     model.name, model.num_ctx, model.thinking = settings.ollama_model, context, False
+        if settings.provider == "openai":
+            for var, value in (("OPENAI_BASE_URL", settings.api_url), ("OPENAI_MODEL", settings.api_model)):
+                if not value.strip():
+                    raise ValueError(f"LLM_PROVIDER=openai : {var} est vide (voir .env.example)")
         client: OllamaClient | OpenAIClient = OllamaClient(
             settings.ollama_url, api_key=settings.ollama_key.get_secret_value()
         )
