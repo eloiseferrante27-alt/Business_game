@@ -392,6 +392,15 @@ Write-Host $reportText
 $final = Join-Path $outDir "gmix-demo-$stamp.mp4"
 [IO.File]::WriteAllLines([IO.Path]::ChangeExtension($final, 'srt'), $srt, $noBom)
 [IO.File]::WriteAllText([IO.Path]::ChangeExtension($final, 'cuts.txt'), $reportText, $noBom)
+# sequences.txt : une ligne « m:ss<TAB>étape » par morceau conservé, libellé = dernière légende de la timeline avant le morceau (même non incrustée)
+$seq = foreach ($x in $pieces) {
+    $lab = if ($x.Kind -eq 'carton') { ($x.Item.Text -split ' : ')[0..1] -join ' : ' } else {
+        $c = @($items | Where-Object { $_.Type -ne 'card' -and $_.S -le $x.S + 0.5 } | Sort-Object S | Select-Object -Last 1)
+        if ($c.Count) { ($c[0].Text -replace '\s*\r?\n\s*', ' ') } else { '(début)' } }
+    $t = [timespan]::FromSeconds([math]::Floor((ConvertTo-Final $x.Es)))
+    '{0}:{1:00}{2}{3}' -f [int][math]::Floor($t.TotalMinutes), $t.Seconds, "`t", $lab
+}
+[IO.File]::WriteAllLines([IO.Path]::ChangeExtension($final, 'sequences.txt'), [string[]]@($seq), $noBom)
 [IO.File]::WriteAllLines((Join-Path $work 'demo.ass'), $ass, $noBom)
 Push-Location $work
 try {

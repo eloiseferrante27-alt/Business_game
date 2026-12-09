@@ -96,6 +96,7 @@ var _sequence := 0
 var _local_roles: Array[String] = []  # --local-players : rôles tenus par d'autres instances locales du client (décisions par l'API)
 var _local_cmd := ""
 var _external: Array[String] = []  # rôles joués depuis un autre client (distant + locaux) : jamais filmés par cette fenêtre
+var _cursor: GmixDemoCursor
 var _shots := false # --shots : une capture à la fin de chaque séquence et semaine (%TEMP%\gmix_imgs\demo)
 var _shots_dir := OS.get_environment("TEMP").path_join("gmix_imgs/demo")
 
@@ -116,6 +117,8 @@ func _ready() -> void:
 func _run() -> void:
 	var args := _arguments()
 	_speed = maxf(float(args.get("speed", "1")), 0.05)
+	GmixDemoCursor.speed = _speed
+	_cursor = GmixDemoCursor.get_or_create(get_tree())
 	_no_llm = args.has("no-llm")
 	_shots = args.has("shots")
 	_remote_role = str(args.get("remote-player", ""))
@@ -262,7 +265,7 @@ func _seq_tour() -> bool:
 	await _type(login.get("_username") as LineEdit, OS.get_environment("GMIX_DEMO_TRAINER_USER"))
 	await _type(login.get("_password") as LineEdit, OS.get_environment("GMIX_DEMO_TRAINER_PASSWORD"))
 	await _action_pause()
-	(login.get("_login_button") as Button).pressed.emit()
+	await _click((login.get("_login_button") as Button))
 	var home := await _wait_screen(HOME_SCRIPT)
 	if not _need(home != null, "connexion refusée : l'accueil n'apparaît pas"):
 		return false
@@ -270,10 +273,10 @@ func _seq_tour() -> bool:
 	await _say(_caps["lines"]["tour_home"])
 	var tabs := home.find_children("*", "TabContainer", true, false)[0] as TabContainer
 	var mode := home.get("_mode_select") as OptionButton
-	_pick(mode, 1)
+	await _pick(mode, 1)
 	tabs.current_tab = 0
 	await _say(_caps["lines"]["tour_design"])
-	_pick(mode, 0)
+	await _pick(mode, 0)
 	await _say(_caps["lines"]["tour_params"])
 	for step: Array in [[1, "tour_games"], [2, "tour_sessions"], [3, "tour_accounts"]]:
 		tabs.current_tab = step[0]
@@ -311,15 +314,15 @@ func _seq_launch() -> bool:
 ## Formulaire de création par paramètres (POST /games) rempli champ par champ avec les valeurs du YAML, graine comprise.
 func _create_game(home: Control) -> bool:
 	var params: Dictionary = _ref["config"]["params"]
-	_pick(home.get("_mode_select") as OptionButton, 0)
+	await _pick(home.get("_mode_select") as OptionButton, 0)
 	await _frames(3)
 	await _say(_caps["lines"]["s2_form"])
 	var packs: Array = (home.get("_options") as Dictionary).get("packs", [])
 	if packs.size() > 1 and int(home.get("_pack_index")) != _index_of(packs, str(params["pack"])):
-		_pick(home.get("_pack_select") as OptionButton, _index_of(packs, str(params["pack"])))
+		await _pick(home.get("_pack_select") as OptionButton, _index_of(packs, str(params["pack"])))
 		await _frames(3)
 	var pack: Dictionary = home.call("_current_pack")
-	_pick(home.get("_theme_select") as OptionButton, _index_of(pack["themes"], str(params["theme"])))
+	await _pick(home.get("_theme_select") as OptionButton, _index_of(pack["themes"], str(params["theme"])))
 	await _action_pause()
 	for pair: Array in (home.get("_module_checks") as Array):
 		(pair[1] as CheckBox).button_pressed = pair[0] in params["modules"]
@@ -328,15 +331,15 @@ func _create_game(home: Control) -> bool:
 	if not _need(toggle != null, "bouton des options avancées absent"):
 		return false
 	if not (home.get("_advanced") as Control).visible:
-		toggle.pressed.emit()
+		await _click(toggle)
 	await _frames(3)
 	for pair: Array in (home.get("_agent_checks") as Array):
 		(pair[1] as CheckBox).button_pressed = pair[0] in params["extra_agents"]
-	_pick(home.get("_tone_select") as OptionButton, _index_of(pack["tones"], str(params["agent_tone"])))
+	await _pick(home.get("_tone_select") as OptionButton, _index_of(pack["tones"], str(params["agent_tone"])))
 	await _action_pause()
 	await _say(_caps["lines"]["s2_form_level"])
-	_pick(home.get("_difficulty_select") as OptionButton, _index_of(pack["difficulties"], str(params["difficulty"])))
-	_pick(home.get("_events_select") as OptionButton, _index_of(pack["events"], str(params["events"])))
+	await _pick(home.get("_difficulty_select") as OptionButton, _index_of(pack["difficulties"], str(params["difficulty"])))
+	await _pick(home.get("_events_select") as OptionButton, _index_of(pack["events"], str(params["events"])))
 	(home.get("_weeks") as SpinBox).value = params["weeks"]
 	(home.get("_products") as SpinBox).value = params["products"]
 	var controls: Dictionary = home.get("_option_controls")
@@ -356,7 +359,7 @@ func _create_game(home: Control) -> bool:
 	var status := home.get("_status") as Label
 	status.text = ""
 	_reveal(button)
-	button.pressed.emit()
+	await _click(button)
 	var done: Variant = await _until(func() -> bool: return not button.disabled and not status.text.is_empty(), 120.0)
 	if not _need(done != null and status.text.begins_with("Business game prêt"), "génération du jeu en échec : " + status.text):
 		return false
@@ -412,13 +415,13 @@ func _create_lobby(home: Control) -> bool:
 	_reveal(launch)
 	await _say(_caps["lines"]["s2_session"], false)
 	await _action_pause()
-	launch.pressed.emit()
+	await _click(launch)
 	var dialog: Variant = await _until(func() -> Variant: return _dialog(home))
 	if not _need(dialog != null, "fenêtre du nom de session absente"):
 		return false
 	var edit := (dialog as ConfirmationDialog).find_children("*", "LineEdit", true, false)[0] as LineEdit
 	await _type(edit, "Démonstration G-mix")
-	(dialog as ConfirmationDialog).get_ok_button().pressed.emit()
+	await _click((dialog as ConfirmationDialog).get_ok_button())
 	var lobby := await _wait_screen(LOBBY_SCRIPT)
 	if not _need(lobby != null, "salle du lobby absente"):
 		return false
@@ -444,7 +447,7 @@ func _join_players() -> bool:
 	var join := _button(home, "Rejoindre")
 	if not _need(join != null, "bouton « Rejoindre » absent"):
 		return false
-	join.pressed.emit()
+	await _click(join)
 	var lobby := await _wait_screen(LOBBY_SCRIPT)
 	if not _need(lobby != null, "salle absente pour le joueur 1"):
 		return false
@@ -478,7 +481,7 @@ func _join_players() -> bool:
 	if not _need(take != null and not take.disabled, "bouton « Prendre ce rôle » du rôle %s absent ou grisé" % title):
 		return false
 	await _action_pause()
-	take.pressed.emit()
+	await _click(take)
 	if not _need(await _until(func() -> bool: return Session.my_role() == str(_roles[0])) != null, "le joueur 1 n'a pas obtenu son rôle"):
 		return false
 	await _wait(_reading(_caps["lines"]["s2_roles"]) * 0.4)
@@ -539,7 +542,7 @@ func _start_game() -> bool:
 	if not _need(start != null and start.visible and not start.disabled, "bouton « Lancer la partie » absent"):
 		return false
 	await _action_pause()
-	start.pressed.emit()
+	await _click(start)
 	if not _need(await _until(func() -> bool: return Session.state().get("status") == "running") != null, "la partie ne passe pas en cours"):
 		return false
 	await _wait(_reading(_caps["lines"]["s2_start"]))
@@ -699,6 +702,7 @@ func _ask(world: Node, ask: Dictionary) -> bool:
 		if npc.data["id"] == agent["id"] and int(_vars["week"]) == 1:
 			_vars["npc"] = str(agent["name"])
 			await _say(_caps["lines"]["walk_npc"], false)
+			await _cursor.click(npc as Node3D)
 			await _walk(world, func() -> void: world.call("_go_to_agent", npc, false))
 	await hud.open_dialogue(agent)
 	await _wait(1.5)
@@ -767,7 +771,7 @@ func _decide(hud: GmixHud, d: Dictionary) -> bool:
 		return false
 	var notices := hud.get("_notices") as Node
 	var known := _children(notices)
-	button.pressed.emit()
+	await _click(button)
 	var notice: Variant = await _until(func() -> Variant: return _new_child(notices, known))
 	if not _need(notice != null, "aucune réponse à %s/%s" % [d["module"], d["action"]]):
 		return false
@@ -806,7 +810,7 @@ func _click_ready(hud: GmixHud) -> bool:
 	ready = _button(tablet, "Prêt pour la semaine suivante")
 	if not _need(ready != null, "bouton « Prêt pour la semaine suivante » disparu de la tablette avant le clic"):
 		return false
-	(ready as Button).pressed.emit()
+	await _click((ready as Button))
 	var me := str(Api.user["id"])
 	if not _need(await _until(func() -> bool: return me in Session.round_view().get("ready", [])) != null, "le joueur n'est pas passé « prêt » : tour %s, notices %s" % [str(Session.round_view()), ", ".join((hud.get("_notices") as Node).get_children().map(func(n: Node) -> String: return (n.get_child(0) as Label).text))]):
 		return false
@@ -833,12 +837,12 @@ func _advance_week(entry: Dictionary) -> bool:
 	if not _need(advance != null and advance.visible and not advance.disabled, "bouton « Simuler la semaine %d » absent" % week):
 		return false
 	var played_before := (Session.state()["history"] as Array).size()
-	advance.pressed.emit()
+	await _click(advance)
 	var dialog: Variant = await _until(func() -> Variant: return _dialog(lobby))
 	if not _need(dialog != null, "confirmation de l'avance absente"):
 		return false
 	await _action_pause()
-	(dialog as ConfirmationDialog).get_ok_button().pressed.emit()
+	await _click((dialog as ConfirmationDialog).get_ok_button())
 	var played: Variant = await _until(func() -> bool: return (Session.state()["history"] as Array).size() == played_before + 1, 120.0)
 	if not _need(played != null, "semaine %d non simulée" % week):
 		return false
@@ -913,7 +917,7 @@ func _seq_results() -> bool:
 	if not _need(button != null and button.visible, "bouton « Débrief » absent"):
 		return false
 	await _wait(_reading(_caps["lines"]["s5_open"]) * 0.5)
-	button.pressed.emit()
+	await _click(button)
 	var window: Variant = await _until(func() -> Variant: return _dialog(lobby))
 	if not _need(window != null, "fenêtre du débrief absente"):
 		return false
@@ -975,7 +979,7 @@ func _seq_conclusion() -> bool:
 	await _say(_caps["lines"]["s6_back"], false)
 	await _wait(1.5)
 	await _curtain_to(1.0)
-	back.pressed.emit()
+	await _click(back)
 	var world: Variant = await _until(
 		func() -> Variant:
 			var scene := get_tree().current_scene
@@ -1194,12 +1198,20 @@ func _wait(seconds: float) -> void:
 	await get_tree().create_timer(maxf(seconds / _speed, 0.02)).timeout
 
 
+## Le curseur de la démo glisse vers le contrôle et marque le clic, puis le signal part (inerte sans curseur).
+func _click(button: Control, emit := true) -> void:
+	await _cursor.click(button)
+	if emit and is_instance_valid(button):
+		(button as BaseButton).pressed.emit()
+
+
 func _action_pause() -> void:
 	await _wait(float(_rhythm["action_pause"]))
 
 
 ## Saisie lisible, lettre par lettre (en vitesse rapide : d'un coup).
 func _type(edit: LineEdit, text: String) -> void:
+	await _cursor.click(edit)  # le curseur reste sur le champ pendant la saisie
 	edit.text = ""
 	if _speed >= 4.0:
 		edit.text = text
@@ -1387,6 +1399,7 @@ func _dialog(parent: Node) -> AcceptDialog:
 
 
 func _pick(select: OptionButton, index: int) -> void:
+	await _click(select, false)
 	select.select(index)
 	select.item_selected.emit(index)
 
@@ -1485,6 +1498,7 @@ func _station_for(module_id: String, action_id: String) -> Dictionary:
 
 func _walk_to_station(world: Node, station: Dictionary) -> void:
 	var node: Node3D = (world.get("_station_nodes") as Dictionary).get(str(station["id"]))
+	await _cursor.click(node)
 	await _walk(world, func() -> void: world.call("_go_to_station", station, node, false))
 
 
@@ -1509,7 +1523,7 @@ func _enter_world(lobby: Control) -> Node:
 	var enter := lobby.get("_enter_button") as Button
 	if not _need(enter != null and enter.visible and not enter.disabled, "bouton d'entrée dans le monde 3D absent"):
 		return null
-	enter.pressed.emit()
+	await _click(enter)
 	var world: Variant = await _until(
 		func() -> Variant:
 			var scene := get_tree().current_scene

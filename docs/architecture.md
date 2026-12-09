@@ -1,5 +1,7 @@
 # Architecture
 
+![Architecture](soutenance/architecture.svg)
+
 ```mermaid
 flowchart LR
   G[Client Godot 4.7]

@@ -25,7 +25,9 @@ func _loop() -> void:
 		var station: Dictionary = stations[index % stations.size()]
 		index += 1
 		var player := world.get("_player") as GmixPlayer
-		world.call("_go_to_station", station, (world.get("_station_nodes") as Dictionary).get(str(station["id"])), false)
+		var node: Node3D = (world.get("_station_nodes") as Dictionary).get(str(station["id"]))
+		await GmixDemoCursor.get_or_create(get_tree()).click(node)  # clic au sol montré avant l'ordre
+		world.call("_go_to_station", station, node, false)
 		var started := Time.get_ticks_msec()
 		while player != null and is_instance_valid(player) and player.is_walking() and Time.get_ticks_msec() - started < WALK_MAX_MS:
 			await get_tree().process_frame

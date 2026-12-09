@@ -1,4 +1,4 @@
-# Script oral de la démo (vidéo de 4 min 25 s)
+# Script oral de la démo (vidéo de 4 min 22 s)
 
 Repères en « ≈ m:ss » : le carton d'introduction peut décaler le tout de quelques secondes. Sources : docs/soutenance/bloc1-prototype.md, docs/etat-des-fonctions.md, ADR 0004, 0005, 0006, 0013 à 0018, docs/soutenance/video/scenario.md.
 
@@ -15,27 +15,26 @@ Repères en « ≈ m:ss » : le carton d'introduction peut décaler le tout de q
 Un formateur qui veut un business game doit aujourd'hui modifier un fichier JSON, sans écran. Le joueur est seul, sans compte, et aucun chiffre n'est sourcé.
 G-mix répond à ça : un générateur de business games dans un mini monde 3D.
 Le formateur choisit ses paramètres. Une IA locale aide à concevoir, un moteur de règles calcule, des personnages répondent.
-Deux domaines : supply chain, et finance d'entreprise. Je vous montre une partie d'usine.
+Deux domaines : supply chain, et finance d'entreprise. Je vous montre une partie d'usine : le curseur montre l'action en cours, le badge en haut à gauche dit quel écran on voit (formateur ou joueur).
 
-## Vidéo (≈ 4 min 25 s, 650 mots au plus)
+## Vidéo (≈ 4 min 22 s, 650 mots au plus)
 
 | Repère ≈ | À l'écran | À dire |
 |---|---|---|
-| 0:00 | Connexion, puis fiche du jeu « Métallerie du Val » | Je me connecte. Les comptes sont créés dans l'application, mots de passe en scrypt, un hachage lent. Trois rôles : joueur, formateur, admin. Le jeu : une PME d'acier, six semaines. |
-| 0:17 | « Mes sessions », paramètres : niveau, 6 semaines, aléas | Le formateur règle secteur, difficulté, durée, aléas. Le jeu est assemblé sans modèle d'IA, à partir d'un pack validé. Des contrôles automatiques vérifient qu'il est jouable. |
-| 0:24 | « Jeu généré », pilote automatique | Le moteur joue seul une partie de référence. C'est le score à battre. |
-| 0:31 | Lobby, un coéquipier rejoint, le formateur lance | Chaque lobby a son serveur de partie, sans écran. En salle, c'est du réseau local. Le jeu à distance est prévu, pas encore éprouvé. |
-| 0:38 | Trois fournisseurs, alertes de la semaine 1 | Chaque valeur porte sa provenance : sourcée, calibrée ou exemple. C'est l'exigence numéro un : des connaissances vraies. |
-| 1:06 | Maintenance : réglages, rôle tenu | Un rôle tenu n'a plus de pilote automatique. Les rôles se répartissent les actions : une action, un titulaire. |
-| 1:20 | Les joueurs vont voir les personnages | Les personnages tournent sur Ollama, en local. Ils ne disent que les faits calculés par le moteur, et se souviennent des échanges. Un garde-fou remplace les nombres inventés. |
-| 1:40 | Achats : stock, camions | Chaque réponse s'appuie sur l'état réel de la partie. Pas de rupture sur cette semaine. |
-| 2:00 | Semaine 1 simulée : bandeau d'indicateurs | Une semaine se calcule en quelques millisecondes. Des fonctions pures, appelées sous verrou. OTIF, livraison complète à l'heure, et TRS, taux d'utilisation des machines. |
-| 2:27 | Semaine 2, pic de demande, décisions transmises | La décision d'un joueur passe par le serveur de la partie, vers les autres écrans. Les indicateurs sont recalculés par le moteur. |
-| 3:06 | Perturbations routières, les quatre rôles réagissent | Les aléas viennent d'une graine. Deux équipes subissent les mêmes pannes : comparaison équitable. |
-| 3:26 | Poste de l'acheteur, rejeu de la tablette | La tablette rejoue la semaine : camions, pannes, expéditions. |
-| 3:44 | Débrief : verdicts, courbes, aléas, sources | Le débrief affiche les cinq critères, les décisions et les sources. Ici : OTIF 100 %, TRS 86,4 %, trésorerie 137 418 €, verdict gagnant. |
-| 3:59 | Leçon du moteur, comparaison au pilote | La leçon est lue telle quelle, même quand elle est prudente : l'écart sur les pannes reste dans le hasard. Le pilote finit à 124 128 €. |
-| 4:07 | Retour au monde, rejeu semaine 6 | On revient dans l'usine, et on rejoue la dernière semaine. |
+| 0:00 | Connexion, carton « une partie complète » | Je me connecte. Les comptes sont créés dans l'application, mots de passe en scrypt, un hachage lent. Trois rôles : joueur, formateur, admin. |
+| 0:09 | Fiche du jeu « Métallerie du Val », paramètres | Une PME d'acier, six semaines. Le formateur règle secteur, difficulté, durée, aléas. Le jeu est assemblé sans modèle d'IA, à partir d'un pack validé, et contrôlé automatiquement. |
+| 0:52 | Poste de Yanis, maintenance | Chaque rôle a son poste. Un rôle tenu n'a plus de pilote automatique : une action, un titulaire. Chaque valeur porte sa provenance : sourcée, calibrée ou exemple. C'est l'exigence numéro un. |
+| 1:18 | Poste de Camille, achats | Achats : stock, fournisseurs, camions. |
+| 1:50 | Poste de Sacha, chef de ligne | Dernier poste : la ligne de production. |
+| 1:53 | Tous prêts, le formateur simule la semaine | Une semaine se calcule en quelques millisecondes : fonctions pures, appelées sous verrou. Chaque lobby a son serveur de partie ; en salle, réseau local. Le jeu à distance est prévu, pas encore éprouvé. |
+| 2:14 | Le formateur va voir Karim | Les personnages tournent sur Ollama, en local. Ils ne disent que les faits calculés par le moteur, et se souviennent des échanges. Un garde-fou remplace les nombres inventés. |
+| 2:43 | Réponses de la chef de ligne, puis de l'acheteuse | Pic de demande : la charge passe de 85 à 98 %. Chaque réponse s'appuie sur l'état réel de la partie. |
+| 2:54 | Semaine 2 simulée | OTIF, livraison complète à l'heure, 100 %. TRS, utilisation des machines, 90 %. Aucune rupture. |
+| 3:17 | Retour au poste de Camille | La décision passe par le serveur de la partie, vers les autres écrans. |
+| 3:26 | Semaine 3 simulée | Indicateurs recalculés par le moteur : OTIF 100 %, TRS 88,3 %. |
+| 3:35 | Semaines 5 et 6 en accéléré, vague de chaleur | Les aléas viennent d'une graine : deux équipes subissent les mêmes pannes, comparaison équitable. |
+| 3:39 | Débrief : verdicts, courbes, aléas, décisions, sources | Le débrief affiche les critères, les décisions et les sources. La leçon du moteur est lue telle quelle, même prudente. Fin de partie (partie de référence, graine 33) : OTIF 100 %, TRS 86,4 %, trésorerie 137 418 €, pannes évitées 69,2 %, verdict gagnant ; le pilote finit à 124 128 €. |
+| 4:11 | « Ce que la partie a fait pratiquer » | Une partie, reproductible. |
 
 ## Clôture (environ 30 s)
 

@@ -106,8 +106,8 @@ en fin de partie, soit presque aucun stock inutile. Le TRS est 0,5 point sous ce
 |---|---|
 | Tournage | Chaque client Godot enregistre sa propre image (Movie Maker, AVI 1920x1080, 30 images/s). Les fenêtres s'ouvrent hors écran : le PC reste utilisable. |
 | Conversion | Les AVI deviennent des mp4 h264 dans `build\video\<horodatage>\`, avec `timeline.json` et les fichiers de synchronisation `sync_*.json`. |
-| Montage | Mises en page `focus` (écran principal) et `grid` (2 écrans côte à côte, nom du rôle dessous) ; fondus de 0,5 s ; plans figés raccourcis (`-FreezeSeconds`, 3 s par défaut) ; sous-titres incrustés au montage. |
-| Résultat | La vidéo est dans `build\video\20261208-211903\`. |
+| Montage | Mises en page `focus` (écran principal) et `grid` (2 écrans côte à côte, nom du rôle dessous) ; fondus de 0,5 s ; plans figés raccourcis (`-FreezeSeconds`, 3 s par défaut) ; curseur dessiné dans le jeu (montre chaque action) et badges en haut à gauche (★ Formateur, ♟ Joueur et son rôle) ; pas de sous-titres. |
+| Résultat | La vidéo est dans `build\video\20261209-001127\`. |
 
 Préparation : partie créée par l'API avec les paramètres de `config.params` du YAML (graine 33, voir 4), lobby en mode
 manuel, quatre postes connectés (J1 à J4) et le poste du formateur. **J1 saisit ses commandes dans l'ordre exact du

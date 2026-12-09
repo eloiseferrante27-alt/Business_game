@@ -31,6 +31,7 @@ func _ready() -> void:
 	if not demo.is_empty():
 		get_tree().root.add_child.call_deferred(GmixDemoSync.new("local_" + str(demo.get("role", "client")), str(demo.get("out", ""))))
 		_fade_screens = true
+		GmixDemoCursor.get_or_create(get_tree())
 		if demo.has("walk"):
 			get_tree().root.add_child.call_deferred(GmixDemoWalker.new())
 		_demo_join(demo["token"], demo["lobby"])  # mode démo (vidéo, second poste) : jamais sans ces deux arguments
