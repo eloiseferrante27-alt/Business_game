@@ -1,8 +1,8 @@
 class_name GmixPlayer
 extends CharacterBody3D
 ## Joueur, avec deux modes de déplacement. Troisième personne : ZQSD sur un clavier AZERTY (WASD en QWERTY), Maj pour
-## courir, Espace pour sauter, caméra à la souris quand elle est capturée. Vue Sims : le joueur ne bouge que par
-## `walk_to()` (clic pour marcher), sur le maillage de navigation du monde ; la caméra est alors celle de GmixSimsView.
+## courir, Espace pour sauter, caméra à la souris quand elle est capturée. Vue Sims : les mêmes touches, relatives à la
+## caméra de GmixSimsView (le monde recopie son angle par `set_camera_yaw`), ou `walk_to()` (clic pour marcher).
 ## Le monde choisit le mode (`set_third_person`) ; Presence lit la position, `model_yaw()` et `animation_name()`.
 
 ## Fin d'une marche ordonnée par `walk_to()` : `reached` est faux si elle est interrompue, bloquée ou sans chemin.
@@ -85,7 +85,7 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 	var input := Vector2.ZERO
-	if controls_enabled and _third_person:
+	if controls_enabled:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if _walking and input != Vector2.ZERO:
 		stop_walking()  # une touche de déplacement reprend la main

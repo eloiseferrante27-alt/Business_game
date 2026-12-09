@@ -1,0 +1,25 @@
+Tu travailles dans /Users/Amine/Desktop/program/ie/G_MIX_finale, le projet ouvert dans VS Code. L'utilisateur demande explicitement d'utiliser Claude pour FAIRE un scénario jouable. Implémente et livre, pas seulement un plan.
+
+Priorité utilisateur : expérience de jeu compréhensible, visuelle et interactive. Observer les courbes/KPI, rejoindre un service en panne, calculer dans SurExel, prendre une vraie décision, constater son effet après simulation. Conserver le design tablette inspiré iPadOS et la carte de navigation récemment ajoutés.
+
+IMPORTANT : l'arbre Git contient beaucoup de travail local appartenant à l'utilisateur et aux précédents intervenants. Ne réinitialise, supprime, ne stash, ne commit et ne pousse rien. Ne change pas les comptes/mots de passe, secrets ou paramètres personnels. Ne touche pas aux parties existantes et n'arrête pas des processus qui ne sont pas les tiens. Ne lis pas/affiche pas les secrets. docs/business_game/AGENTS.md est explicitement archivé ; voir docs/pedagogie/journal.md. Lis les instructions réellement applicables, le catalogue et le code actuel avant toute modification.
+
+Mission concrète : rendre disponible un scénario hebdomadaire « Sauver les livraisons » (identifiant sauver_livraisons si possible) sur 6 semaines, graine reproductible, dans une usine du moteur existant. Exploite les actions existantes : commander_mp, lancer_of, proteger_goulot, preventif, priorite_reparation, pieces_rechange. Vérifie les droits réels ; si un seul joueur découvre le jeu, il doit pouvoir accéder clairement aux décisions indispensables, par le mécanisme de rôles déjà prévu, sans supprimer le contrôle serveur.
+
+Parcours attendu :
+1. Le formateur/admin trouve ce scénario dans le catalogue de scénarios de l'accueil, peut créer le monde et une partie.
+2. Le joueur voit un objectif court et une prochaine action claire. Les KPI non mesurés restent non mesurés.
+3. Au moins deux incidents scénarisés réellement appliqués par le moteur : problème d'approvisionnement et tension de capacité/maintenance. Utilise les mécanismes supportés ; si une panne déterministe fait défaut, implémente le minimum nécessaire proprement, ou utilise une tension réellement supportée en l'annonçant précisément. Ne baptise pas une notification sans effet 'panne simulée'.
+4. Les incidents sont liés aux services, à la tablette et aux décisions accessibles. Prise en charge et résolution restent différentes.
+5. Les choix influencent production, stocks, service client et coûts. Le joueur peut préparer un calcul de couverture/quantité dans SurExel et confirmer une commande réelle ; aucune commande envoyée par un simple calcul.
+6. La partie se termine explicitement après la dernière semaine et affiche le débrief visuel existant, avec résultats et décisions.
+
+Lis notamment : ai/learning/catalog.yaml ; backend/gmix/game/{learning.py,engine.py,factory_game.py,spec.py} ; backend/gmix/api/routes/learning.py ; backend/gmix/tools/{create_scenario_game.py,calibrate_learning.py} ; godot/scenes/tablet/{tablet.gd,learning_view.gd,crisis_view.gd,command_deck.gd} ; docs/pedagogie/{contrats.md,journal.md,calibrage-tenir-service.md}. Réutilise tenir_service/tenir_service_confirme si pertinent, sans modifier leurs règles pour les parties existantes. Privilégie une variante autonome et calibrée plutôt que réécrire tout le moteur.
+
+Vérifie un parcours complet du moteur avec commandes manuelles comparé à l'inaction : apparition des incidents, consommation/commandes/livraisons, effet des décisions et fin de partie. Exécute seulement les contrôles utiles à tes changements, pas une campagne massive de tests. Évite les longs textes dans l'interface : cartes, chiffres, courbes, choix, détails dépliables.
+
+Si la base locale est joignable et admin2 existe (sinon admin), crée aussi un NOUVEAU jeu READY de ce scénario pour ce propriétaire via les outils existants afin qu'il soit visible dans « Mes jeux ». Ne modifie aucune partie existante. Ne démarre pas automatiquement une séance multijoueur. Si l'infrastructure manque, n'invente pas un succès : livre le scénario intégré et sa commande exacte de création.
+
+Tu peux utiliser des skills ou agents pertinents disponibles dans ton environnement. Reste centré sur cette tranche jouable ; pas de refonte globale, d'installation de plugins ni de publication externe.
+
+À la fin : réponds en français avec les fichiers modifiés, les décisions réellement jouables, les deux incidents et leurs effets réels, comment démarrer depuis l'interface, le titre et l'identifiant du jeu créé s'il y en a un, les vérifications effectuées et toute limite concrète. Enregistre ce compte rendu dans output/claude/scenario-jouable-resultat.txt. Distingue le réalisé du non exécuté.

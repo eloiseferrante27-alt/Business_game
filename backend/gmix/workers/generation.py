@@ -17,7 +17,8 @@ from gmix.db import get_sessionmaker
 from gmix.db.models import BusinessGame, GameDocument, GameStatus, GenerationJob, JobStatus
 from gmix.game.generation import autopilot_check, unsourced
 from gmix.game.layout import recompile_layout
-from gmix.game.spec import FACTORY_SECTIONS, load_pack
+from gmix.game.learning import compatible_plan, from_design
+from gmix.game.spec import FACTORY_SECTIONS, SimSpec, load_pack
 from gmix.llm.design_team import DesignInput, regenerate_section, run_design
 from gmix.llm.factory_design import design_schema
 from gmix.llm.service import LLMService
@@ -68,6 +69,22 @@ def _keep(game: BusinessGame, section: str | None) -> tuple[dict[str, Any], str]
     return {k: v for k, v in params.items() if k not in redo}, pack_id
 
 
+def _with_learning(spec: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Ajoute la couche pédagogique tirée des objectifs conçus (L7, PED-01) ; un objectif sans action jouable est listé
+    « non couvert ». Facultative : une erreur la retire sans bloquer le jeu. Renvoie (spec, résumé de relecture)."""
+    block, warnings = from_design(spec)
+    warnings += compatible_plan(spec, spec.get("params", {}).get("event_plan") or [])[1]
+    if block is None:
+        spec.pop("learning", None)
+        return spec, {"objectives": [], "warnings": warnings}
+    try:
+        spec = SimSpec.model_validate(spec | {"learning": block}).model_dump(mode="json")
+    except ValueError as exc:
+        spec.pop("learning", None)
+        return spec, {"objectives": [], "warnings": [*warnings, f"suivi pédagogique retiré : {str(exc)[:160]}"]}
+    return spec, {"objectives": [o["id"] for o in block["objectives"]], "warnings": warnings}
+
+
 async def _excerpts(llm: LLMService, game_id: uuid.UUID, brief: str) -> list[ExcerptHit]:
     """Passages validés des documents du jeu proches du brief ; [] sans document."""
     async with get_sessionmaker()() as session:
@@ -88,8 +105,10 @@ async def _design(event, llm, emit, progress, job_id, game, request, seed) -> No
         inp = DesignInput(
             brief=game.brief, audience=params.get("audience", "licence"), keep=keep, pack=pack_id,
             packs=request.get("packs") or [pack_id], excerpts=await _excerpts(llm, game_id, game.brief), seed=seed,
+            generate_pack=True,
         )  # fmt: skip
         res = await run_design(llm, inp, progress=progress)
+        res.spec, learning_review = _with_learning(res.spec)
         async with get_sessionmaker()() as session:
             game = await session.get(BusinessGame, game_id)
             game.spec, game.title = res.spec, res.spec["meta"]["title"][:200]
@@ -100,11 +119,13 @@ async def _design(event, llm, emit, progress, job_id, game, request, seed) -> No
             game.status = GameStatus.DRAFT
             game.review = {"autopilot": autopilot_check(res.spec), "unsourced": unsourced(res.spec),
                            "fallback": res.fallback, "reasons": res.reasons, "unmet": res.unmet,
-                           "attempts": res.attempts, "warnings": res.warnings}  # fmt: skip
+                           "attempts": res.attempts, "warnings": res.warnings, "world_assets": res.world_assets,
+                           "pack_sections": res.pack_sections, "learning": learning_review}  # fmt: skip
             await session.commit()
         usage = {"design": {"model": res.model, "tokens": res.tokens, "ms": res.duration_ms, "attempts": res.attempts,
                             "fallback": res.fallback, "reasons": res.reasons, "unmet": res.unmet, "pack": res.pack,
-                            "sections": res.sections, "stages_ms": res.stages_ms, "warnings": res.warnings,
+                            "sections": res.sections, "pack_sections": res.pack_sections, "stages_ms": res.stages_ms,
+                            "warnings": res.warnings,
                             "brief_sha256": hashlib.sha256(game.brief.encode()).hexdigest()}}  # fmt: skip
         await _set_job(job_id, status=JobStatus.SUCCEEDED, stage="done", progress=100, usage=usage)
     except Exception as exc:
@@ -169,10 +190,11 @@ async def process(event: Envelope, llm: LLMService, producer: Any) -> None:
             spec, dropped = recompile_layout(spec, load_pack(spec["meta"]["pack"]), old["layout_edits"])
             gone = {r["index"] for r in dropped}
             spec["layout_edits"] = [e for i, e in enumerate(old["layout_edits"]) if i not in gone]
+        spec, learning_review = _with_learning(spec)
         await progress("checks", 90)
         review = {"autopilot": autopilot_check(spec), "unsourced": unsourced(spec), "fallback": res.fallback,
                   "reasons": res.reasons, "unmet": res.unmet, "attempts": res.attempts,
-                  "section": section, "dropped": dropped}  # fmt: skip
+                  "section": section, "dropped": dropped, "learning": learning_review}  # fmt: skip
         async with get_sessionmaker()() as session:
             game = await session.get(BusinessGame, game_id)
             review = (game.review or {}) | review  # `brief` jamais touché ; `review` fusionnée (ADR 0012 §1)

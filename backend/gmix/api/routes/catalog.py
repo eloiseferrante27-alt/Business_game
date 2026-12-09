@@ -1,12 +1,15 @@
+import re
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, status
+from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 
 from gmix.api.auth import Session
 from gmix.db.models import KnowledgeChunk
 from gmix.domains import load_domains
 from gmix.llm.catalog import load_catalog
+from gmix.settings import get_settings
 
 router = APIRouter(prefix="/api/v1", tags=["catalogues"])
 
@@ -34,3 +37,13 @@ async def list_ai_tasks() -> dict[str, dict[str, Any]]:
         }
         for name, task in catalog.tasks.items()
     }
+
+
+@router.get("/world-assets/polyhaven/{asset_id}/{path:path}")
+async def world_asset_file(asset_id: str, path: str) -> FileResponse:
+    """Fichier d'un modèle 3D Poly Haven (CC0) mis en cache par la conception (gmix.llm.pack_design) ; public."""
+    root = (get_settings().gmix_var_dir / "world_assets" / "polyhaven" / asset_id).resolve()
+    target = (root / path).resolve()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", asset_id) or root not in target.parents or not target.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Fichier de modèle introuvable")
+    return FileResponse(target)

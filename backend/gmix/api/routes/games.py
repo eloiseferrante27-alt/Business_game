@@ -149,7 +149,10 @@ def _world(pack: dict[str, Any]) -> dict[str, Any]:
     ]
     archetypes = [{"id": k, "label": a["label"]} for k, a in pack.get("building_archetypes", {}).items()]
     classes = {k: c["label"] for k, c in pack.get("network", {}).get("distance_classes", {}).items()}
-    return {"blocks": blocks, "sites": sites, "archetypes": archetypes, "distance_classes": classes}
+    ambiances = [{"id": k, "label": a["label"], "palette": a.get("palette", "reference")}
+                 for k, a in pack.get("ambiances", {}).items()]  # fmt: skip
+    return {"blocks": blocks, "sites": sites, "archetypes": archetypes, "distance_classes": classes,
+            "ambiances": ambiances}  # fmt: skip
 
 
 def _pack_ids() -> list[str]:

@@ -16,7 +16,7 @@ from gmix import __version__
 from gmix.amine_project import AmineProject
 from gmix.api import ws
 from gmix.api.deps import ensure_producer
-from gmix.api.routes import accounts, ai, catalog, documents, games, groups, lobbies, system
+from gmix.api.routes import accounts, ai, catalog, documents, games, groups, learning, lobbies, system
 from gmix.db import get_engine
 from gmix.game.servers import GameServers
 from gmix.llm.model_library import manager as model_downloads
@@ -59,6 +59,7 @@ app.include_router(games.router)
 app.include_router(documents.router)
 app.include_router(lobbies.router)
 app.include_router(groups.router)
+app.include_router(learning.router)
 app.include_router(catalog.router)
 app.include_router(ai.router)
 app.include_router(ws.router)

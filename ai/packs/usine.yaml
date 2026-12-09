@@ -295,10 +295,20 @@ zoning_rules:
     provenance: {status: calibre, note: "Voir values zonage.marche_max_maintenance_m."}
 
 # Ambiances (clé du contrat depuis T2 : annexe 0013 §1 GameParams.ambiance, §2 et §2 bis décision 1) : décor seul,
-# aucun calcul. styles = matériaux de façade permis (variante style de prop_wall_panel). palette, season et vegetation
-# limitées à reference, ete et normale (aspect actuel) tant que Godot n'en rend pas d'autre.
+# aucun calcul. styles = matériaux de façade permis (variante style de prop_wall_panel). palette = couleurs des sols,
+# façades, clôtures, portes et routes (spec.PALETTES, rendues par la maquette) ; season et vegetation limitées à ete
+# et normale tant que Godot n'en rend pas d'autre. La première est l'ambiance par défaut.
 ambiances:
   zone_industrielle: {label: Zone industrielle, palette: reference, season: ete, vegetation: normale, styles: [bardage, brique]}
+  usine_moderne: {label: Usine moderne, palette: moderne, season: ete, vegetation: normale, styles: [bardage]}
+  site_classique: {label: Site industriel classique, palette: classique, season: ete, vegetation: normale, styles: [brique]}
+  epure: {label: Style épuré, palette: epure, season: ete, vegetation: normale, styles: [bardage]}
+
+# Connexions entre départements (layout.connections), en plus du flux marche_en_avant (logistique) et des trajets à pied
+# de layout.TIMED_LINKS : une porte de chaque côté, un trajet praticable par les routes et les allées du campus.
+circulation:
+  logistic: [[quai, reception]]               # le camion déchargé au quai passe en réception
+  pedestrian: [[pilotage, production], [pilotage, quai]]  # tournée du pilotage : lignes et quai (bureaux loin du quai, apart)
 
 clock:
   days_per_turn: 5
@@ -316,6 +326,7 @@ limits:                  # [min, max, défaut], format de `ranges` (annexe §1, 
 
 params:
   - {id: lines, label: Lignes de production, type: int, min: 1, max: 3, default: 2}
+  - {id: monde_dense, label: Monde industriel dense, type: int, min: 0, max: 1, default: 0}
 
 # Facteurs appliqués aux valeurs de référence (machine_types, fournisseur standard). Tous `calibre` : voir
 # machine.facteur_mtbf, qualite.facteur_defauts, client.charge, client.delai_promis_jours, client.variabilite,

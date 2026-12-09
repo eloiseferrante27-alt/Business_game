@@ -194,6 +194,9 @@ static var OK: Color = _c("OK")
 static var WARN: Color = _c("WARN")
 static var ERROR: Color = _c("ERROR")
 static var INFO: Color = _c("INFO")
+## Signal « information » des crises (cahier G-MIX UX-01 : bleu + symbole « i ») ; fixe, quelle que soit la palette, car
+## INFO varie avec elle (vert dans la palette par défaut). Attention et critique : WARN et ERROR.
+const SIGNAL_INFO := Color("#1F5FA8")
 static var BACKDROP: Color = _c("BACKDROP")
 static var PANEL: Color = _c("PANEL")
 static var FIELD: Color = _c("FIELD")

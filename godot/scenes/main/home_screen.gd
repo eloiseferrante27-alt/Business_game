@@ -9,9 +9,20 @@ const ROLE_NAMES := {"player": "joueur", "trainer": "formateur", "admin": "admin
 const GAME_STATUS := {"draft": "brouillon", "generating": "conception en cours", "ready": "prêt", "failed": "échec"}
 const DESIGN_EXAMPLE := "Une usine de fabrication de vélos électriques qui peine à tenir ses délais : deux lignes d'assemblage, des pannes fréquentes sur la ligne de soudure et des fournisseurs de batteries parfois en retard."
 ## Étapes de la conception (GET /games/{id}/job, `stage`) dans l'ordre, avec leur libellé.
-const DESIGN_STAGES := [["brief", "Lecture de votre brief"], ["domaine", "Choix du domaine"], ["concept", "Idée générale du scénario"], ["simulation", "Construction de la simulation"], ["monde", "Plan du monde"], ["placement", "Placement des bâtiments"], ["personnages", "Personnages"], ["parcours", "Parcours pédagogique"], ["controle", "Vérifications"], ["done", "Jeu prêt à relire"]]
+const DESIGN_STAGES := [["brief", "Lecture de votre brief"], ["domaine", "Choix du domaine"], ["pack", "Écriture de votre usine (secteur, produits, machines)"], ["assets", "Recherche des modèles 3D"], ["concept", "Idée générale du scénario"], ["simulation", "Construction de la simulation"], ["monde", "Plan du monde"], ["placement", "Placement des bâtiments"], ["personnages", "Personnages"], ["parcours", "Parcours pédagogique"], ["controle", "Vérifications"], ["done", "Jeu prêt à relire"]]
 const DESIGN_POLL_S := 2.0  # l'API ne relaie pas encore generation.* par le WebSocket : interrogation
 const LOBBY_STATUS :={"ready": "ouvert", "running": "en cours", "closed": "terminé", "draft": "brouillon"}
+## Conversation de conception : section régénérée (POST /games/{id}/design/regenerate) selon les mots du message.
+# shortcut: mots-clés fixes, la première section trouvée gagne ; passer par un classement du modèle si les demandes ratent leur section
+const CHAT_SECTIONS := [
+	["pack", ["produit", "fabrique", "machine", "cadence", "prix", "secteur", "matière", "matiere", "fournisseur", "voiture", "modèle 3d"]],
+	["monde", ["bâtiment", "batiment", "campus", "plan", "hall", "entrepôt", "entrepot", "ambiance", "monde", "décor", "decor"]],
+	["personnages", ["personnage", "pnj", "agent", "caractère", "caractere", "ton ", "employé", "employe"]],
+	["objectifs", ["objectif", "difficult", "niveau", "aléa", "alea", "panne", "événement", "evenement", "pédagog", "pedagog", "facile", "dur"]],
+]
+const CHAT_SECTION_LABELS := {"pack": "usine (secteur, produits, machines)", "entreprise": "entreprise", "objectifs": "objectifs et difficulté", "personnages": "personnages", "monde": "monde"}
+## Sections du rapport de conception (`usage.sections`) -> libellé.
+const DESIGN_SECTION_LABELS := {"concept": "entreprise", "world": "monde", "cast": "personnages", "journey": "objectifs pédagogiques"}
 
 var _status: Label
 var _tabs: TabContainer
@@ -27,7 +38,7 @@ var _advanced: VBoxContainer  # options avancées repliables du formulaire
 var _pack_select: OptionButton  # seulement s'il y a plusieurs packs (`packs[]` des options)
 var _pack_index := 0
 var _option_getters: Dictionary = {}  # id d'une option du pack -> Callable qui lit sa valeur
-var _option_controls: Dictionary = {}  # id d'une option du pack -> SpinBox ou OptionButton
+var _option_controls: Dictionary = {}  # id d'une option du pack -> contrôle de saisie
 var _theme_select: OptionButton
 var _theme_info: Label
 var _module_checks: Array = []  # [[id, CheckBox]]
@@ -59,6 +70,9 @@ var _design_started_ms := 0
 var _design_game := ""  # jeu en cours de conception (suivi par GET /games/{id}/job)
 var _schema: GmixWorldSchema  # schéma du monde : ses réglages rejoignent `_locks`
 var _designed: Dictionary = {}  # jeu conçu (GET /games/{id}) : ses params sont la base de « Appliquer »
+var _chat: VBoxContainer  # fil de la conversation de conception
+var _chat_section := ""  # section en cours de régénération ; "" : conception complète ; "pack" : usine réécrite
+var _chat_brief := ""  # premier message de la conversation : base des réécritures du pack
 var _new_username: LineEdit
 var _new_name: LineEdit
 var _new_password: LineEdit
@@ -133,19 +147,28 @@ func _build_staff(column: VBoxContainer) -> void:
 	var form_box := Ui.vbox(form_panel)
 	var mode := Ui.hbox(form_box)
 	_mode_row = mode
-	mode.add_child(Ui.label("Concevoir avec l'IA", 22))
-	# shortcut: « Choisir les paramètres » retiré de l'écran ; le formulaire reste pour flow_test (qui choisit l'index 0)
+	mode.add_child(Ui.label("Mode de création", 22))
+	# Deux voies de création visibles : paramètres ou brief IA.
 	_mode_select = Ui.select(["Choisir les paramètres", "Concevoir avec l'IA"])
+	_mode_select.custom_minimum_size.x = 320
 	_mode_select.selected = 1
-	_mode_select.visible = false
+	_mode_select.visible = true
 	_mode_select.item_selected.connect(func(_index: int) -> void: _apply_mode())
 	mode.add_child(_mode_select)
 	_form = Ui.scroll_list(form_box)
 	_design = Ui.scroll_list(form_box)
 	_build_design_panel()
+	var path_hint := Ui.label("1. Créer le monde et son scénario   →   2. Relire le jeu   →   3. Créer une séance et ses équipes   →   4. Superviser et débriefer", Ui.MIN_FONT, Ui.MUTED, true)
+	form_box.add_child(path_hint)
 	_generate_button = Ui.button("Générer le business game", _generate, true)
 	form_box.add_child(_generate_button)
 	_apply_mode()
+
+	var scenarios_tab := PanelContainer.new()
+	scenarios_tab.name = "Scénarios prêts à jouer"
+	tabs.add_child(scenarios_tab)
+	var scenarios := Ui.scroll_list(scenarios_tab)
+	_load_scenarios(scenarios)
 
 	var games_tab := PanelContainer.new()
 	games_tab.name = "Mes jeux"
@@ -269,7 +292,13 @@ func _build_generation_form() -> void:
 ## Option d'un pack (format ActionField : entier borné ou choix) ; sa valeur se lit par `_option_getters[id]`.
 func _build_option(box: Node, option: Dictionary) -> void:
 	var control: Control
-	if option["type"] == "int":
+	if option["type"] == "int" and option.get("min") == 0 and option.get("max") == 1:
+		var toggle := CheckButton.new()
+		toggle.text = "Activer"
+		toggle.button_pressed = int(option.get("default", 0)) == 1
+		_option_getters[option["id"]] = func() -> Variant: return 1 if toggle.button_pressed else 0
+		control = toggle
+	elif option["type"] == "int":
 		var spin := _spin(option["min"], option["max"], option["default"] if option.get("default") != null else option["min"], option["step"] if option.get("step") != null else 1)
 		_option_getters[option["id"]] = func() -> Variant: return int(spin.value)
 		control = spin
@@ -382,28 +411,36 @@ func _apply_mode() -> void:
 	_form.get_parent().visible = not designing
 	_generate_button.visible = not designing
 	_design.get_parent().visible = designing
+	_chat_reset()  # changer de mode (contrôles automatiques) repart d'un nouveau jeu
 
 
 func _build_design_panel() -> void:
-	_design.add_child(Ui.label("Brève description (brief)", 0, Color.WHITE))
+	_design.add_child(Ui.label("Conversation avec l'IA", 0, Color.WHITE))
+	_chat = Ui.vbox(_design, 6)
 	_brief = TextEdit.new()
-	_brief.placeholder_text = "Décrivez l'usine, ses difficultés, ce que vos joueurs doivent apprendre."
+	_brief.placeholder_text = "Décrivez l'usine, ses difficultés, ce que vos joueurs doivent apprendre. Ensuite, demandez des changements : « passe à 2 bâtiments », « des personnages plus exigeants »…"
 	_brief.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	_brief.custom_minimum_size.y = 110
+	_brief.custom_minimum_size.y = 80
 	_brief.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_design.add_child(_brief)
 	_domain_select = OptionButton.new()
 	_domain_select.add_item("Choisi par l'IA d'après votre demande")
 	_form_row(_design, "Domaine", _domain_select, false)
+	_domain_select.get_parent().visible = false  # page réduite au brief et à la maquette : l'IA choisit le domaine
 	var row := Ui.flow(_design)
 	_design_button = Ui.button("Concevoir avec l'IA", _design_start, true, "play")
 	row.add_child(_design_button)
 	row.add_child(Ui.button("Utiliser l'exemple", func() -> void: _brief.text = DESIGN_EXAMPLE))
+	row.add_child(Ui.button("Nouvelle conversation", _chat_reset))
 	_design_state = Ui.vbox(_design, 8)
+	# Contraintes, réglages du schéma et documents masqués (valeurs par défaut envoyées) : l'IA décide de tout.
 	_design_fixed = Ui.vbox(_design, 8)
+	_design_fixed.visible = false
 	_schema = GmixWorldSchema.new()
+	_schema.show_settings = false
 	_design.add_child(_schema)
 	_documents = GmixDocumentsPanel.new()
+	_documents.visible = false
 	_design.add_child(_documents)
 
 
@@ -480,8 +517,13 @@ func _lock_choice(parent: Node, caption: String, key: String, control: OptionBut
 	_lock_row(parent, caption, key, control, func() -> Variant: return ids[control.selected], func(v: Variant) -> void: control.select(maxi(ids.find(v), 0)))
 
 
-func _design_start() -> void:
-	if _brief.text.strip_edges().length() < 20:
+## `brief` et `said` : réécriture du pack depuis la conversation (brief complet envoyé, message affiché).
+func _design_start(brief := "", said := "") -> void:
+	if brief.is_empty() and not _designed.is_empty():  # jeu déjà conçu dans cette conversation : consigne
+		await _design_iterate(_brief.text.strip_edges())
+		return
+	var text := brief if not brief.is_empty() else _brief.text.strip_edges()
+	if text.length() < 20:
 		_message("Votre brief est un peu court : décrivez l'usine en une ou deux phrases (20 caractères au moins).", true)
 		return
 	var fixed := {}
@@ -492,7 +534,7 @@ func _design_start() -> void:
 	var domain := "" if _domain_select.selected < 1 else str(_domain_ids[_domain_select.selected - 1])
 	if not domain.is_empty() and domain != "usine":
 		fixed = {}  # les champs du formulaire sont ceux du pack usine
-	var body := {"pack": domain if not domain.is_empty() else "usine", "brief": _brief.text.strip_edges(), "fixed": fixed}
+	var body := {"pack": domain if not domain.is_empty() else "usine", "brief": text, "fixed": fixed}
 	if not domain.is_empty():
 		body["domain"] = domain
 	if _design_players_min != null:
@@ -513,7 +555,90 @@ func _design_start() -> void:
 		return
 	_message("", true)
 	_design_game = str(res["data"]["game_id"])
+	_chat_section = "pack" if not said.is_empty() else ""
+	if said.is_empty():
+		_chat_brief = text
+		_chat_say(true, text)
+	_brief.text = ""
 	await _design_follow()
+
+
+## Consigne d'un message suivant : régénère la section qu'il vise sur le jeu de la conversation.
+func _design_iterate(text: String) -> void:
+	if text.is_empty():
+		return
+	var section := _chat_section_for(text)
+	_chat_say(true, text)
+	_brief.text = ""
+	if section == "pack":  # produits, machines, secteur : l'usine entière est réécrite, nouveau jeu
+		await _design_start(("%s\nChangement demandé : %s" % [_chat_brief, text]).left(2000), text)
+		return
+	_design_button.disabled = true
+	_design_started_ms = Time.get_ticks_msec()
+	var res: Dictionary = await Api.post_json("/api/v1/games/%s/design/regenerate" % str(_designed["id"]), {"section": section, "note": text.left(300)})
+	if not res["ok"]:
+		_design_button.disabled = false
+		_chat_say(false, "Je n'ai pas pu lancer ce changement : %s" % res["error"])  # 409 : conception en cours ou partie lancée
+		return
+	_design_game = str(_designed["id"])
+	_chat_section = section
+	await _design_follow()
+
+
+func _chat_section_for(text: String) -> String:
+	var lower := text.to_lower() + " "
+	for entry: Array in CHAT_SECTIONS:
+		if (entry[1] as Array).any(func(word: String) -> bool: return lower.contains(word)):
+			return entry[0]
+	return "entreprise"
+
+
+func _chat_say(mine: bool, text: String) -> void:
+	var bubble := Ui.vbox(Ui.panel(_chat), 2)
+	bubble.add_child(Ui.label("Vous" if mine else "IA", 15, Color.WHITE if mine else Ui.ACCENT))
+	bubble.add_child(Ui.label(text, 0, Color.WHITE, true))
+
+
+func _chat_reset() -> void:
+	if _chat == null:
+		return
+	Ui.clear(_chat)
+	Ui.clear(_design_state)
+	_designed = {}
+	_design_game = ""
+	_chat_section = ""
+	_chat_brief = ""
+	if _schema != null:
+		_schema.show_spec({})  # maquette du pack, sans jeu conçu
+
+
+## Réponse de l'IA dans le fil : ce qui a été fait, le jeu obtenu, ce qui a été complété par les règles de base.
+func _chat_reply(game: Dictionary, usage: Dictionary) -> String:
+	var spec: Dictionary = game["spec"] if game.get("spec") is Dictionary else {}
+	var meta: Dictionary = spec.get("meta", {})
+	var params: Dictionary = spec.get("params", {})
+	var lines: Array[String] = []
+	lines.append(("C'est fait : j'ai refait la partie « %s » selon votre demande." % CHAT_SECTION_LABELS[_chat_section]) if not _chat_section.is_empty() else "Voici votre usine.")
+	lines.append("%s · %s, %s semaines." % [str(game.get("title", "")), str(meta.get("difficulty_label", params.get("difficulty", ""))), str(int(params.get("weeks", 0)))])
+	var products: Array = (spec.get("products", []) as Array).map(func(p: Dictionary) -> String: return str(p["name"]))
+	if not products.is_empty():
+		lines.append("Produits : %s." % ", ".join(products))
+	var buildings: Array = (spec.get("world", {}) as Dictionary).get("buildings", [])
+	lines.append("%d bâtiment%s, ambiance %s." % [maxi(buildings.size(), 1), "s" if buildings.size() > 1 else "", str(params.get("ambiance", "par défaut")).replace("_", " ")])
+	var sections: Dictionary = usage.get("sections", {}) if usage.get("sections") is Dictionary else {}
+	var fallback: Array = sections.keys().filter(func(key: String) -> bool: return sections[key] == "repli" and key != "domain")
+	if not fallback.is_empty():
+		lines.append("Complété par les règles de base : %s." % ", ".join(fallback.map(func(key: String) -> String: return DESIGN_SECTION_LABELS.get(key, key))))
+	var unmet := _list_text(usage.get("unmet"))
+	if not unmet.is_empty():
+		lines.append("Pas simulé : %s" % unmet)
+	var review: Dictionary = game["review"] if game.get("review") is Dictionary else {}
+	var models: Array = (review.get("world_assets", []) as Array).map(func(a: Dictionary) -> String:
+		return "%s (%s)" % [a.get("name", ""), {"polyhaven": "modèle Poly Haven", "shapes": "volumes simples"}.get(a.get("source"), "sans modèle")])
+	if not models.is_empty():
+		lines.append("Modèles 3D : %s." % ", ".join(models))
+	lines.append("La maquette 3D est à jour. Demandez un autre changement, ou « Relire et publier ».")
+	return "\n".join(lines)
 
 
 ## Interroge le job toutes les 2 s jusqu'à son terme, puis charge le jeu conçu.
@@ -554,6 +679,7 @@ func _prefill(game: Dictionary) -> void:
 		_design_players_min.set_value_no_signal(float(params.get("players_min", _design_players_min.value)))
 		_design_players_max.set_value_no_signal(float(params.get("players_max", _design_players_max.value)))
 	_schema.show_spec(spec)
+	_schema.show_world_assets(game["review"].get("world_assets", []) if game.get("review") is Dictionary else [])
 
 
 ## PUT /games/{id}/params : les params du jeu conçu, remplacés par les valeurs des champs et du schéma (même graine).
@@ -591,6 +717,7 @@ func _design_show(job: Dictionary, game: Dictionary = {}) -> void:
 		if job.get("stage") == "interrupted":
 			why = "La conception a été interrompue (le service a redémarré). " + why
 		state.add_child(Ui.label(why.strip_edges(), 0, Color.WHITE, true))
+		_chat_say(false, "Je n'ai pas réussi. %s" % why.strip_edges())
 		return
 	if status == "succeeded":
 		state.add_child(Ui.label("Votre usine est conçue", 22, Ui.OK))
@@ -606,6 +733,7 @@ func _design_show(job: Dictionary, game: Dictionary = {}) -> void:
 		var buttons := Ui.flow(state)
 		if not game.is_empty():
 			_prefill(game)
+			_chat_say(false, _chat_reply(game, usage))
 			buttons.add_child(Ui.button("Appliquer mes modifications", _apply_changes, false, "refresh"))
 			buttons.add_child(Ui.button("Relire et publier", func() -> void: _open_review(_designed), true, "play"))
 		return
@@ -775,6 +903,37 @@ func _publish(game_id: String) -> void:
 		return
 	_message("Jeu publié", false)
 	await _load_games()
+
+
+func _load_scenarios(host: VBoxContainer) -> void:
+	host.add_child(Ui.label("Démarrer avec un scénario jouable", 24, Ui.ACCENT))
+	host.add_child(Ui.label("Le monde, les missions, les pannes et le calendrier sont liés. Créez le jeu, relisez-le dans Mes jeux, puis créez une séance et ses équipes.", 0, Ui.MUTED, true))
+	var res: Dictionary = await Api.get_json("/api/v1/scenario-templates")
+	if not is_instance_valid(host):
+		return
+	if not res["ok"]:
+		host.add_child(Ui.label("Scénarios indisponibles : %s" % res["error"], 0, Ui.WARN, true))
+		return
+	for template: Dictionary in res["data"]:
+		var box := Ui.vbox(Ui.panel(host), 8)
+		box.add_child(Ui.label(str(template["title"]), 22, Ui.ACCENT, true))
+		box.add_child(Ui.label(str(template["description"]), 0, Ui.TEXT, true))
+		box.add_child(Ui.label("Mode guidé, quatre décisions et bilan" if template["mode"] == "guided" else "%s semaines · %d objectifs pédagogiques" % [GameText.number(template.get("weeks")), (template.get("objectives", []) as Array).size()], 0, Ui.MUTED, true))
+		var create := Ui.button("Créer ce monde et son scénario", func() -> void: pass, true)
+		create.pressed.connect(func() -> void:
+			create.disabled = true
+			var result: Dictionary = await Api.post_json("/api/v1/scenario-templates/%s/games" % template["id"])
+			if not is_instance_valid(create):
+				return
+			create.disabled = false
+			if not result["ok"]:
+				_message(result["error"], true)
+				return
+			_message("Jeu créé : %s. Créez maintenant une séance depuis Mes jeux." % result["data"]["title"])
+			await _load_games()
+			_tabs.current_tab = 2
+		)
+		box.add_child(create)
 
 
 func _generate() -> void:

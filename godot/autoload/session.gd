@@ -65,6 +65,17 @@ func is_manager() -> bool:
 	return lobby.get("is_manager", false)
 
 
+## Vue publique `state.learning` (docs/pedagogie/contrats.md) ; {} pour une partie sans suivi pédagogique.
+func learning() -> Dictionary:
+	var view: Variant = state().get("learning")
+	return view if view is Dictionary else {}
+
+
+## Mode guidé (MODULIA, MOD-01) : ni semaines, ni « prêt », ni avance.
+func guided() -> bool:
+	return learning().get("mode") == "guided"
+
+
 ## Id de mon rôle de jeu ("" : aucun).
 func my_role() -> String:
 	var role: Variant = lobby.get("my_role")
@@ -140,6 +151,13 @@ func module_block(module_id: String) -> String:
 
 func url(suffix := "") -> String:
 	return "/api/v1/lobbies/%s%s" % [lobby.get("id", ""), suffix]
+
+
+## PUT confié à la séance (qui survit aux écrans) : enregistrement d'un écran qu'on quitte avant la fin de son délai.
+func put_later(path: String, body: Dictionary) -> void:
+	var res: Dictionary = await Api.put_json(path, body)
+	if not res["ok"]:
+		push_warning("Enregistrement en quittant l'écran refusé (%s) : %s" % [path, res["error"]])
 
 
 ## État public renvoyé par une action (start, advance, actions) : affiché sans attendre le WebSocket.

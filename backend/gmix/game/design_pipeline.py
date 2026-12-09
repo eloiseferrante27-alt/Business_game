@@ -25,6 +25,7 @@ from gmix.game.spec import (
     default_params,
     forbidden_in_text,
     load_pack,
+    pack_path,
 )
 from gmix.settings import get_settings
 
@@ -68,8 +69,7 @@ def brief_sha256(brief: str) -> str:
 
 def pack_sha256(pack_id: str) -> str:
     """Octets du fichier du pack (`atelier` : ai/simulation.yaml)."""
-    ai = get_settings().gmix_ai_dir
-    path = ai / "simulation.yaml" if pack_id == "atelier" else ai / "packs" / f"{pack_id}.yaml"
+    path = get_settings().gmix_ai_dir / "simulation.yaml" if pack_id == "atelier" else pack_path(pack_id)
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 

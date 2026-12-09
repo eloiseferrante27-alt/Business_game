@@ -4,6 +4,9 @@ extends RefCounted
 ## (`criteria[].series`) avec cible et seuil partiel, les aléas, les causes tirées de `log[].kind`, puis leçons, notions et sources.
 ## Débrief comparé : mêmes courbes, une série par équipe. `entries` : [{name, report}] (une seule entrée hors groupe).
 ## Tout texte de l'API passe par GameText.esc avant un RichTextLabel ; les Label n'interprètent pas le BBCode.
+## Partie pédagogique (`report.objectives`, cahier EVA-06) : une section par objectif après les leçons ; sans ce champ
+## (ancienne partie), l'écran reste inchangé. `report.scenario` : score MODULIA du barème fixe, séparé de toute
+## appréciation humaine (MOD-06). Le formateur du lobby ouvert (Session) exporte le bilan en JSON ou CSV (EVA-07).
 
 const VERDICTS := {"atteint": "atteint", "partiel": "partiel", "non_atteint": "non atteint", "sans_objet": "sans objet"}
 static var VERDICT_COLORS := {"atteint": UiTokens.OK, "partiel": UiTokens.WARN, "non_atteint": UiTokens.ERROR, "sans_objet": UiTokens.MUTED}
@@ -14,6 +17,7 @@ const CAUSES := [["decision", "Vos décisions"], ["auto", "Pilote automatique"],
 static func show_window(parent: Node, title: String, entries: Array, group_id := "") -> void:
 	var dialog := AcceptDialog.new()
 	dialog.title = title
+	dialog.theme = GmixGameSkin.theme()
 	dialog.ok_button_text = "Fermer"
 	var column := Ui.scroll_list(dialog, 160)
 	column.get_parent().custom_minimum_size.x = 320
@@ -41,16 +45,9 @@ static func fill(box: Control, entries: Array, group_id := "") -> void:
 	if entries.is_empty():
 		return
 	var solo := entries.size() == 1
-	var first: Dictionary = entries[0]["report"]
-	var criteria: Array = first.get("criteria", [])
-	if not criteria.is_empty():
-		box.add_child(Ui.label("Critères de réussite" if solo else "Courbes comparées", 24))
-	for criterion: Dictionary in criteria:
-		_criterion(box, criterion, entries)
-	for entry: Dictionary in entries:
-		if not solo:
-			box.add_child(Ui.label(str(entry["name"]), 24, Ui.ACCENT))
-		_body(box, entry["report"])
+	var visual := GmixVisualDebrief.new()
+	visual.entries = entries
+	box.add_child(visual)
 	if not group_id.is_empty() and solo:
 		var button := Ui.button("Débrief comparé", func() -> void:
 			var error := await show_group(box, group_id)
@@ -60,6 +57,53 @@ static func fill(box: Control, entries: Array, group_id := "") -> void:
 		button.name = "DebriefCompareButton"
 		button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		box.add_child(button)
+	var lobby_id := str(Session.lobby.get("id", ""))
+	if solo and Session.lobby.get("is_manager", false) and not lobby_id.is_empty():
+		_export_row(box, lobby_id)
+
+
+## Export côté serveur (formateur) : le fichier reçu est enregistré tel quel dans user://exports.
+static func _export_row(box: Control, lobby_id: String) -> void:
+	var row := Ui.flow(box, 8)
+	row.name = "ExportRow"
+	var note := Ui.label("", 0, Ui.MUTED, true)
+	for fmt: String in ["json", "csv"]:
+		var button := Ui.button("Exporter (%s)" % fmt.to_upper(), func() -> void:
+			note.text = "Export en cours…"
+			var res := await export_report(note, lobby_id, fmt)
+			note.text = res["text"]
+			note.add_theme_color_override("font_color", Ui.MUTED if res["ok"] else Ui.ERROR)
+		)
+		button.name = "Export%sButton" % fmt.to_upper()
+		row.add_child(button)
+	box.add_child(note)
+
+
+## GET /lobbies/{id}/debrief/export?fmt=json|csv. Corps brut (CSV non JSON) : requête directe avec le jeton d'Api.
+## Renvoie {ok, text, path}.
+static func export_report(holder: Node, lobby_id: String, fmt: String) -> Dictionary:
+	var http := HTTPRequest.new()
+	http.timeout = AppConfig.request_timeout_s
+	holder.add_child(http)
+	var url := "%s/api/v1/lobbies/%s/debrief/export?fmt=%s" % [AppConfig.api_base_url, lobby_id, fmt]
+	if http.request(url, Api.auth_headers()) != OK:
+		http.queue_free()
+		return {"ok": false, "text": Api.UNREACHABLE, "path": ""}
+	var response: Array = await http.request_completed
+	http.queue_free()
+	if response[0] != HTTPRequest.RESULT_SUCCESS:
+		return {"ok": false, "text": Api.UNREACHABLE, "path": ""}
+	var body: PackedByteArray = response[3]
+	if response[1] != 200:
+		return {"ok": false, "text": Api._error_text(response[1], JSON.parse_string(body.get_string_from_utf8())), "path": ""}
+	DirAccess.make_dir_recursive_absolute("user://exports")
+	var path := "user://exports/bilan-%s.%s" % [lobby_id, fmt]
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return {"ok": false, "text": "Enregistrement impossible : %s" % error_string(FileAccess.get_open_error()), "path": ""}
+	file.store_buffer(body)
+	file.close()
+	return {"ok": true, "text": "Bilan enregistré : %s" % ProjectSettings.globalize_path(path), "path": path}
 
 
 static func _criterion(box: Control, criterion: Dictionary, entries: Array) -> void:
@@ -174,3 +218,76 @@ static func _body(box: Control, report: Dictionary) -> void:
 	var text := Ui.rich()
 	text.text = GameText.debrief_bbcode(report, false)
 	box.add_child(text)
+	_scenario(box, report)
+	_objectives(box, report)
+
+
+## MOD-06 : score du barème fixe MODULIA, étape par étape ; l'appréciation du formateur reste à part (par preuve).
+static func _scenario(box: Control, report: Dictionary) -> void:
+	var sc: Variant = report.get("scenario")
+	if not sc is Dictionary or sc.get("score") == null:
+		return
+	var head := Ui.label("Score MODULIA (barème fixe du scénario)", 24)
+	head.name = "ScenarioScore"
+	box.add_child(head)
+	var decisions: Array = sc.get("decisions", [])
+	var total := 0
+	for d: Dictionary in decisions:
+		total += int(d.get("max", 0))
+	var line := "Score : %d points sur %d" % [int(sc["score"]), total if total > 0 else 100]
+	if int(sc.get("penalty", 0)) > 0:
+		line += " (pénalité de %d points incluse)" % int(sc["penalty"])
+	box.add_child(Ui.label(line, 0, Ui.ACCENT, true))
+	for d: Dictionary in decisions:
+		var text := "Étape %s · %s : choix %s, %d/%d (référence %s)" % [d.get("step", ""), d.get("title", ""), d.get("choice", ""), int(d.get("note", 0)), int(d.get("max", 0)), d.get("reference", "")]
+		if not str(d.get("comment", "")).is_empty():
+			text += ". %s" % d["comment"]
+		box.add_child(Ui.label(text, 0, Ui.TEXT, true))
+	var results: Dictionary = sc.get("results", {})
+	if not results.is_empty():
+		box.add_child(Ui.label("Production %s · OTIF %s · coût total %s" % [GameText.number(results.get("production")), GameText.kpi_value("%", results.get("otif")), GameText.money(results.get("total_cost"))], 0, Ui.TEXT, true))
+	for context in sc.get("context", []):
+		box.add_child(Ui.label(str(context), 0, Ui.MUTED, true))
+	box.add_child(Ui.label("Ce score vient du barème fixe du scénario. L'appréciation du formateur (quatre axes, par preuve, dans les objectifs ci-dessous) en est distincte : elle ne s'y ajoute pas et ne le modifie pas.", 0, Ui.MUTED, true))
+
+
+## EVA-06 : une section par objectif (situation, décisions liées, preuves et appréciations lisibles, question, notions).
+static func _objectives(box: Control, report: Dictionary) -> void:
+	var sections: Variant = report.get("objectives")
+	if not sections is Array or (sections as Array).is_empty():
+		return
+	var head := Ui.label("Objectifs pédagogiques", 24)
+	head.name = "ObjectivesHeading"
+	box.add_child(head)
+	var cautions := {}
+	for section: Dictionary in sections:
+		cautions[str(section.get("caution", ""))] = true
+	cautions.erase("")
+	for caution: String in cautions:
+		box.add_child(Ui.label("Prudence : %s" % caution, 0, Ui.WARN, true))
+	var spec := Session.spec()
+	for section: Dictionary in sections:
+		var o: Dictionary = section.get("objective", {})
+		var card := Ui.vbox(Ui.panel(box), 6)
+		card.name = "DebriefObjective_%s" % str(o.get("id", "")).validate_node_name()
+		card.add_child(Ui.label(str(o.get("title", o.get("id", ""))), 20, Ui.ACCENT, true))
+		var verb := str(o.get("verb", ""))
+		card.add_child(Ui.label("Objectif : %s %s." % [verb.left(1).to_upper() + verb.substr(1), o.get("text", "")], 0, Ui.TEXT, true))
+		card.add_child(Ui.label("Situation : %s" % GmixEvidence.missions_line(section.get("missions", [])), 0, Ui.TEXT, true))
+		var decisions: Array = section.get("decisions", [])
+		card.add_child(Ui.label("Décisions liées (journal de l'équipe)", 0, Ui.ACCENT, true))
+		if decisions.is_empty():
+			card.add_child(Ui.label("Aucune décision du journal n'est liée à cet objectif.", 0, Ui.MUTED, true))
+		for d: Dictionary in decisions:
+			var who := "%s (%s)" % [d.get("name", "?"), d.get("by", "")] if d.get("name") != null else str(d.get("by", ""))
+			card.add_child(Ui.label("S%d · %s : %s" % [int(d.get("week", 0)), who, d.get("summary", "")], 0, Ui.TEXT, true))
+		var evidence: Array = section.get("evidence", [])
+		card.add_child(Ui.label("Preuves", 0, Ui.ACCENT, true))
+		if evidence.is_empty():
+			card.add_child(Ui.label("Aucune preuve lisible pour cet objectif.", 0, Ui.MUTED, true))
+		for e: Dictionary in evidence:
+			GmixEvidence.add(card, spec, e)
+		card.add_child(Ui.label("Question de débrief : %s" % section.get("question", o.get("question", "")), 0, Ui.TEXT, true))
+		for notion: Dictionary in section.get("notions", []):
+			var source := " (%s)" % notion["citation"] if notion.get("citation") else ""
+			card.add_child(Ui.label("Notion · %s : %s%s" % [notion.get("title", ""), notion.get("text", ""), source], 0, Ui.MUTED, true))

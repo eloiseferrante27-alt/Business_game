@@ -1,0 +1,294 @@
+# Catalogue pédagogique (cahier d'exigences G-MIX v1.0, PED-01 à PED-05, SCN-02, SCN-03), lu par
+# backend/gmix/game/learning.py. Textes rédigés, sans chiffre : les nombres viennent de l'état public du moteur
+# (sources de données `data_sources`, liste fermée DATA_SOURCES dans learning.py). Une mission référence des actions
+# du moteur ; elle n'en redéfinit ni les coûts ni les effets.
+version: 1
+
+# Objectifs observables (page 3). `action_ids` : il en faut au moins une jouable dans la partie, sinon l'objectif est
+# refusé ou remplacé (PED-01). `indicator` : id de critère ou d'indicateur du moteur.
+objectives:
+  o_app:
+    competency: O-APP
+    title: Anticiper les approvisionnements
+    verb: comparer
+    text: le stock, la consommation et le délai pour choisir l'offre et le nombre de palettes à commander
+    notion_ids: [point_de_commande, delai_et_fiabilite]
+    indicator: stockouts
+    action_ids: [commander_mp]
+    evidence: Besoin estimé, offre retenue, justification et commande réellement exécutée.
+    question: Qu'est-ce qui vous a fait commander à ce moment, et qu'auriez-vous fait avec une offre plus lente ?
+  o_flux:
+    competency: O-FLUX
+    title: Piloter le flux
+    verb: appliquer
+    text: les prochains ordres de fabrication à la demande et aux stocks disponibles
+    notion_ids: [loi_de_little, charge_et_attente]
+    indicator: otif
+    action_ids: [lancer_of]
+    evidence: Calcul de quantité, ligne choisie, ordres lancés et évolution du stock et de l'encours.
+    question: Comment avez-vous choisi le nombre de lots, et qu'est-il arrivé à l'encours ensuite ?
+  o_goulot:
+    competency: O-GOULOT
+    title: Diagnostiquer le goulot
+    verb: identifier
+    text: la machine qui limite le débit de chaque ligne et choisir entre tampon et relève des pauses
+    notion_ids: [goulot, tampon_avant_goulot]
+    indicator: trs
+    action_ids: [proteger_goulot]
+    evidence: Machine identifiée, données citées et comparaison entre débit attendu et débit réel.
+    question: Quelle donnée vous a montré la machine limitante, et qu'a changé votre protection ?
+  o_maint:
+    competency: O-MAINT
+    title: Arbitrer la maintenance
+    verb: arbitrer
+    text: entre arrêt, coût du préventif et risque de pièce manquante
+    notion_ids: [maintenance_preventive, pannes_par_usure]
+    indicator: trs  # présent dans toutes les difficultés ; les arrêts de machine le font baisser
+    action_ids: [preventif, pieces_rechange, priorite_reparation]
+    evidence: Cible de préventif, politique de pièces et justification de priorité.
+    question: Quel risque avez-vous accepté en maintenance, et pourquoi celui-là ?
+  o_coord:
+    competency: O-COORD
+    title: Coordonner les rôles
+    verb: expliquer
+    text: une dépendance entre l'approvisionnement, la production et le service client
+    notion_ids: [otif]
+    indicator: otif
+    action_ids: [commander_mp, lancer_of]
+    evidence: Explication d'une dépendance entre décisions de plusieurs rôles.
+    question: Quelle décision d'un autre rôle a conditionné la vôtre ?
+  o_fin:  # absent du pack usine : sert à vérifier le refus ou le remplacement (recette PED)
+    competency: O-FIN
+    title: Financer l'exploitation
+    verb: arbitrer
+    text: entre découvert, emprunt et délais de paiement pour tenir la trésorerie
+    notion_ids: [bfr]
+    indicator: net_cash
+    action_ids: [emprunter, payer_fournisseur]
+    evidence: Besoin de financement estimé, solution retenue et coût comparé.
+    question: Pourquoi cette solution de financement plutôt qu'une autre ?
+
+  # Mode guidé MODULIA (ai/scenarios/modulia.yaml) : actions du scénario, indicateur = score du bilan.
+  g_reseau:
+    competency: O-RESEAU
+    title: Implanter un entrepôt
+    verb: calculer
+    text: le flux total, le barycentre pondéré et le coût de chaque site pour choisir un entrepôt conforme
+    notion_ids: [otif]
+    indicator: score
+    action_ids: [choisir, valider]
+    evidence: Calculs de flux et de coût, site retenu et contrainte de capacité vérifiée.
+    question: Quel critère a départagé les sites conformes ?
+  g_appro:
+    competency: O-APP
+    title: Sécuriser les approvisionnements
+    verb: comparer
+    text: les besoins nets et les devis sous contrainte de délai et de fiabilité
+    notion_ids: [delai_et_fiabilite, point_de_commande]
+    indicator: score
+    action_ids: [choisir, valider]
+    evidence: Besoins nets calculés, devis comparés et fournisseur conforme retenu.
+    question: Que coûte un fournisseur moins cher mais hors délai ?
+  g_capacite:
+    competency: O-GOULOT
+    title: Dimensionner la capacité
+    verb: calculer
+    text: la capacité conforme du goulot selon le plan de maintenance et la perte amont
+    notion_ids: [capacite_et_trs, maintenance_preventive]
+    indicator: score
+    action_ids: [choisir, valider]
+    evidence: Capacité calculée, perte fournisseur déduite et plan retenu.
+    question: Pourquoi le renfort peut-il devenir utile après un mauvais choix d'achat ?
+  g_service:
+    competency: O-COORD
+    title: Tenir le niveau de service
+    verb: arbitrer
+    text: entre surcoût de transport et OTIF compte tenu de la production disponible
+    notion_ids: [otif]
+    indicator: score
+    action_ids: [choisir, valider]
+    evidence: Commandes complètes calculées, OTIF atteignable et offre retenue.
+    question: Pourquoi une offre express ne compense-t-elle pas des produits indisponibles ?
+
+# Missions réutilisables (SCN-02). `completion` : evidence_submitted (une preuve déposée) ou step_confirmed (guidé).
+missions:
+  m_app:
+    objective_ids: [o_app]
+    title: Sécuriser la matière
+    instruction: >-
+      Comparez le stock de matière, les palettes en route et le point de commande avec la consommation des lignes.
+      Choisissez une offre réalisable et un nombre de palettes, passez la commande, puis expliquez votre calcul.
+    data_sources: [factory.stocks.mp, pending, offers, history]
+    tool_ids: [surexel, carte]
+    action_ids: [commander_mp]
+    constraints:
+      - La place libre du magasin matière limite la quantité.
+      - Chaque fournisseur impose un minimum de commande.
+      - La trésorerie paie la commande.
+    completion: evidence_submitted
+  m_flux:
+    objective_ids: [o_flux]
+    title: Ajuster les ordres de fabrication
+    instruction: >-
+      Comparez la demande à venir, le stock de produits finis et l'encours. Lancez les ordres de fabrication
+      nécessaires sur la ligne choisie, puis expliquez le nombre de lots retenu.
+    data_sources: [factory.stocks.pf, factory.lines, factory.orders, history]
+    tool_ids: [surexel]
+    action_ids: [lancer_of]
+    constraints:
+      - Un ordre de fabrication se lance par lots.
+      - La matière disponible limite la production.
+    completion: evidence_submitted
+  m_goulot:
+    objective_ids: [o_goulot]
+    title: Protéger le goulot
+    instruction: >-
+      Repérez la machine limitante de chaque ligne en comparant débit attendu et débit réel. Choisissez une protection
+      (tampon avant le goulot ou relève des pauses), puis citez les données qui justifient votre choix.
+    data_sources: [factory.lines, factory.machines, history]
+    tool_ids: [surexel]
+    action_ids: [proteger_goulot]
+    constraints:
+      - La protection agit à partir de la semaine suivante.
+    completion: evidence_submitted
+  m_maint:
+    objective_ids: [o_maint]
+    title: Choisir la politique de maintenance
+    instruction: >-
+      Comparez pannes, durées d'arrêt et attentes de pièces par machine. Fixez la cible du préventif et le stock de
+      pièces, puis justifiez la priorité retenue.
+    data_sources: [factory.machines, factory.stocks.spares, history]
+    tool_ids: [surexel]
+    action_ids: [preventif, pieces_rechange]
+    constraints:
+      - Le préventif n'évite pas toute panne.
+      - Une pièce en stock coûte aussi à détenir.
+    completion: evidence_submitted
+  m_otif:
+    objective_ids: [o_coord]
+    title: Expliquer l'OTIF
+    instruction: >-
+      Reliez le service client des dernières semaines aux décisions d'approvisionnement et de production de l'équipe.
+      Expliquez une dépendance entre deux rôles, avec les données de l'historique.
+    data_sources: [history, factory.orders, kpis]
+    tool_ids: [surexel]
+    action_ids: [commander_mp, lancer_of]
+    constraints:
+      - Une corrélation entre deux courbes n'est pas une preuve de cause.
+    completion: evidence_submitted
+
+  etape_a: {objective_ids: [g_reseau], title: Partie A — entrepôt, instruction: "Étudiez les documents de la partie A dans l'onglet Mission, calculez dans SurExel, puis choisissez et validez un site.", data_sources: [scenario.documents], tool_ids: [surexel, documents], action_ids: [choisir, valider], constraints: [Capacité minimale imposée.], completion: step_confirmed, step: A}
+  etape_b: {objective_ids: [g_appro], title: Partie B — approvisionnement, instruction: "Étudiez la nomenclature et les devis de la partie B, calculez les besoins nets, puis choisissez et validez un fournisseur.", data_sources: [scenario.documents], tool_ids: [surexel, documents], action_ids: [choisir, valider], constraints: [Livraison au plus tard au jour prévu et fiabilité minimale.], completion: step_confirmed, step: B}
+  etape_c: {objective_ids: [g_capacite], title: Partie C — capacité, instruction: "Étudiez le calendrier et le rapport de maintenance de la partie C, calculez la capacité conforme, puis choisissez et validez un plan.", data_sources: [scenario.documents], tool_ids: [surexel, documents], action_ids: [choisir, valider], constraints: [Le goulot limite la production.], completion: step_confirmed, step: C}
+  etape_d: {objective_ids: [g_service], title: Partie D — service, instruction: "Étudiez le registre de commandes et les offres de la partie D, calculez l'OTIF atteignable, puis choisissez et validez une offre.", data_sources: [scenario.documents], tool_ids: [surexel, documents], action_ids: [choisir, valider], constraints: [Une commande incomplète ne compte pas.], completion: step_confirmed, step: D}
+
+# Scénarios (SCN-03). Paramètres passés à GameParams ; valeurs du pack pour le reste.
+scenarios:
+  tenir_service:
+    title: Tenir le service sous tension
+    mode: weekly
+    description: >-
+      Simulation hebdomadaire de l'usine : chaque semaine, l'équipe observe, calcule, décide par rôle puis se déclare
+      prête ; le moteur simule la semaine. Deux perturbations sont prévues au calendrier.
+    params:
+      pack: usine
+      theme: industrie
+      modules: [pilotage, production, maintenance]
+      difficulty: decouverte
+      weeks: 6
+      seed: 7
+      events: rares
+      products: 1
+      options: {lines: 2}
+      event_plan:
+        - {week: 2, event_id: retard_transport}
+        - {week: 4, event_id: commande_exceptionnelle}
+    event_policy: planned_only
+    objectives: [o_app, o_goulot, o_coord]
+    missions: [m_app, m_goulot, m_otif]
+    calendar:  # semaine -> mission mise en avant (texte du cahier)
+      1: {label: Prise en main, missions: [m_app]}
+      2: {label: Perturbations routières, missions: [m_app]}
+      3: {label: Stabilisation, missions: [m_goulot]}
+      4: {label: Demande exceptionnelle, missions: [m_goulot, m_otif]}
+      5: {label: Stabilisation, missions: [m_otif]}
+      6: {label: Bilan, missions: [m_otif]}
+  modulia:
+    title: MODULIA Industries — scénario pilote
+    mode: guided
+    description: >-
+      Mode guidé : accueil, quatre décisions confirmées (A, B, C, D) puis bilan noté. Les résultats sont calculés par
+      les règles déterministes du scénario ; aucune semaine n'est simulée et aucun aléa n'est tiré.
+    event_policy: planned_only
+    objectives: [g_reseau, g_appro, g_capacite, g_service]
+    missions: [etape_a, etape_b, etape_c, etape_d]
+  sauver_livraisons:
+    title: Sauver les livraisons
+    mode: weekly
+    description: >-
+      Six semaines pour maintenir l'OTIF face à deux perturbations : un retard transport en semaine 2 menace les
+      stocks de matière, une commande exceptionnelle en semaine 5 sature la capacité. L'équipe apprend à enchaîner
+      les décisions d'achat, de lancement d'ordres et de coordination pour honorer chaque livraison.
+    params:
+      pack: usine
+      theme: industrie
+      modules: [pilotage, production, maintenance]
+      difficulty: decouverte
+      weeks: 6
+      seed: 42
+      events: rares
+      products: 1
+      players_min: 1
+      options: {lines: 2, monde_dense: 1}
+      event_plan:
+        - {week: 2, event_id: retard_transport}
+        - {week: 5, event_id: commande_exceptionnelle}
+    event_policy: planned_only
+    objectives: [o_app, o_flux, o_coord]
+    missions: [m_app, m_flux, m_otif]
+    role_plans:
+      - {players: 1, roles: [responsable_usine]}
+      - {players: 2, roles: [responsable_flux, responsable_atelier]}
+      - {players: 3, roles: [responsable_production, chef_de_ligne, responsable_maintenance]}
+      - {players: 4, roles: [acheteur, ordonnanceur, chef_de_ligne, responsable_maintenance]}
+      - {players: 5, roles: [acheteur, ordonnanceur, chef_de_ligne, technicien_methodes, chef_equipe_maintenance]}
+    calendar:
+      1: {label: Prise en main, missions: [m_app]}
+      2: {label: Retard transport, missions: [m_app]}
+      3: {label: Relance production, missions: [m_flux]}
+      4: {label: Tenir les livraisons, missions: [m_flux, m_otif]}
+      5: {label: Commande exceptionnelle, missions: [m_otif]}
+      6: {label: Bilan livraisons, missions: [m_otif]}
+
+  tenir_service_confirme:
+    title: Tenir le service sous tension — niveau confirmé
+    mode: weekly
+    description: >-
+      Même usine et même graine que le niveau découverte, en difficulté experte (charge plus forte, livraison
+      au lendemain) avec trois perturbations prévues : retard de transport, vague de chaleur, commande exceptionnelle.
+      Calibré pour que les choix d'achat et de pièces de rechange pèsent réellement sur le service et la trésorerie
+      (docs/pedagogie/calibrage-tenir-service.md).
+    params:
+      pack: usine
+      theme: industrie
+      modules: [pilotage, production, maintenance]
+      difficulty: expert
+      weeks: 6
+      seed: 7
+      events: rares
+      products: 1
+      options: {lines: 2}
+      event_plan:
+        - {week: 2, event_id: retard_transport}
+        - {week: 3, event_id: vague_de_chaleur}
+        - {week: 4, event_id: commande_exceptionnelle}
+    event_policy: planned_only
+    objectives: [o_app, o_maint, o_coord]
+    missions: [m_app, m_maint, m_otif]
+    calendar:
+      1: {label: Prise en main, missions: [m_app]}
+      2: {label: Perturbations routières, missions: [m_app]}
+      3: {label: Vague de chaleur, missions: [m_maint]}
+      4: {label: Demande exceptionnelle, missions: [m_maint, m_otif]}
+      5: {label: Stabilisation, missions: [m_otif]}
+      6: {label: Bilan, missions: [m_otif]}

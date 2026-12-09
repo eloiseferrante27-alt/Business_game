@@ -1,0 +1,161 @@
+# Scénario pilote MODULIA Industries (MODULIA_Scenario_Demo_V02.pdf : V0.1 pages 1 à 8, annexe V0.2 pages 9 à 12).
+# Lu par backend/gmix/game/scenario.py, seul à calculer. Données fictives du document, aucune IA, aucun hasard.
+# Les clés `note` et `comment` sont le corrigé formateur : jamais envoyées au client avant le bilan (scenario.public_view).
+id: modulia
+title: MODULIA Industries — scénario pilote
+company: MODULIA Industries
+source: MODULIA_Scenario_Demo_V02.pdf (V0.1 + annexe V0.2)
+
+welcome:
+  mission: >-
+    Vous prenez la responsabilité Supply Chain d'une usine de bureaux en kit à Lyon. Sur un mois de 22 jours ouvrés,
+    vous devez servir sept clients, maîtriser les coûts et atteindre un OTIF de 95 %. Quatre décisions successives
+    déterminent votre score sur 100.
+  direction_note: >-
+    « Notre objectif est de livrer 17 500 bureaux ce mois-ci, avec un OTIF d'au moins 95 %. Nous recherchons un
+    entrepôt de 1 500 emplacements minimum, un approvisionnement fiable et une production suffisante au moindre coût.
+    Justifiez vos arbitrages dans le tableur. »
+
+constants:
+  demand: 17500            # bureaux du mois
+  desks_per_pallet: 10
+  min_capacity: 1500       # emplacements minimum de l'entrepôt
+  plateaux_quoted: 15000   # plateaux des devis B
+  max_delay_days: 5        # livraison des plateaux au plus tard au jour 5
+  min_reliability: 95      # % historique
+  loss_per_day: 400        # bureaux perdus par jour de retard au-delà du jour 5
+  days: 22
+  hours_per_day: 8
+  rate_per_hour: 120       # cadence nominale du goulot (découpe/perçage)
+  transform_cost: 8        # € par bureau conforme produit
+  order_size: 175          # bureaux par commande (100 commandes)
+  orders: 100
+  otif_target: 95
+  otif_penalty: 5          # points retirés si OTIF < 95, cumulatifs
+
+steps:
+  A:
+    title: Implanter un entrepôt
+    place: Bureau logistique
+    mission: >-
+      Calculer le flux total, le barycentre pondéré, puis le coût total de chaque site. Choisir un entrepôt
+      respectant la capacité minimale et minimisant le coût. Le barycentre est une approximation pédagogique en
+      degrés, non une optimisation routière.
+    documents:
+      - id: DOC-A1
+        title: Clients et flux sortants (palettes par mois)
+        text: L'usine de Lyon (4,8357° E ; 45,7640° N) alimente un futur entrepôt central.
+        columns: [Client, Ville, X longitude, Y latitude, Palettes]
+        rows:
+          - [A, Paris, 2.3522, 48.8566, 450]
+          - [B, Lille, 3.0573, 50.6292, 200]
+          - [C, Nantes, -1.5536, 47.2184, 180]
+          - [D, Bordeaux, -0.5792, 44.8378, 250]
+          - [E, Toulouse, 1.4442, 43.6047, 220]
+          - [F, Marseille, 5.3698, 43.2965, 300]
+          - [G, Strasbourg, 7.7521, 48.5734, 150]
+      - id: DOC-A2
+        title: Offres immobilières (mensuelles, fictives)
+        text: >-
+          Le coût transport de base couvre les flux usine-entrepôt-clients en service économique. Capacité minimale
+          imposée : 1 500 emplacements.
+        columns: [ID, Site, Loyer €, Transport €, Capacité]
+        rows:
+          - [A1, Bourges, 12000, 28000, 2200]
+          - [A2, Nevers, 9000, 34000, 1800]
+          - [A3, Orléans, 18000, 25000, 3000]
+          - [A4, Moulins, 7000, 38000, 1400]
+    options:
+      A1: {label: Bourges, rent: 12000, transport: 28000, capacity: 2200, lon: 2.3987, lat: 47.0810, note: 25, comment: "Coût minimal conforme."}
+      A2: {label: Nevers, rent: 9000, transport: 34000, capacity: 1800, lon: 3.1590, lat: 46.9908, note: 20, comment: "Conforme, mais coût supérieur à Bourges."}
+      A3: {label: Orléans, rent: 18000, transport: 25000, capacity: 3000, lon: 1.9093, lat: 47.9030, note: 22, comment: "Réserve de capacité, mais surcoût."}
+      A4: {label: Moulins, rent: 7000, transport: 38000, capacity: 1400, lon: 3.3332, lat: 46.5646, note: 5, comment: "Capacité insuffisante : 1 400 emplacements pour 1 500 exigés."}
+  B:
+    title: Sécuriser les approvisionnements
+    place: Magasin et achats
+    mission: >-
+      Calculer les besoins bruts et nets de chaque composant, puis le coût de chaque devis. Choisir le fournisseur
+      le moins coûteux respectant les deux exigences : livraison au plus tard au jour 5 et fiabilité historique
+      d'au moins 95 %. Chaque jour de retard au-delà du jour 5 coûte 400 bureaux de capacité, non récupérables.
+    documents:
+      - id: TAB-B
+        title: Stock initial et nomenclature (10 bureaux par palette, aucun stock fini)
+        text: "Demande du mois : 17 500 bureaux. Les autres composants sont livrés à temps."
+        columns: [Composant, Par bureau, Stock initial, Prix fixe €]
+        rows:
+          - [Plateau bois, 1, 2500, Selon devis]
+          - [Pied métallique, 4, 10000, 3]
+          - [Kit visserie, 1, 3000, 1]
+          - [Carton, 1, 2000, 2]
+      - id: DOC-B1
+        title: Devis pour 15 000 plateaux (livraison unique)
+        text: >-
+          Le stock initial couvre les trois premiers jours de production. Pour la démo, les arrivées sont fixées au
+          délai annoncé ; aucune panne aléatoire fournisseur.
+        columns: [ID, Prix €/u, Délai (j), Fiabilité %, Port €]
+        rows:
+          - [B1, 18, 2, 99, 500]
+          - [B2, 14, 12, 82, 2000]
+          - [B3, 16, 5, 97, 800]
+          - [B4, 15, 8, 90, 1200]
+    components:  # nomenclature : besoins nets = par bureau x demande - stock ; le plateau est acheté au devis B
+      - {name: Plateau bois, per_desk: 1, stock: 2500, price: null}
+      - {name: Pied métallique, per_desk: 4, stock: 10000, price: 3}
+      - {name: Kit visserie, per_desk: 1, stock: 3000, price: 1}
+      - {name: Carton, per_desk: 1, stock: 2000, price: 2}
+    options:
+      B1: {label: "Fournisseur B1", unit_price: 18, delay: 2, reliability: 99, shipping: 500, note: 20, comment: "Fiable mais cher."}
+      B2: {label: "Fournisseur B2", unit_price: 14, delay: 12, reliability: 82, shipping: 2000, note: 8, comment: "Délai et fiabilité hors cible."}
+      B3: {label: "Fournisseur B3", unit_price: 16, delay: 5, reliability: 97, shipping: 800, note: 25, comment: "Compromis conforme : le moins cher des fournisseurs conformes."}
+      B4: {label: "Fournisseur B4", unit_price: 15, delay: 8, reliability: 90, shipping: 1200, note: 15, comment: "Délai et fiabilité hors cible."}
+  C:
+    title: Piloter la production et la maintenance
+    place: Production et maintenance
+    mission: >-
+      Calculer la capacité conforme = heures x cadence x TRS, arrondie à l'entier inférieur. Déduire la perte de
+      capacité liée au fournisseur choisi. Comparer à la demande et sélectionner un plan.
+    documents:
+      - id: TAB-C
+        title: Calendrier et cadence du goulot (découpe/perçage)
+        text: "22 jours x 8 h = 176 h normales. Cadence nominale 120 bureaux/h. Objectif TRS 85 %."
+        columns: [Jours, Heures/jour, Heures normales, Cadence /h, TRS cible %]
+        rows:
+          - [22, 8, 176, 120, 85]
+      - id: DOC-C1
+        title: Rapport maintenance — vibrations et usure détectées
+        text: "Les TRS sont des hypothèses de scénario, arrêts et pertes qualité compris ; aucune panne tirée au hasard."
+        columns: [ID, Plan, TRS %, Heures sup., Surcoût €]
+        rows:
+          - [C1, Sans intervention, 72, 0, 0]
+          - [C2, Préventif, 88, 0, 4000]
+          - [C3, Correctif planifié, 80, 0, 7000]
+          - [C4, Préventif + renfort, 90, 8, 9000]
+    options:
+      C1: {label: Sans intervention, trs: 72, overtime: 0, extra: 0, note: 5, comment: "Déficit probable."}
+      C2: {label: Préventif, trs: 88, overtime: 0, extra: 4000, note: 25, comment: "Référence en conditions normales."}
+      C3: {label: Correctif planifié, trs: 80, overtime: 0, extra: 7000, note: 12, comment: "Déficit probable."}
+      C4: {label: Préventif + renfort, trs: 90, overtime: 8, extra: 9000, note: 20, comment: "Capacité de secours coûteuse."}
+  D:
+    title: Livrer et mesurer le service
+    place: Expédition
+    mission: >-
+      Calculer les commandes complètes disponibles = partie entière de production / 175. OTIF = minimum des
+      commandes complètes et des commandes livrables à temps, sur 100. Choisir une offre permettant d'atteindre
+      95 % si possible, au moindre coût.
+    documents:
+      - id: DOC-D1
+        title: Registre de commandes et offres transport
+        text: >-
+          100 commandes de 175 bureaux, traitées dans un ordre fixe ; une commande incomplète ne compte pas dans
+          l'OTIF. Les offres indiquent le nombre de commandes livrables à temps si les produits sont disponibles.
+        columns: [ID, Service, Surcoût €, Commandes à temps]
+        rows:
+          - [D1, Économique, 0, 82]
+          - [D2, Standard, 4000, 94]
+          - [D3, Express, 12000, 99]
+          - [D4, Mixte, 6000, 97]
+    options:
+      D1: {label: Économique, extra: 0, on_time: 82, note: 8, comment: "Service insuffisant."}
+      D2: {label: Standard, extra: 4000, on_time: 94, note: 15, comment: "Service insuffisant (94 %)."}
+      D3: {label: Express, extra: 12000, on_time: 99, note: 22, comment: "Service élevé mais cher."}
+      D4: {label: Mixte, extra: 6000, on_time: 97, note: 25, comment: "Compromis de référence."}

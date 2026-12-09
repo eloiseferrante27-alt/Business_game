@@ -10,6 +10,7 @@ import copy
 import re
 import uuid
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Any, Literal, get_args
 
 import yaml
@@ -69,13 +70,14 @@ Section = Literal["domain", "concept", "world", "cast", "journey"]
 SectionMode = Literal["ia", "repli", "edition"]
 # `stage` de generation.progress (annexe 0013 §6) ; le worker v0 émet encore `checks` (-> controle en T9)
 DesignStage = Literal[
-    "domaine", "concept", "simulation", "monde", "placement", "personnages", "parcours", "controle",
+    "domaine", "pack", "assets", "concept", "simulation", "monde", "placement", "personnages", "parcours", "controle",
 ]  # fmt: skip
 FIXABLE = frozenset(
     {"theme", "modules", "extra_agents", "agent_tone", "difficulty", "weeks", "events", "products", "options",
      "company_name", "buildings", "suppliers", "clients", "ambiance", "network"}
 )  # fmt: skip  # champs de GameParams que le formateur peut imposer
 # Monde à plusieurs bâtiments (ADR 0013 §3.5, annexe 0013 §2) : types de règle de zonage du pack
+PALETTES = ("reference", "moderne", "classique", "epure")  # ambiances[].palette rendues par Godot
 ZONING_KINDS = ("together", "apart", "same_building", "max_walk_m")
 # Module finance du moteur factory (ADR 0013 §3.5, annexe 0013 §4) : actif si spec.finance est présent
 FINANCE_INDICATORS = ("net_cash", "wcr_days", "dso", "dpo", "agios", "finance_cost")  # finance_cost : annexe §4 bis
@@ -540,6 +542,35 @@ class Room(BaseModel):
     doors: list[Point] = Field(min_length=1)
 
 
+class Road(BaseModel):
+    """Voie du campus (layout._campus_roads) : les trajets entre bâtiments la suivent (layout._road_path)."""
+
+    id: str
+    kind: Literal["route", "quai"]  # quai : accès des camions à une porte de quai
+    width: float = Field(gt=0)
+    points: list[Point] = Field(min_length=2)  # polyligne à angles droits ; carrefour = sommet commun
+
+
+class Door(BaseModel):
+    """Porte d'une pièce, posée par layout._campus_doors pour les connexions qu'elle sert ; sa position est aussi
+    dans Room.doors."""
+
+    id: str
+    room_id: str
+    kind: Literal["logistique", "pietonne"]  # sectionnelle de 4 m (chariots) ou passage de 2 m
+    position: Point
+    connects: list[list[str]] = Field(min_length=1)  # paires de départements (ou [département, "entree"])
+
+
+class Passage(BaseModel):
+    """Trajet d'une connexion, du centre du premier département à celui du second (layout.path_points)."""
+
+    id: str
+    departments: list[str] = Field(min_length=2, max_length=2)
+    kind: Literal["logistique", "pietonne"]
+    points: list[Point] = Field(min_length=1)
+
+
 class DecorItem(BaseModel):
     asset: Code  # id d'asset de nature (nat_tree, nat_bush…)
     position: Point  # (x, z), repère du monde (m)
@@ -565,6 +596,10 @@ class World(BaseModel):
     buildings: list[Building] = Field(default_factory=list, max_length=4)  # vide : hall unique actuel
     rooms: list[Room] = Field(default_factory=list)
     ambiance: Code | None = None  # clé de pack["ambiances"]
+    palette: Code | None = None  # pack["ambiances"][ambiance]["palette"] : couleurs du rendu (PALETTES)
+    roads: list[Road] = Field(default_factory=list)  # campus seul
+    doors: list[Door] = Field(default_factory=list)
+    paths: list[Passage] = Field(default_factory=list)
     decor: Decor | None = None  # None ou items vide : Godot tire son décor (graine 42)
 
 
@@ -1091,6 +1126,65 @@ class DesignObjective(BaseModel):
     excerpt_ids: list[str] = Field(default_factory=list, max_length=2)  # passages cités (spec.trainer_excerpts)
 
 
+class LearningObjective(BaseModel):
+    """Objectif observable (cahier G-MIX PED-01) : références vérifiées contre la partie par `learning.check`."""
+
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]{1,29}$")  # comme DesignObjective : o1, o2 pour un jeu conçu par l'IA
+    competency: str = Field(pattern=r"^O-[A-Z]{2,10}$")
+    title: str = Field(min_length=3, max_length=60)
+    verb: Bloom
+    text: str = Field(min_length=10, max_length=160)
+    notion_ids: list[str] = Field(min_length=1, max_length=3)
+    indicator: str
+    action_ids: list[str] = Field(min_length=1, max_length=4)
+    role_ids: list[str] = Field(default_factory=list, max_length=10)
+    evidence_kind: Literal["diagnostic_decision"] = "diagnostic_decision"
+    evidence: str = Field(min_length=10, max_length=200)  # preuve à recueillir (texte rédigé du catalogue)
+    question: str = Field(min_length=10, max_length=200)  # question de débrief
+
+
+class LearningMission(BaseModel):
+    """Mission (SCN-02) : référence des actions du moteur sans en redéfinir coûts ni effets."""
+
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]{1,29}$")
+    objective_ids: list[str] = Field(min_length=1, max_length=3)
+    title: str = Field(min_length=3, max_length=60)
+    instruction: str = Field(min_length=20, max_length=600)
+    data_sources: list[str] = Field(default_factory=list, max_length=6)
+    tool_ids: list[str] = Field(default_factory=list, max_length=4)
+    action_ids: list[str] = Field(default_factory=list, max_length=4)
+    constraints: list[str] = Field(default_factory=list, max_length=4)
+    completion: Literal["evidence_submitted", "step_confirmed"] = "evidence_submitted"
+    step: str | None = Field(default=None, pattern=r"^[A-Z]$")  # guidé : étape du scénario (journal `ref`)
+
+
+class Learning(BaseModel):
+    """spec.learning (DAT-01) : facultatif ; absent = partie historique. `weekly` : simulation hebdomadaire ; `guided` :
+    scénario à décisions sans semaines (MODULIA). `planned_only` : seul `params.event_plan` tire des aléas."""
+
+    version: Literal[1] = 1
+    mode: Literal["weekly", "guided"] = "weekly"
+    mission_template: Code | None = None
+    event_policy: Literal["random", "planned_only"] = "random"
+    objectives: list[LearningObjective] = Field(min_length=1, max_length=4)
+    missions: list[LearningMission] = Field(default_factory=list, max_length=8)
+    npc_dialogue: bool = True  # guided : False par défaut (pilote sans IA en partie, MOD-02)
+
+
+class ScenarioRef(BaseModel):
+    """Scénario à décisions joué dans le monde de la spec (ai/scenarios/<id>.yaml, `gmix.game.scenario`). Ses données
+    et son corrigé restent sur le serveur : la spec n'en porte que l'id."""
+
+    id: Code
+
+    @model_validator(mode="after")
+    def _exists(self) -> "ScenarioRef":
+        from gmix.game.scenario import load_scenario  # import tardif : le moteur importe la spec
+
+        load_scenario(self.id)
+        return self
+
+
 class TrainerExcerpt(BaseModel):
     """Passage d'un document du formateur, cité tel quel (ADR 0013 §3.5, T8). Jamais la provenance d'une valeur :
     affiché « source du formateur, non vérifiée par G-mix »."""
@@ -1317,6 +1411,18 @@ class SimSpec(BaseModel):
     finance: Finance | None = None  # module finance du moteur factory (ADR 0013) ; None : inactif
     trainer_excerpts: list[TrainerExcerpt] = Field(default_factory=list, max_length=10)  # passages cités (T8)
     role_plans: list[RolePlan] = Field(default_factory=list)  # T7 ; vide : un seul plan, tous les spec.roles
+    scenario: ScenarioRef | None = None  # scénario à décisions (pilote MODULIA) ; None : partie hebdomadaire seule
+    learning: Learning | None = None  # couche pédagogique (cahier G-MIX v1.0) ; None : comportement historique
+
+    @model_validator(mode="after")
+    def _learning(self) -> "SimSpec":
+        if self.learning is None:
+            return self
+        from gmix.game.learning import check  # import tardif : learning lit le catalogue
+
+        if errors := check(self.model_dump(mode="json")):
+            raise ValueError("; ".join(errors[:10]))
+        return self
 
     @model_validator(mode="after")
     def _references(self) -> "SimSpec":
@@ -1844,6 +1950,16 @@ def load_sim_catalog() -> dict[str, Any]:
     return catalog
 
 
+GENERATED_PREFIX = "gen_"  # pack écrit par l'IA depuis un template (gmix.llm.pack_design), hors de ai/ (lecture seule)
+
+
+def pack_path(pack_id: str) -> Path:
+    settings = get_settings()
+    if pack_id.startswith(GENERATED_PREFIX):
+        return settings.gmix_var_dir / "packs" / f"{pack_id}.yaml"
+    return settings.gmix_ai_dir / "packs" / f"{pack_id}.yaml"
+
+
 @lru_cache
 def load_pack(pack_id: str) -> dict[str, Any]:
     """Pack de domaine : `atelier` = ai/simulation.yaml, tout autre id = ai/packs/<id>.yaml. Ne pas modifier le
@@ -1851,7 +1967,7 @@ def load_pack(pack_id: str) -> dict[str, Any]:
     la reprend est refusée par `Notion.citation`."""
     if pack_id == "atelier":
         return load_sim_catalog()
-    path = get_settings().gmix_ai_dir / "packs" / f"{pack_id}.yaml"
+    path = pack_path(pack_id)
     if not re.fullmatch(CODE_PATTERN, pack_id) or not path.is_file():
         raise ValueError(f"pack inconnu : {pack_id}")
     own = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -2126,6 +2242,11 @@ def _check_campus_keys(pack: dict[str, Any], fail: Any) -> None:
         cell, site = pack["campus"].get("cell_m"), pack.get("grid", {}).get("site_cell_m")
         if not _positive(cell) or (site and abs(cell / site - round(cell / site)) > 1e-6):
             fail("campus.cell_m : nombre positif, multiple de grid.site_cell_m, attendu")
+    for key, pairs in (pack.get("circulation") or {}).items():
+        if key not in ("logistic", "pedestrian") or not all(
+            isinstance(p, list) and len(p) == 2 and p[0] != p[1] and set(p) <= interior for p in pairs
+        ):
+            fail(f"circulation.{key} : paires de deux départements intérieurs attendues (logistic ou pedestrian)")
     for name, arch in pack.get("building_archetypes", {}).items():
         where = f"building_archetypes.{name}"
         size = arch.get("size_cells")
@@ -2170,10 +2291,10 @@ def _check_campus_keys(pack: dict[str, Any], fail: Any) -> None:
             fail(f"ambiances.{name} : label et styles (non vide) attendus")
         if not all(isinstance(s, str) and re.fullmatch(CODE_PATTERN, s) for s in styles):
             fail(f"ambiances.{name}.styles : codes de façade attendus")
-        # décision 1 : l'aspect actuel seul, tant que Godot n'en rend pas d'autre
-        for key, only in (("palette", "reference"), ("season", "ete"), ("vegetation", "normale")):
-            if ambiance.get(key, only) != only:
-                fail(f"ambiances.{name}.{key} : seule la valeur {only} est rendue")
+        # décision 1 : ce que Godot rend (palettes de template_preview.gd PALETTES et de world.gd)
+        for key, only in (("palette", PALETTES), ("season", ("ete",)), ("vegetation", ("normale",))):
+            if ambiance.get(key, only[0]) not in only:
+                fail(f"ambiances.{name}.{key} : valeurs rendues : {', '.join(only)}")
 
 
 def pack_station_kinds(pack_id: str, pack: dict[str, Any]) -> frozenset[str]:

@@ -51,6 +51,9 @@ def roll_event(spec: dict[str, Any], week: int) -> str | None:
     for planned in spec["params"].get("event_plan") or []:
         if planned["week"] == week:
             return planned["event_id"]
+    learning = spec.get("learning") or {}
+    if learning.get("event_policy") == "planned_only" or learning.get("mode") == "guided":
+        return None  # SCN-03 : seul le plan tire des aléas ; une spec sans cette politique garde le tirage
     probability = spec["economy"]["events_probability"]
     rng = random.Random(spec["seed"] * 31 + week * 977)
     if week == 1 or probability <= 0 or rng.random() >= probability or not spec["events"]:
@@ -871,12 +874,12 @@ def public_state(spec: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
     plant = _plant(spec, state)
     event = engine._event(spec, state.get("event"))
     last = state["last"]
-    last_kpis = last["kpis"] if last else {}
+    last_kpis = last["kpis"] if last else {}  # avant la 1re semaine : KPI à None, jamais un faux 0 (KPI-02)
     view = {
         "status": state["status"], "week": state["week"], "weeks": spec["meta"]["weeks"], "cash": round(state["cash"]),
         "overdraft": None,
         "kpis": {"otif": last_kpis.get("otif"), "trs": last_kpis.get("trs"), "cash": round(state["cash"]),
-                 "good_share": last_kpis.get("good_share"), "stockouts": last_kpis.get("stockouts", 0)},
+                 "good_share": last_kpis.get("good_share"), "stockouts": last_kpis.get("stockouts")},
         "targets": spec["targets"], "history": state["history"],
         "stocks": [], "components": [], "lines": [], "pending": [], "settings": state["fs"]["settings"],
         "event": {k: event[k] for k in ("id", "title", "description")} if event else None,

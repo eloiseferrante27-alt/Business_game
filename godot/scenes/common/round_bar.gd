@@ -20,11 +20,15 @@ func _render() -> void:
 	var rnd := Session.round_view()
 	var state := Session.state()
 	var manager := Session.is_manager()
-	var key := JSON.stringify([rnd, state.get("status"), state.get("week"), manager, Session.lobby.get("my_role"), Session.lobby.get("members")])
+	var key := JSON.stringify([rnd, state.get("status"), state.get("week"), manager, Session.guided(), Session.lobby.get("my_role"), Session.lobby.get("members")])
 	if key == _key:
 		return  # rien n'a changé : la liste d'aléas garde son choix
 	_key = key
 	Ui.clear(self)
+	if Session.guided():  # MOD-01 : ni « prêt » ni avance ; le serveur les refuse aussi
+		visible = state.get("status") == "running"
+		add_child(Ui.label("Mode guidé : pas de semaines. Les décisions se prennent dans l'onglet Mission.", 0, Ui.MUTED, true))
+		return
 	visible = state.get("status") == "running" and not rnd.is_empty() and (manager or Session.lobby.get("my_role") != null)
 	if not visible:
 		return
@@ -39,7 +43,9 @@ func _player(rnd: Dictionary) -> void:
 	var is_ready: bool = me in rnd.get("ready", [])
 	var row := Ui.flow(self, 10)
 	row.add_child(Ui.button("Je ne suis plus prêt" if is_ready else "Prêt pour la semaine suivante", _set_ready.bind({"ready": not is_ready}), not is_ready))
-	add_child(Ui.label(_summary(rnd), 0, Ui.MUTED, true))
+	var count := Ui.label("%d / %d joueurs prêts" % [int(rnd.get("ready_count", 0)), int(rnd.get("expected_count", 0))], Ui.MIN_FONT, Ui.MUTED)
+	count.tooltip_text = _summary(rnd)
+	row.add_child(count)
 	var vote: Dictionary = rnd.get("vote", {})
 	if not vote.get("open", false) or not me in rnd.get("connected", []):
 		return

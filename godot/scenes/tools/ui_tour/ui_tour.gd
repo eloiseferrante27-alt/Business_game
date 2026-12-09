@@ -169,11 +169,11 @@ func _tour() -> void:
 	(home.get("_advanced") as Control).visible = true
 	await _look("07c-accueil-formateur-options-avancees")
 	(home.get("_advanced") as Control).visible = false
-	tabs.current_tab = 1
-	await _look("07d-accueil-formateur-mes-jeux")
 	tabs.current_tab = 2
-	await _look("08-accueil-formateur-sessions")
+	await _look("07d-accueil-formateur-mes-jeux")
 	tabs.current_tab = 3
+	await _look("08-accueil-formateur-sessions")
+	tabs.current_tab = 4
 	await _look("09-accueil-formateur-comptes")
 	await _ai_settings_screens(home)
 	tabs.current_tab = 0
@@ -206,8 +206,8 @@ func _tour() -> void:
 
 func _ai_settings_screens(home: Control) -> void:
 	var tabs := home.get("_tabs") as TabContainer
-	tabs.current_tab = 4
-	var ai := tabs.get_child(4).get_child(0) as GmixAISettings
+	tabs.current_tab = 5
+	var ai := tabs.get_child(5).get_child(0) as GmixAISettings
 	await _wait(func() -> bool: return ai.get("_loaded"), 15.0)
 	var provider_select := ai.get("_provider") as OptionButton
 	provider_select.get_popup().hide()
@@ -265,7 +265,7 @@ func _design_screens(home: Control) -> void:
 	var schema := home.get("_schema") as GmixWorldSchema
 	var scroll := (home.get("_design") as Control).get_parent() as ScrollContainer
 	scroll.scroll_vertical = int(schema.position.y)
-	await _look("07e-maquette-amine")
+	await _look("07e-maquette-template")
 	schema.call("_expand_preview")
 	await _look("07e-maquette-agrandie")
 	for child: Node in schema.get_children():

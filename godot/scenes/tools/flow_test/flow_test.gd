@@ -595,7 +595,7 @@ func _player_journey() -> void:
 	hud.open_tablet(str(mine[0]))
 	await _frames(3)
 	_check(tablet.is_open(), "la tablette s'ouvre sur ma page", str(mine[0]))
-	_check(_button(tablet, "● %s" % mine[1]) != null, "point devant mon département", str(mine[1]))
+	_check(tablet._tab == str(mine[0]), "page de mon département active", str(mine[1]))
 	var forms := _buttons(tablet, "Valider")
 	_check(not forms.is_empty() and not forms.any(func(b: Button) -> bool: return b.disabled), "ma page : formulaires ouverts", str(forms.size()))
 	if theirs[0] == mine[0]:
@@ -1457,6 +1457,7 @@ func _check_tablet_roles() -> void:
 	tablet.open()
 	var tabs: Array = tablet.call("_tabs").map(func(tab: Array) -> String: return tab[0])
 	_check("dept:prod" in tabs and "dept:ach" in tabs and not tabs.any(func(id: String) -> bool: return id.begins_with("module:")), "une page par département", str(tabs))
+	tablet.select_tab("decisions")
 	_check(_button(tablet, "● Production") != null and _button(tablet, "Achats") != null, "point devant mon département seulement")
 	spec["modules"].append(module.call("orph"))  # module sans rôle de département : garde sa page
 	var orphan_tabs: Array = tablet.call("_tabs").map(func(tab: Array) -> String: return tab[0])
@@ -1470,7 +1471,9 @@ func _check_tablet_roles() -> void:
 	_check(_button(tablet, "Faire") != null and _button(tablet, "Faire").disabled, "page en lecture seule : « Faire » grisé")
 	_check(_button(tablet, "Agir ach") != null and _button(tablet, "Agir ach").disabled, "page en lecture seule : formulaire fermé")
 	tablet.select_tab("dashboard")
-	_check(_buttons(tablet, "Faire").size() == 2, "vue générale : les deux alertes")
+	_check(_button(tablet, "Voir les alertes") != null and _buttons(tablet, "Faire").is_empty(), "vue générale : résumé sans actions directes")
+	tablet.select_tab("decisions")
+	_check(_buttons(tablet, "Faire").size() == 2, "interventions : les deux alertes accessibles")
 	Session.lobby["my_role"] = null
 	_check(Session.module_block("prod").contains("Choisissez un rôle"), "sans rôle : « Choisissez un rôle »")
 	Session.lobby["is_manager"] = true
@@ -2176,7 +2179,7 @@ func _back_home_lists_lobby() -> void:
 		return
 	_check(Session.lobby.is_empty(), "la session du lobby est fermée à l'accueil")
 	var tabs := home.find_children("*", "TabContainer", true, false)[0] as TabContainer
-	tabs.current_tab = 2
+	tabs.current_tab = tabs.get_children().map(func(n: Node) -> String: return str(n.name)).find("Mes sessions")
 	var row: Variant = await _until(
 		func() -> Variant:
 			for child in _children(home.get("_lobbies") as Node):
@@ -2242,7 +2245,7 @@ func _next_row(home: Control, after: Node, title: String) -> Variant:
 
 
 func _game_row(home: Control, title: String) -> Variant:
-	(home.find_children("*", "TabContainer", true, false)[0] as TabContainer).current_tab = 1  # onglet « Mes jeux »
+	(home.find_children("*", "TabContainer", true, false)[0] as TabContainer).current_tab = 2  # onglet « Mes jeux »
 	for row in _children(home.get("_games") as Node):
 		if _row_has_title(row, title):
 			return row
@@ -2430,19 +2433,24 @@ func _sims_camera(world: GmixWorld, player: GmixPlayer, hud: GmixHud) -> void:
 	Input.action_press("camera_rotate_right")
 	await _frames(20)
 	Input.action_release("camera_rotate_right")
-	_check(sims.yaw() > yaw + 0.1, "flèche droite : la caméra tourne (%.2f -> %.2f rad)" % [yaw, sims.yaw()])
+	_check(sims.yaw() > yaw + 0.1, "camera_rotate_right : la caméra tourne (%.2f -> %.2f rad)" % [yaw, sims.yaw()])
 	var distance := float(sims.get("_distance_goal"))
 	await _press_action("camera_zoom_out")
 	await _press_action("camera_zoom_out")
 	_check(float(sims.get("_distance_goal")) > distance + 1.0, "molette arrière : la caméra s'éloigne")
 	await _press_action("camera_zoom_in")
 	_check(float(sims.get("_distance_goal")) < distance * 1.3, "molette avant : la caméra se rapproche")
-	var focus := sims.global_position
+	# ZQSD ou flèches : le joueur marche (sans clic) et la caméra le suit ; la touche de suivi libère puis rattache.
+	var start := player.global_position
 	Input.action_press("move_forward")
-	await _frames(15)
+	await _frames(30)
 	Input.action_release("move_forward")
-	_check(not sims.follow and sims.global_position.distance_to(focus) > 0.5, "ZQSD : la caméra devient libre et se déplace")
-	_check((hud.get("_view_label") as Label).text.contains("libre"), "HUD : caméra libre indiquée", (hud.get("_view_label") as Label).text)
+	_check(sims.follow and player.global_position.distance_to(start) > 0.5, "ZQSD : le joueur marche, la caméra le suit (%.1f m)" % player.global_position.distance_to(start))
+	Input.action_press("move_back")  # retour au point de départ : la suite du parcours part de la même place
+	await _frames(30)
+	Input.action_release("move_back")
+	await _press_action("camera_follow")
+	_check(not sims.follow and (hud.get("_view_label") as Label).text.contains("libre"), "touche de suivi : caméra libre indiquée", (hud.get("_view_label") as Label).text)
 	await _press_action("camera_follow")
 	await _frames(60)
 	_check(sims.follow and (hud.get("_view_label") as Label).text.contains("suivie"), "touche de suivi : la caméra suit de nouveau le joueur")

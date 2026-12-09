@@ -49,6 +49,7 @@ const FOG_BEGIN := 70.0  # m depuis la caméra : le hall entier reste net, la pe
 const FOG_END := 170.0
 const CELL := 4.0  # m : grille du campus et module des murs (prop_wall_panel)
 const PASSAGE := 2.0  # m : ouverture d'une porte de pièce
+const ROAD_COLOR := Color("4a4e52")  # voirie du campus (world.roads)
 const LAWN_SIZE := 420.0  # plus loin que FOG_END : le bord du sol n'est jamais visible
 
 var _catalog: Dictionary = {}
@@ -85,10 +86,13 @@ var _marker: MeshInstance3D  # repère de la destination du clic
 var _hand := false
 var _denied_at := -DENIED_PAUSE_MS
 var _declutter_left := 0.0
+var _crisis_marks := {}  # id de département -> {key, node} : symbole des crises en cours au-dessus du service
+var _environment: Environment
 var _decor_count := 0  # éléments plantés depuis `spec.world.decor` (contrôlé par flow_test)
 
 
 func _ready() -> void:
+	add_to_group("gmix_world")
 	if Session.lobby.is_empty():
 		get_tree().change_scene_to_file.call_deferred(MAIN)
 		return
@@ -105,6 +109,7 @@ func _ready() -> void:
 	_site = _compute_site(world)
 	_build_environment()
 	_build_hall()
+	_build_industrial_yards(world)
 	for item: Dictionary in world.get("objects", []):
 		_place(item)
 	_zones_without_object()
@@ -146,21 +151,36 @@ func _ready() -> void:
 	add_child(_hud)
 	_hud.modal_changed.connect(_on_modal_changed)
 	_hud.leave_requested.connect(_leave)
+	_hud.overview_requested.connect(func() -> void:
+		_set_view(View.SIMS)
+		if not GmixWorldMap.industrial_yards(Session.spec().get("world", {})).is_empty():
+			_sims.overview(GmixWorldMap.local_bounds(Session.spec()["world"]).grow(6.0))
+		else:
+			_sims.overview(_campus_rect().grow(6.0) if not _buildings.is_empty() else Rect2(-_hall / 2.0, _hall).grow(8.0)))
+	_hud.player_view_requested.connect(func() -> void:
+		_set_view(View.SIMS)
+		_sims.follow_player())
+	_hud.visit_requested.connect(_visit_department)
 	Session.lobby_changed.connect(_refresh)
 	_refresh()
 	_set_view(View.SIMS)
 	_on_modal_changed(false)
+	_hud.start_guidance.call_deferred()
 	Presence.peers_changed.connect(_on_peers)
 	Presence.status_changed.connect(_on_presence_status)
 	Presence.join(str(Session.lobby["id"]), _player)
 
 
 func _process(delta: float) -> void:
+	if _environment != null and _sims != null and _view == View.SIMS:
+		_environment.fog_depth_begin = maxf(FOG_BEGIN, _sims.camera.position.z + 80.0)
+		_environment.fog_depth_end = _environment.fog_depth_begin + (FOG_END - FOG_BEGIN)
 	if _player == null:
 		return
 	_drive_forklift(delta)
 	_update_focus()
 	if _view == View.SIMS:
+		_player.set_camera_yaw(_sims.yaw())  # flèches relatives à l'écran
 		_update_cutaway(delta)
 		_declutter_left -= delta
 		if _declutter_left <= 0.0:
@@ -197,6 +217,11 @@ func _update_focus() -> void:
 
 func _input(event: InputEvent) -> void:
 	# Tab avant l'interface : sinon il sert à passer d'un bouton à l'autre.
+	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).physical_keycode == KEY_M:
+		var focus := get_viewport().gui_get_focus_owner()
+		if not focus is LineEdit and not focus is TextEdit:
+			_hud.toggle_map()
+			get_viewport().set_input_as_handled()
 	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_TAB:
 		if not get_viewport().gui_get_focus_owner() is LineEdit:
 			_hud.toggle_dashboard()
@@ -289,11 +314,75 @@ func _refresh() -> void:
 	if screen != null:
 		screen.set("title", "Semaine %d / %d" % [week, int(state.get("weeks", 1))])
 		screen.call("show_kpis", GameText.kpi_rows(state))
+	_refresh_crises()
 	var briefings: Dictionary = state.get("briefings", {})
 	for agent in _agents:
 		agent.set_briefing(briefings.get(agent.data["id"], {}))
 	if _view == View.SIMS and _sims != null:
 		_style_labels(true, self)  # un rayonnage reconstruit recrée son enseigne
+
+
+## Symbole des crises en cours au-dessus de leur service (`department_ids[0]` -> `spec.departments[].area`, UX-03/05) :
+## forme selon la sévérité la plus haute (disque « i », triangle « ⚠ », octogone « ■ »), libellé au survol, compteur s'il y
+## en a plusieurs ; clic -> dossier dans la tablette. Haut et fixe : ni repère de marche (disque lime au sol) ni « ! » de PNJ.
+func _refresh_crises() -> void:
+	var by_dept := {}
+	for crisis: Dictionary in Session.learning().get("crises", []):
+		var depts: Array = crisis.get("department_ids", [])
+		if GmixCrisisView.is_open(crisis) and not depts.is_empty() and _department(str(depts[0])) != null:
+			if not by_dept.has(str(depts[0])):
+				by_dept[str(depts[0])] = []
+			by_dept[str(depts[0])].append(crisis)
+	for dept_id: String in _crisis_marks.keys():
+		if not by_dept.has(dept_id):
+			(_crisis_marks[dept_id]["node"] as Node3D).queue_free()
+			_crisis_marks.erase(dept_id)
+	for dept_id: String in by_dept:
+		var list: Array = by_dept[dept_id]
+		list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _rank(a) > _rank(b))
+		var key := JSON.stringify(list.map(func(c: Dictionary) -> String: return "%s:%s:%s" % [c["id"], c["status"], c["severity"]]))
+		if _crisis_marks.has(dept_id):
+			if _crisis_marks[dept_id]["key"] == key:
+				continue
+			(_crisis_marks[dept_id]["node"] as Node3D).queue_free()
+		_crisis_marks[dept_id] = {"key": key, "node": _crisis_mark(dept_id, list)}
+
+
+static func _rank(crisis: Dictionary) -> int:
+	return {"critical": 2, "warning": 1}.get(str(crisis.get("severity")), 0)
+
+
+func _crisis_mark(dept_id: String, list: Array) -> Node3D:
+	var rect := GmixFactoryState.area_rect(_department(dept_id)["area"])
+	var level := GmixCrisisView.severity(list[0].get("severity"))
+	var node := Node3D.new()
+	node.position = Vector3(rect.get_center().x, 6.0, rect.get_center().y)  # au-dessus des rayonnages (4 m)
+	add_child(node)
+	var mesh := CylinderMesh.new()  # 3 faces : triangle, 8 : octogone d'arrêt, sinon disque
+	mesh.radial_segments = {"critical": 8, "warning": 3}.get(str(list[0].get("severity")), 32)
+	mesh.top_radius = 1.4
+	mesh.bottom_radius = 1.4
+	mesh.height = 0.3
+	var shape := MeshInstance3D.new()
+	shape.mesh = mesh
+	shape.material_override = Mesher.material(level["color"], level["color"].darkened(0.3))
+	shape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(shape)
+	var label := Label3D.new()
+	label.text = "%s ×%d" % [level["symbol"], list.size()] if list.size() > 1 else str(level["symbol"])
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.font_size = 72
+	label.pixel_size = 0.01
+	label.outline_size = 14
+	label.modulate = level["color"].lightened(0.2)
+	label.position.y = 1.2
+	node.add_child(label)
+	_pick_box(node, Vector3(3.0, 2.4, 3.0))
+	node.set_meta(GmixSimsView.META, {"kind": "crisis", "crisis_ids": list.map(func(c: Dictionary) -> String: return str(c["id"])),
+		"title": "\n".join(list.map(GmixCrisisView.headline))})
+	if _sims != null and _view == View.SIMS:
+		_style_labels(true, node)
+	return node
 
 
 func _set_visual(ref: String, property: String, value: Variant) -> void:
@@ -601,6 +690,10 @@ func _declutter_labels() -> void:
 	var kept: Array[Rect2] = []
 	for label in labels:
 		var shown := not camera.is_position_behind(label.global_position)
+		if not _sims.follow and _sims.camera.position.z > 50.0 and label.billboard != BaseMaterial3D.BILLBOARD_DISABLED:
+			var owner_node := label.get_parent()
+			var target: Dictionary = owner_node.get_meta(GmixSimsView.META, {})
+			shown = shown and target.get("kind") == "crisis"
 		var rect := Rect2()
 		if shown:
 			var letter := float(label.get_meta("sims_px"))  # la boîte englobante d'une étiquette face caméra est un cube : seule sa largeur sert
@@ -643,6 +736,9 @@ func _zone_at(point: Vector3) -> String:
 func _on_object_clicked(target: Dictionary, screen: Vector2) -> void:
 	if _hud.is_modal():
 		return
+	if target["kind"] == "crisis":  # symbole de crise : dossier de la plus grave
+		_hud.open_tablet("crisis:" + str(target["crisis_ids"][0]))
+		return
 	var entries: Array = []
 	var title := ""
 	if target["kind"] == "agent" or target["kind"] == "crew":
@@ -670,6 +766,8 @@ func _on_hovered(target: Dictionary, screen: Vector2) -> void:
 func _target_title(target: Dictionary) -> String:
 	if target.is_empty():
 		return ""
+	if target["kind"] == "crisis":
+		return str(target["title"]) + "\nClic : ouvrir le dossier"
 	if target["kind"] == "agent" or target["kind"] == "crew":
 		var agent := target["agent"] as GmixNpc
 		var parts: Array[String] = []
@@ -706,6 +804,22 @@ func _go_to_agent(agent: GmixNpc, talk: bool) -> void:
 	if _walk(agent.global_position, AGENT_STOP):
 		agent.busy = true  # l'agent attend le joueur au lieu de continuer sa ronde
 		_order = {"agent": agent, "talk": talk}
+
+
+func _visit_department(department_id: String) -> void:
+	_set_view(View.SIMS)
+	_sims.follow_player()
+	for station: Dictionary in Session.spec().get("stations", []):
+		if station.get("department_id") == department_id and not (station.get("modules", []) as Array).is_empty():
+			_hud.notice("Destination : %s. Le poste s'ouvrira à votre arrivée." % station["label"], Ui.OK)
+			_go_to_station(station, _station_nodes.get(str(station["id"])), true)
+			return
+	var node: Node3D = _refs.get("dept:" + department_id)
+	if node != null:
+		_walk(node.global_position, STATION_STOP)
+		_hud.notice("Destination : %s. Ce service n'a pas de décision manuelle." % GmixCrisisView.department_label(department_id), Ui.MUTED)
+	else:
+		_hud.notice("Aucun poste accessible dans ce service. Consultez son dossier dans la tablette.", Ui.WARN)
 
 
 func _go_to_station(station: Dictionary, node: Node3D, use: bool) -> void:
@@ -791,7 +905,7 @@ func _make_marker() -> MeshInstance3D:
 func _bake_navigation() -> void:
 	var navmesh := NavigationMesh.new()
 	navmesh.agent_radius = NAV_RADIUS
-	navmesh.agent_height = 2.0
+	navmesh.agent_height = 1.75  # multiple de cell_height (0,25) sous les 2 m de passage d'une porte piétonne
 	navmesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	navmesh.geometry_collision_mask = WORLD_LAYER | GmixPlayer.BLOCK_LAYER
 	var source := NavigationMeshSourceGeometryData3D.new()
@@ -834,6 +948,7 @@ func _build_environment() -> void:
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	var environment := Environment.new()
+	_environment = environment
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -1016,6 +1131,24 @@ func _build_campus() -> void:
 		_build_facade(building, rect, mine, docks)
 		for room: Dictionary in mine:
 			_build_partitions(building, rect, room)
+	var asphalt := Mesher.material(ROAD_COLOR)
+	for road: Dictionary in Session.spec()["world"].get("roads", []):  # layout._campus_roads : les trajets entre bâtiments la suivent
+		var points: Array = road["points"]
+		var width := float(road["width"])
+		for i in points.size() - 1:
+			var a := Vector2(points[i][0], points[i][1])
+			var b := Vector2(points[i + 1][0], points[i + 1][1])
+			var middle := (a + b) / 2.0
+			# bouts élargis : carrefours pleins ; sous la dalle des bâtiments, au-dessus de l'aire des camions
+			Mesher.box(self, Vector3(absf(b.x - a.x) + width, 0.02, absf(b.y - a.y) + width), Vector3(middle.x, -0.012, middle.y), asphalt)
+
+
+## Porte de pièce : [largeur, type de porte] selon `world.doors` (logistique : sectionnelle de 4 m, chariots).
+func _door_gap(door: Array) -> Array:
+	for entry: Dictionary in Session.spec()["world"].get("doors", []):
+		if Vector2(entry["position"][0], entry["position"][1]).distance_to(Vector2(door[0], door[1])) < 0.05 and entry["kind"] == "logistique":
+			return [CELL, "sectionnelle"]
+	return [PASSAGE, "pietonne"]
 
 
 ## Façade d'un bâtiment : quatre murs de 6 m. Ouvertures : l'entrée (porte sectionnelle de 4 m), les portes de quai et les
@@ -1040,7 +1173,7 @@ func _build_facade(building: Dictionary, rect: Rect2, rooms: Array[Dictionary], 
 				var along := float(door[0] if side[3] else door[1])
 				var across := float(door[1] if side[3] else door[0])
 				if absf(across - float(side[0])) < 0.05 and not (key == "n" and absf(along - float(entrance[0])) < CELL):
-					(gaps[key] as Array).append([along, PASSAGE, "pietonne"])
+					(gaps[key] as Array).append([along] + _door_gap(door))
 	for key: String in sides:
 		var side: Array = sides[key]
 		_wall_line(building, float(side[0]), float(side[1]), float(side[2]), bool(side[3]), 6.0, side[4] as Vector3, gaps[key])
@@ -1063,7 +1196,7 @@ func _build_partitions(building: Dictionary, outer: Rect2, room: Dictionary) -> 
 		for door: Array in room["doors"]:
 			var across := float(door[1] if edge[3] else door[0])
 			if absf(across - float(edge[0])) < 0.05:
-				gaps.append([float(door[0] if edge[3] else door[1]), PASSAGE, "pietonne"])
+				gaps.append([float(door[0] if edge[3] else door[1])] + _door_gap(door))
 		_wall_line(building, float(edge[0]), float(edge[1]), float(edge[2]), bool(edge[3]), 3.0, edge[4] as Vector3, gaps)
 
 
@@ -1393,3 +1526,27 @@ func _department(id: String) -> Variant:
 
 func _height(id: String) -> float:
 	return float(_catalog[id]["footprint"]["h"]) if _catalog.has(id) else 2.0
+
+
+func _build_industrial_yards(data: Dictionary) -> void:
+	var asphalt := Mesher.material(Color("#596166"))
+	var paint := Mesher.material(Palette.MARK_PALE)
+	for yard: Rect2 in GmixWorldMap.industrial_yards(data):
+		var center := yard.get_center()
+		Mesher.box(self, Vector3(yard.size.x, 0.025, yard.size.y), Vector3(center.x, 0.005, center.y), asphalt)
+		# Bordure peinte ; aucune nouvelle collision sur une voie de circulation.
+		for x: float in [yard.position.x + 0.2, yard.end.x - 0.2]:
+			Mesher.box(self, Vector3(0.08, 0.008, yard.size.y - 0.4), Vector3(x, 0.022, center.y), paint)
+		for z: float in [yard.position.y + 0.2, yard.end.y - 0.2]:
+			Mesher.box(self, Vector3(yard.size.x - 0.4, 0.008, 0.08), Vector3(center.x, 0.022, z), paint)
+	for object: Dictionary in data.get("objects", []):
+		if not str(object.get("id", "")).begins_with("yard.dense.") or not str(object["asset"]).begins_with("veh_"):
+			continue
+		var footprint := _footprint(str(object["asset"]))
+		var extent := Vector2(footprint.x, footprint.z) + Vector2(0.5, 0.5)
+		if int(object.get("rotation", 0)) % 180 != 0:
+			extent = Vector2(extent.y, extent.x)
+		var x := float(object["position"][0])
+		var z := float(object["position"][1])
+		for side: float in [-1.0, 1.0]:
+			Mesher.box(self, Vector3(0.07, 0.01, extent.y), Vector3(x + side * extent.x / 2, 0.025, z), paint)

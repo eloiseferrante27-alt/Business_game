@@ -194,6 +194,7 @@ async def _view(
         **_roles_view(lobby, members),
         "round": _round(lobby, members, request.app.state.hub),
         "spec": lobby.spec,
+        "kpi_meta": engine.kpi_meta(lobby.spec),  # KPI-01 : une définition par indicateur
         "state": engine.public_state(lobby.spec, lobby.state),
     }
 
@@ -219,6 +220,16 @@ async def _broadcast_state(request: Request, lobby: Lobby, user: User, action: d
         {"lobby_status": lobby.status, "state": state, "action": action | {"by": user.display_name}},
     )
     return state
+
+
+def sync_status(lobby: Lobby, request: Request) -> None:
+    """Statut du lobby aligné sur le moteur (MOD-02), seule règle pour toutes les routes : partie finie -> lobby
+    fermé et serveur de présence arrêté ; nouvelle tentative guidée -> lobby rouvert."""
+    if lobby.state.get("status") == "finished" and lobby.status != LobbyStatus.CLOSED:
+        lobby.status = LobbyStatus.CLOSED
+        request.app.state.game_servers.stop(str(lobby.id))
+    elif lobby.state.get("status") == "running" and lobby.status == LobbyStatus.CLOSED:
+        lobby.status = LobbyStatus.RUNNING
 
 
 async def ready_game(session: Session, game_id: uuid.UUID, actor: User) -> BusinessGame:
@@ -442,9 +453,7 @@ async def _advance(
     lobby.state = state
     if timeline is not None:
         session.add(LobbyTimeline(lobby_id=lobby.id, week=week, timeline=timeline))
-    if lobby.state["status"] == "finished":
-        lobby.status = LobbyStatus.CLOSED
-        request.app.state.game_servers.stop(str(lobby.id))
+    sync_status(lobby, request)
     await session.commit()
     action = {"type": "advance", "auto": auto, "ready": f"{rnd['ready_count']}/{rnd['expected_count']}",
               "ignored": sorted(lost)}  # fmt: skip
@@ -476,6 +485,8 @@ async def set_ready(
     lobby, member = await _access(session, lobby_id, user, lock=True)
     if lobby.state["status"] != "running":
         raise HTTPException(status.HTTP_409_CONFLICT, "La partie n'est pas en cours")
+    if engine.guided(lobby.spec):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Mode guidé : aucune semaine à simuler")
     if member is None or not member.game_role:
         raise HTTPException(status.HTTP_409_CONFLICT, "Choisissez un rôle")
     if body.absent and not body.ready:
@@ -532,7 +543,7 @@ async def force_event(
         raise HTTPException(status.HTTP_409_CONFLICT, "La partie n'est pas en cours")
     if body.event_id not in {e["id"] for e in lobby.spec["events"]}:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Aléa inconnu dans ce business game")
-    lobby.state = _apply(engine.force_event, lobby.spec, lobby.state, body.event_id)
+    lobby.state = _apply(engine.force_event, lobby.spec, lobby.state, body.event_id, user.display_name)
     await session.commit()
     await _audit(request, user, lobby, "lobby.event_forced", event_id=body.event_id)
     action = {"type": "event", "event_id": body.event_id}
@@ -566,6 +577,7 @@ async def module_action(
         engine.act, lobby.spec, lobby.state, body.module, body.action, body.values,
         actor=actor, manager=_manages(user, lobby), plan=plan,
     )  # fmt: skip
+    sync_status(lobby, request)
     await session.commit()
     action = {"type": "action", "module": body.module, "summary": summary}
     return {"state": await _broadcast_state(request, lobby, user, action), "summary": summary}
@@ -579,6 +591,9 @@ async def talk_to_agent(
     derniers échanges du lobby avec lui. L'échange est enregistré (npc_memories) sauf si le moteur de dialogue le
     juge douteux (`remember` faux : injection, hors-sujet) : il ne doit pas être rejoué aux autres joueurs."""
     lobby, _ = await _access(session, lobby_id, user)
+    if not (lobby.spec.get("learning") or {}).get("npc_dialogue", True):
+        detail = "Dialogues IA désactivés dans ce scénario : consultez les documents"
+        raise HTTPException(status.HTTP_409_CONFLICT, detail)
     agent = next((a for a in lobby.spec["agents"] if a["id"] == npc_id), None)
     if agent is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Agent introuvable")
@@ -647,4 +662,9 @@ async def get_debrief(lobby_id: uuid.UUID, user: CurrentUser, session: Session) 
     lobby, _ = await _access(session, lobby_id, user)
     if not _manages(user, lobby) and lobby.state["status"] != "finished":
         raise HTTPException(status.HTTP_409_CONFLICT, "Le débrief s'ouvre à la fin de la partie")
-    return await asyncio.to_thread(engine.debrief, lobby.spec, lobby.state)  # rejoue le pilote : CPU, hors boucle
+    report = await asyncio.to_thread(engine.debrief, lobby.spec, lobby.state)  # rejoue le pilote : CPU, hors boucle
+    if lobby.spec.get("learning"):
+        from gmix.api.routes.learning import objective_debrief  # import tardif : learning importe ce module
+
+        report["objectives"] = await objective_debrief(session, lobby, user)
+    return report

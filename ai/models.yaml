@@ -170,6 +170,57 @@ tasks:
     options: { num_predict: 600, temperature: 0.3 }
     max_input_tokens: 2500
 
+  # Pack généré (gmix.llm.pack_design) : le usine.yaml réécrit depuis le template, section par section, chaque section
+  # contrôlée (validation du pack, partie en pilote automatique) puis repliée sur le template après 2 réparations.
+  pack.sector:
+    description: "Pack généré a : secteur, entreprises, clients, fournisseurs, noms des départements, objets du décor."
+    model: main
+    fallback: small
+    output: json
+    cache: true
+    options: { num_predict: 900, temperature: 0.5 }
+    max_input_tokens: 2500
+  pack.products:
+    description: "Pack généré b : trois ou quatre produits, quatre opérations, matière, prix et coûts proposés par l'IA."
+    model: main
+    fallback: small
+    output: json
+    cache: true
+    options: { num_predict: 1400, temperature: 0.4 }
+    max_input_tokens: 2500
+  pack.machines:
+    description: "Pack généré c : libellés et réglages des quatre machines, dans des bornes autour du template."
+    model: main
+    fallback: small
+    output: json
+    cache: true
+    options: { num_predict: 700, temperature: 0.3 }
+    max_input_tokens: 2500
+  pack.agents:
+    description: "Pack généré d : prénom, métier et tâches de l'agent de chaque département."
+    model: main
+    fallback: small
+    output: json
+    cache: true
+    options: { num_predict: 1300, temperature: 0.5 }
+    max_input_tokens: 3000
+  pack.events:
+    description: "Pack généré e : titres et descriptions des aléas adaptés au secteur (effets du template)."
+    model: main
+    fallback: small
+    output: json
+    cache: true
+    options: { num_predict: 1000, temperature: 0.4 }
+    max_input_tokens: 2500
+  asset.shape:
+    description: "Modèle 3D de repli : un objet du secteur en volumes simples (boîtes, cylindres, sphères), en mètres."
+    model: main
+    fallback: small
+    output: json
+    cache: true
+    options: { num_predict: 900, temperature: 0.3 }
+    max_input_tokens: 800
+
   # --- Évaluation et débrief -------------------------------------------------------------------
   answer.grading:
     description: "Note la réponse d'un joueur à une question de débrief selon une grille (score)."

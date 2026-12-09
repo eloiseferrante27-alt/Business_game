@@ -13,6 +13,12 @@ Chargés par `gmix.llm.prompts.load_prompt()`.
 | `design.cast.md` | 1 | étape 6 : noms, caractères, présentations des PNJ |
 | `design.journey.md` | 1 | étape 7 : titre, contexte, objectifs, questions de débrief |
 | `design.fact_check.md` | 2 | étape 8 (si la série FC passe) : le texte affirme-t-il autre chose que sa source ? |
+| `pack.sector.md` | 1 | pack généré a (`gmix.llm.pack_design`) : secteur, entreprises, clients, fournisseurs, noms des départements, objets du décor |
+| `pack.products.md` | 1 | pack généré b : produits, quatre opérations, matière, prix et coûts (prix relevé par le code s'il ne couvre pas les coûts) |
+| `pack.machines.md` | 1 | pack généré c : libellés et réglages des quatre machines, bornés autour du template |
+| `pack.agents.md` | 1 | pack généré d : prénom, métier et tâches de l'agent de chaque département |
+| `pack.events.md` | 1 | pack généré e : titres et descriptions des aléas (effets du template) |
+| `asset.shape.md` | 1 | modèle 3D de repli d'un objet du monde : volumes simples en mètres, quand Poly Haven n'a rien |
 
 Les prompts `design.*` (anciens `game.design.*` : `history/`) ont une section `## repair` (variable `errors`, hors `variables`) : pour réparer, le code
 envoie `[system, user, assistant(sortie fautive), user(repair)]` (`PromptTemplate.render_repair`). Leurs variables

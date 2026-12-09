@@ -68,7 +68,7 @@ static func price(value: Variant) -> String:
 
 static func kpi_value(unit: String, value: Variant) -> String:
 	if value == null:
-		return "-"
+		return "Non mesuré"  # avant la 1re semaine calculée ou sans donnée : jamais un faux 0 (KPI-02)
 	if unit == "€":
 		return money(value)
 	return ("%s %s" % [number(value), unit]).strip_edges()

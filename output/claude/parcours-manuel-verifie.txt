@@ -1,0 +1,7 @@
+S1 : OTIF=100.0 %, trésorerie=93978 €
+S2 : OTIF=100.0 %, trésorerie=108619 €
+S3 : OTIF=100.0 %, trésorerie=124333 €
+S4 : OTIF=100.0 %, trésorerie=139544 €
+S5 : OTIF=100.0 %, trésorerie=160730 €
+S6 : OTIF=100.0 %, trésorerie=176350 €
+Terminé : finished OTIF moyen 100.0 décisions joueur 54

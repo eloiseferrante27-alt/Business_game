@@ -60,6 +60,7 @@ class Settings(BaseSettings):
     game_server_ports: str = "7000-7049"  # UDP (ENet) : à autoriser dans le pare-feu pour le jeu en salle
 
     gmix_ai_dir: Path = REPO_ROOT / "ai"
+    gmix_var_dir: Path = REPO_ROOT / "var"  # inscriptible : packs générés (packs/), modèles 3D du monde (world_assets/)
     gmix_design_fact_check: bool = True  # design.fact_check (étape 8) : série FC passée le 08/12
 
     @property

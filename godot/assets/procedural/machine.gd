@@ -58,6 +58,14 @@ func _rebuild() -> void:
 	batch.cylinder(0.035, 0.22, Vector3(0, BODY.y + 0.11, -0.4), steel)  # mât de la colonne
 	batch.cylinder(0.11, 0.05, Vector3(0, BODY.y + 0.02, -0.4), steel)  # platine
 	batch.cylinder(0.12, 0.04, Vector3(0, BODY.y + 0.44, -0.4), steel)  # chapeau
+	# Pupitre, boutons d'arrêt et socle : silhouette industrielle lisible à hauteur du joueur.
+	batch.box(Vector3(0.44, 0.55, 0.12), Vector3(0.48, 1.22, 1.04), Palette.DARK)
+	batch.box(Vector3(0.32, 0.23, 0.025), Vector3(0.48, 1.32, 1.115), Palette.SCREEN)
+	batch.box(Vector3(0.075, 0.075, 0.035), Vector3(0.38, 1.08, 1.12), Palette.ALERT)
+	batch.box(Vector3(0.055, 0.055, 0.035), Vector3(0.57, 1.08, 1.12), Palette.OK)
+	batch.box(Vector3(1.62, 0.12, 2.02), Vector3(0, 0.06, 0), Palette.STEEL_DARK)
+	for x in [-0.65, 0.65]:
+		batch.box(Vector3(0.12, 0.18, 1.9), Vector3(x, 0.16, 0), Palette.STEEL)
 	batch.build(self)
 	_lamp = MeshInstance3D.new()
 	var lens := CylinderMesh.new()

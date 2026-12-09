@@ -9,13 +9,15 @@ extends VBoxContainer
 ## Clé de GameParams -> libellé de sa case « Imposer ».
 const LOCKS := {
 	"buildings": "Bâtiments", "options": "Lignes", "modules": "Postes joués", "extra_agents": "Agents en plus",
-	"agent_tone": "Caractère", "network": "Distances",
+	"agent_tone": "Caractère", "network": "Distances", "ambiance": "Style",
 }
 
 var locks: Dictionary = {}  # clé -> [CheckBox, Callable lecture, Callable écriture]
+var show_settings := true  # faux : maquette 3D seule ; les cases « Imposer » restent décochées (rien n'est imposé)
 
 var _pack: Dictionary = {}
 var _spec: Dictionary = {}
+var _world_assets: Array = []  # modèles 3D du jeu conçu (review.world_assets)
 var _values: Dictionary = {}
 var _diagram: VBoxContainer
 
@@ -30,6 +32,7 @@ func setup(pack: Dictionary) -> void:
 	_spec = {}
 	add_theme_constant_override("separation", 8)
 	add_child(Ui.label("Schéma du monde", 22, Ui.ACCENT))
+	get_child(-1).visible = show_settings
 
 	var limits: Dictionary = pack.get("limits", {})
 	var lines_param: Array = (pack.get("params", []) as Array).filter(func(p: Dictionary) -> bool: return p["id"] == "lines")
@@ -40,13 +43,16 @@ func setup(pack: Dictionary) -> void:
 		"extra_agents": [],
 		"agent_tone": pack["tones"][1 if pack["tones"].size() > 1 else 0]["id"],
 		"network": {},
+		"ambiance": _ambiances()[0]["id"] if not _ambiances().is_empty() else null,  # 1re ambiance : celle par défaut du pack
 	}
 	for site: Dictionary in pack["world"]["sites"]:
 		if (site["distances"] as Array).size() > 1:
 			_values["network"][site["id"]] = site["default"]
 	var row := Ui.flow(self)
+	row.visible = show_settings
 	row.add_child(Ui.label("Imposer à l'IA :", 16, Ui.MUTED))
 	for key: String in LOCKS:
+		if _values[key] == null: continue  # pack sans ambiances (atelier)
 		var check := CheckBox.new()
 		check.text = LOCKS[key]
 		check.name = "Lock_%s" % key
@@ -54,6 +60,13 @@ func setup(pack: Dictionary) -> void:
 		locks[key] = [check, func() -> Variant: return _copy(_values[key]), func(value: Variant) -> void: _assign(key, value)]
 	_diagram = Ui.vbox(self, 8)
 	_render()
+
+
+## Modèles 3D du jeu conçu (Poly Haven ou volumes simples), posés par la maquette devant l'usine.
+func show_world_assets(assets: Array) -> void:
+	_world_assets = assets
+	if _preview != null and is_instance_valid(_preview):
+		_preview.set_world_assets(assets)
 
 
 ## Spec conçue (GET /games/{id}) : noms des agents, bâtiments et pièces. Les valeurs suivent par les `locks`.
@@ -78,7 +91,7 @@ func _change(key: String, value: Variant) -> void:
 	_render.call_deferred()
 
 
-var _preview: GmixAminePreview
+var _preview: GmixTemplatePreview
 var _edit_panel: VBoxContainer
 var _selected := "production"
 
@@ -91,8 +104,9 @@ func _render() -> void:
 		toolbar.add_child(Ui.label("Maquette 3D", 20, Ui.ACCENT))
 		toolbar.add_child(Ui.button("Vue d'ensemble", func() -> void: _preview.reset_view()))
 		toolbar.add_child(Ui.button("Agrandir", _expand_preview))
-		toolbar.add_child(Ui.button("Atelier Amine", func() -> void: OS.shell_open(AppConfig.api_base_url + "/amine/")))
-		_preview = GmixAminePreview.new()
+		toolbar.add_child(Ui.button("Monde template (web)", func() -> void: OS.shell_open(AppConfig.api_base_url + "/amine/")))
+		toolbar.get_child(-1).visible = show_settings
+		_preview = GmixTemplatePreview.new()
 		_preview.compact_labels = true
 		_preview.tooltip_text = "Glisser : tourner · molette : zoom · clic : sélectionner"
 		_diagram.add_child(_preview)
@@ -100,7 +114,9 @@ func _render() -> void:
 			_selected = id
 			_render())
 		_edit_panel = Ui.vbox(_diagram, 6)
-	_preview.configure(_spec, int(_values.get("options", {}).get("lines", 2)), _values["modules"])
+		_edit_panel.visible = show_settings
+	_preview.configure(_spec, int(_values.get("options", {}).get("lines", 2)), _values["modules"], _imposed_palette())
+	_preview.set_world_assets(_world_assets)
 	_preview.select_zone(_selected)
 	Ui.clear(_edit_panel)
 	var navigation := Ui.flow(_edit_panel, 6)
@@ -149,6 +165,13 @@ func _render() -> void:
 	var tone := _select(tones, "label", tones.map(func(t: Dictionary) -> String: return t["id"]).find(_values["agent_tone"]))
 	tone.item_selected.connect(func(i: int) -> void: _change("agent_tone", tones[i]["id"]))
 	settings.add_child(tone)
+	var ambiances := _ambiances()
+	if not ambiances.is_empty():
+		settings.add_child(Ui.label("Style", 15, Ui.MUTED))
+		var style := _select(ambiances, "label", ambiances.map(func(a: Dictionary) -> String: return a["id"]).find(_values["ambiance"]))
+		style.tooltip_text = "Style architectural : façades, sols, clôtures, portes et routes"
+		style.item_selected.connect(func(i: int) -> void: _change("ambiance", ambiances[i]["id"]))
+		settings.add_child(style)
 	for site: Dictionary in _pack["world"]["sites"]:
 		if (site["distances"] as Array).size() < 2: continue
 		settings.add_child(Ui.label(str(site["label"]), 15, Ui.MUTED))
@@ -164,6 +187,20 @@ func _render() -> void:
 		settings.add_child(select)
 
 
+## Ambiances du pack (GET /games/options, `world.ambiances` : id, label, palette) ; vide pour l'atelier.
+func _ambiances() -> Array:
+	return _pack.get("world", {}).get("ambiances", [])
+
+
+## Palette du style imposé (case « Imposer » cochée) : la maquette la montre avant la prochaine conception ; sinon "",
+## la maquette suit `world.palette` de la spec conçue.
+func _imposed_palette() -> String:
+	if not locks.has("ambiance") or not (locks["ambiance"][0] as CheckBox).button_pressed: return ""
+	for ambiance: Dictionary in _ambiances():
+		if ambiance["id"] == _values["ambiance"]: return str(ambiance.get("palette", ""))
+	return ""
+
+
 func _expand_preview() -> void:
 	var dialog := Window.new()
 	dialog.title = "Maquette 3D"
@@ -173,10 +210,10 @@ func _expand_preview() -> void:
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dialog.add_child(box)
-	var preview := GmixAminePreview.new()
+	var preview := GmixTemplatePreview.new()
 	preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(preview)
-	preview.configure(_spec, int(_values.get("options", {}).get("lines", 2)), _values["modules"])
+	preview.configure(_spec, int(_values.get("options", {}).get("lines", 2)), _values["modules"], _imposed_palette())
 	var actions := Ui.flow(box)
 	actions.add_child(Ui.button("Vue d'ensemble", preview.reset_view))
 	actions.add_child(Ui.button("Fermer", dialog.queue_free))

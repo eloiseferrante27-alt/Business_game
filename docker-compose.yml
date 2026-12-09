@@ -19,6 +19,7 @@ x-app-env: &app-env
   S3_ENDPOINT: http://storage:9000
   OLLAMA_BASE_URL: http://host.docker.internal:11434
   GMIX_AI_DIR: /app/ai
+  GMIX_VAR_DIR: /data/var  # packs générés et modèles 3D du monde, partagés par l'API et les workers
 
 services:
   kafka:
@@ -142,6 +143,7 @@ services:
       GMIX_AMINE_DATA_DIR: /data/amine
     volumes:
       - ./ai:/app/ai:ro
+      - gmix_var:/data/var
       - ./integrations/amine/source:/app/integrations/amine/source:ro
       - amine_data:/data/amine
     ports:
@@ -166,11 +168,13 @@ services:
       <<: *app-env
     volumes:
       - ./ai:/app/ai:ro
+      - gmix_var:/data/var
     command: ["python", "-m", "gmix.workers.system_ping"]
     depends_on: *infra-ready
 
 volumes:
   amine_data:
+  gmix_var:
   kafka_data:
   pg_data:
   storage_data:

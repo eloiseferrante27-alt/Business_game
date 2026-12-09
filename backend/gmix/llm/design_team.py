@@ -12,7 +12,7 @@ import copy
 import time
 from collections.abc import Awaitable, Callable
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from gmix.game import design_pipeline as dp
@@ -23,6 +23,7 @@ from gmix.game.npc import looks_like_injection
 from gmix.game.spec import GameParams, default_params, load_pack
 from gmix.llm.factory_design import FactoryDesign, design_factory
 from gmix.llm.ollama import OllamaError
+from gmix.llm.pack_design import THEME, design_pack, world_assets
 from gmix.llm.prompts import load_prompt
 from gmix.llm.service import BudgetExceeded, LLMService, ModelUnavailable
 from gmix.llm.tokens import estimate_tokens
@@ -33,8 +34,8 @@ if TYPE_CHECKING:
 
 MAX_REPAIRS = 2
 EXCERPT_TOKENS = 700  # passages du formateur dans un prompt : passages entiers, 700 jetons au plus
-PCT = {"domaine": 10, "concept": 20, "simulation": 35, "monde": 45, "placement": 55, "personnages": 65,
-       "parcours": 75, "controle": 90}  # fmt: skip
+PCT = {"domaine": 10, "pack": 12, "assets": 17, "concept": 20, "simulation": 35, "monde": 45, "placement": 55,
+       "personnages": 65, "parcours": 75, "controle": 90}  # fmt: skip
 MAX_FACT_CHECKS = 8
 Progress = Callable[[str, int, int], Awaitable[None]]  # (étape, pourcentage, appel de l'étape : 1 à 3)
 
@@ -52,6 +53,7 @@ class DesignInput:
     packs: list[str]  # packs permis ; [pack] si le domaine est imposé
     excerpts: list["ExcerptHit"]  # passages validés trouvés par le worker ; [] sans document
     seed: int
+    generate_pack: bool = False  # l'IA réécrit le pack depuis le template usine (gmix.llm.pack_design)
 
 
 @dataclass
@@ -68,6 +70,8 @@ class DesignResult:
     duration_ms: int
     pack: str = ""
     fallback: bool = False  # concept en repli (sens de generation.completed.fallback)
+    world_assets: list[dict[str, Any]] = field(default_factory=list)  # modèles 3D des produits et du décor
+    pack_sections: dict[str, str] = field(default_factory=dict)  # section du pack généré -> « ia » ou « repli »
 
 
 def _clean(text: str) -> str:
@@ -131,7 +135,8 @@ class _Run:
         self.tokens["completion"] += usage.completion_tokens
 
     async def ask(self, stage: str, task: str, variables: dict[str, str], schema: dict[str, Any],
-                  check: Callable[[dict[str, Any], bool], tuple[Any, list[str]]]) -> Any:  # fmt: skip
+                  check: Callable[[dict[str, Any], bool], tuple[Any, list[str]]], step_s: float | None = None
+                  ) -> Any:  # fmt: skip
         """Appel contraint avec 2 réparations, borné par l'étape (60 s) et le job. None : repli (raison notée).
         `check(data, final)` -> (valeur, écarts) ; `final` : dernier essai."""
         if not self.ai_ok():
@@ -140,7 +145,7 @@ class _Run:
         self.prompts[task] = prompt.version
         base = prompt.render(**variables)
         messages = base
-        end = min(time.monotonic() + self.step_s, self.job_end)
+        end = min(time.monotonic() + (step_s or self.step_s), self.job_end)
         for attempt in range(MAX_REPAIRS + 1):
             left = end - time.monotonic()
             if left <= 0:
@@ -194,7 +199,8 @@ async def run_design(
     `fact_check` : None = réglage `gmix_design_fact_check` (activé : série FC passée le 08/12).
     `old` et `only` (voir `regenerate_section`) : spec existante dont seule l'étape `only` est rejouée ; les autres
     sections sont reprises de `old`, une étape en échec laisse l'ancienne section en place."""
-    run = _Run(llm, inp, progress, step_s, job_s)
+    # pack généré : cinq appels de plus, sur le modèle 7b ; reste sous max_poll_interval du worker (15 min)
+    run = _Run(llm, inp, progress, step_s, max(job_s, 840.0) if inp.generate_pack else job_s)
     redo = old is not None
     sections: dict[str, str] = dict(old["design"]["origin"]["sections"]) if redo else {}
     before = dict(sections)
@@ -225,8 +231,18 @@ async def run_design(
             sections["domain"] = "ia" if raw is not None else "repli"
         else:
             sections["domain"] = "repli"
+    generated, assets, pack_sections = None, [], {}
+    if inp.generate_pack and not redo and pack_id == "usine" and run.ai_ok():
+        with run.timed("pack"):
+            generated, pack_sections = await design_pack(run, run.brief)
+        if generated is not None:
+            pack_id = generated
+            with run.timed("assets"):
+                assets = await world_assets(run, generated)
     keep, warns = dp.revalidate_keep(inp.keep, pack_id)
     run.warnings += warns
+    if generated is not None:
+        keep["theme"] = THEME  # le pack généré n'a qu'un secteur
     pack = load_pack(pack_id)
     base_params = default_params(pack_id)
 
@@ -294,6 +310,7 @@ async def run_design(
                 if errors:
                     return None, errors
                 t = time.monotonic()
+                candidate = None
                 try:
                     candidate = generate(GameParams(**(params | fields)))
                     errors = check_placement(candidate, pack)
@@ -453,6 +470,8 @@ async def run_design(
         duration_ms=spec["design"]["origin"]["duration_ms"],
         pack=pack_id,
         fallback=sections["concept"] == "repli",
+        world_assets=assets,
+        pack_sections=pack_sections,
     )
 
 

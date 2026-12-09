@@ -83,7 +83,7 @@ Vue Sims par défaut, troisième personne avec `toggle_view`. `GmixWorld` (`worl
 
 | Action (Input Map) | Touche ou bouton | Effet |
 |---|---|---|
-| `move_forward/back/left/right` | W, S, A, D physiques (ZQSD en AZERTY) | vue Sims : déplace la caméra et la rend libre ; troisième personne : déplace le joueur |
+| `move_forward/back/left/right` | W, S, A, D physiques (ZQSD en AZERTY) et flèches | vue Sims : déplace la caméra et la rend libre ; troisième personne : déplace le joueur |
 | `jump` | Espace | saute (troisième personne seulement) |
 | `sprint` | Maj | court, y compris pendant une marche ordonnée par un clic |
 | `interact` | E | parle à l'agent ou ouvre le poste le plus proche, dans les deux vues |
@@ -91,9 +91,9 @@ Vue Sims par défaut, troisième personne avec `toggle_view`. `GmixWorld` (`worl
 | `toggle_view` | V | bascule vue Sims et troisième personne |
 | `toggle_tablet` | T | tablette (`scenes/tablet/`, avec la barre « prêt » `common/round_bar.gd` et les alertes `state.alerts[]`) : panneaux et outils de la spec (`spec.panels`, `spec.tools`), puis une page `dept:<id>` par département (`spec.departments`) ou une page par module sans départements ; lecture seule hors de son rôle (`Session.my_role()`, `Session.module_block()`) ; en calque qui monte du bas ; Échap, clic hors cadre ou T la rangent |
 | `camera_follow` | C | rattache la caméra Sims au joueur |
-| `camera_rotate_left/right` | flèche gauche, flèche droite | tourne la caméra Sims |
-| `camera_zoom_in` | molette vers l'avant, flèche haut, Page haut | rapproche la caméra Sims |
-| `camera_zoom_out` | molette vers l'arrière, flèche bas, Page bas | éloigne la caméra Sims |
+| `camera_rotate_left/right` | aucune touche (clic droit + glisser : `camera_drag`) | tourne la caméra Sims |
+| `camera_zoom_in` | molette vers l'avant, Page haut | rapproche la caméra Sims |
+| `camera_zoom_out` | molette vers l'arrière, Page bas | éloigne la caméra Sims |
 | `world_click` | clic gauche | vue Sims : marcher (sol) ou menu contextuel (agent, poste) |
 | `camera_drag` | clic droit ou clic milieu + glisser | tourne et incline la caméra Sims |
 | (hors Input Map) | Tab | tableau de bord (`KEY_TAB` codé dans `world.gd`) |

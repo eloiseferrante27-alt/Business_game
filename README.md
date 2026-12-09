@@ -73,5 +73,5 @@ Consoles : stockage S3 http://localhost:9001 · Kafka http://localhost:8085 (`.\
 | `integrations/amine/` | projet Amine importé, provenance et export de sa maquette 3D |
 | `knowledge/` | corpus de documents sourcés pour le RAG |
 | `infra/`, `docker-compose.yml` | infrastructure locale |
-| `docs/` | architecture, IA, Kafka, rôles, game design, décisions, blocages |
+| `docs/` | architecture, IA, Kafka, rôles, game design, décisions, blocages ; couche pédagogique (missions, preuves, crises, mode guidé) : `docs/pedagogie/` |
 | `../.claude/agents/` | agents Claude Code spécialisés, dans l'espace de travail parent, hors git (voir ../CLAUDE.md) |

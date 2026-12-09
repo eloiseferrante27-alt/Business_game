@@ -289,7 +289,12 @@ def autopilot_check(spec: dict[str, Any]) -> dict[str, Any]:
     donne au formateur l'ordre de grandeur des indicateurs. `generate` l'a déjà jouée (calage de l'objectif de
     trésorerie) et l'API la rejoue sur la même spec : le résultat est gardé, car la partie ne dépend pas des
     objectifs (`targets`) ni des critères, seulement lus : l'état final est gardé, les verdicts recalculés.
-    `criteria` : [{id, final, verdict}] ; `playable` : aucun critère « non_atteint »."""
+    `criteria` : [{id, final, verdict}] ; `playable` : aucun critère « non_atteint ». Mode guidé (MOD-01) : aucune
+    semaine n'est simulée, la jouabilité est celle du scénario déterministe (tests de recette du scénario)."""
+    if engine.guided(spec):
+        none = dict.fromkeys(("otif_mean", "trs_mean", "final_cash"))
+        return {"mode": "guided", "passive_wins": False, "warnings": [], "weeks": 0, "stockout_weeks": 0,
+                "criteria": [], "playable": True} | none  # fmt: skip
     state = _pilot_state(spec)
     history = state["history"]
     verdicts = [{"id": c["id"], "final": c["final"], "verdict": c["verdict"]}

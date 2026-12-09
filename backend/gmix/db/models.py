@@ -191,6 +191,102 @@ class LobbyTimeline(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class Worksheet(Base):
+    """Feuille SurExel personnelle d'un membre, par mission et tentative (cahier G-MIX TAB-06, DAT-03). Autrui ne la lit
+    qu'à travers une preuve déposée (copie)."""
+
+    __tablename__ = "worksheets"
+    __table_args__ = (UniqueConstraint("lobby_id", "attempt_id", "author_id", "sheet_key", name="uq_worksheets_key"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    lobby_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("lobbies.id", ondelete="CASCADE"), index=True)
+    attempt_id: Mapped[str] = mapped_column(String(32))
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    sheet_key: Mapped[str] = mapped_column(String(64))  # mission (ou « libre ») + n° de feuille
+    mission_id: Mapped[str | None] = mapped_column(String(40))
+    cells: Mapped[list[list[str]]] = mapped_column(JSONB)
+    revision: Mapped[int] = mapped_column(Integer, server_default=text("1"))
+    last_key: Mapped[str | None] = mapped_column(String(64))  # clé d'idempotence de la dernière écriture
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class Evidence(Base):
+    """Preuve déposée pour un objectif (EVA-01/02) : immuable ; une correction crée une révision liée (`parent_id`).
+    Rôle et semaine (ou étape) figés au dépôt. `shared` : visible par l'équipe."""
+
+    __tablename__ = "evidence"
+    __table_args__ = (
+        UniqueConstraint("lobby_id", "author_id", "idempotency_key", name="uq_evidence_idempotency"),
+        Index("ix_evidence_lobby_objective", "lobby_id", "objective_id"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    lobby_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("lobbies.id", ondelete="CASCADE"))
+    attempt_id: Mapped[str] = mapped_column(String(32))
+    objective_id: Mapped[str] = mapped_column(String(40))
+    mission_id: Mapped[str | None] = mapped_column(String(40))
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    role_id: Mapped[str | None] = mapped_column(String(64))
+    week: Mapped[int | None] = mapped_column(SmallInteger)
+    step: Mapped[str | None] = mapped_column(String(16))
+    revision: Mapped[int] = mapped_column(Integer, server_default=text("1"))
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("evidence.id", ondelete="SET NULL"))
+    diagnostic: Mapped[str] = mapped_column(String(500))
+    justification: Mapped[str] = mapped_column(String(1000))
+    action_refs: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    sheet_extract: Mapped[list[list[str]] | None] = mapped_column(JSONB)
+    shared: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    idempotency_key: Mapped[str] = mapped_column(String(64))
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class EvidenceDraft(Base):
+    """Brouillon de preuve d'un membre (EVA-02) : modifiable, privé (seul l'auteur le lit, même le formateur ne le voit
+    pas avant dépôt), par objectif/mission et tentative ; supprimé au dépôt."""
+
+    __tablename__ = "evidence_drafts"
+    __table_args__ = (
+        UniqueConstraint("lobby_id", "attempt_id", "author_id", "draft_key", name="uq_evidence_drafts_key"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    lobby_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("lobbies.id", ondelete="CASCADE"), index=True)
+    attempt_id: Mapped[str] = mapped_column(String(32))
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    draft_key: Mapped[str] = mapped_column(String(64))  # mission (ou objectif)
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    revision: Mapped[int] = mapped_column(Integer, server_default=text("1"))
+    last_key: Mapped[str | None] = mapped_column(String(64))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class Evaluation(Base):
+    """Appréciation du formateur sur une preuve (EVA-03) : quatre axes 0 à 2, None = non évalué (distinct de 0).
+    Jamais dans lobbies.state ni dans un événement diffusé ; le joueur ne la lit que publiée."""
+
+    __tablename__ = "evaluations"
+
+    evidence_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("evidence.id", ondelete="CASCADE"), primary_key=True)
+    evaluator_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    diagnostic: Mapped[int | None] = mapped_column(SmallInteger)
+    analyse: Mapped[int | None] = mapped_column(SmallInteger)
+    decision: Mapped[int | None] = mapped_column(SmallInteger)
+    reflexion: Mapped[int | None] = mapped_column(SmallInteger)
+    scores: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))  # grille configurable
+    grid_revision: Mapped[int] = mapped_column(Integer, server_default=text("0"))  # grille en vigueur à l'appréciation
+    comment: Mapped[str] = mapped_column(String(1000), server_default="")
+    published: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    revision: Mapped[int] = mapped_column(Integer, server_default=text("1"))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
 class NpcMemory(Base):
     """Mémoire des agents PNJ : chaque échange d'un joueur avec un agent dans un lobby (docs/decisions/0006)."""
 

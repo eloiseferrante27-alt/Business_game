@@ -8,14 +8,17 @@ extends CanvasLayer
 
 signal modal_changed(open: bool)
 signal leave_requested
+signal overview_requested
+signal player_view_requested
+signal visit_requested(department_id: String)
 
 const NOTICE_SECONDS := 8.0
 const HELP_SIMS := (
-	"Clic : marcher · Clic sur un agent ou un poste : menu · Molette : zoom · Clic droit + glisser ou flèches gauche et droite : "
-	+ "tourner · ZQSD (WASD en QWERTY) : déplacer la caméra · C : suivre le joueur · V : troisième personne · E : interagir · "
+	"Clic : marcher · Clic sur un agent ou un poste : menu · Molette : zoom · Clic droit + glisser : "
+	+ "tourner · Molette enfoncée + glisser : déplacer la vue · ZQSD ou flèches (WASD en QWERTY) : marcher · C : caméra libre · V : troisième personne · E : interagir · "
 	+ "Tab : tableau de bord · Échap : menu"
 )
-const HELP_THIRD := "ZQSD (WASD en QWERTY) : se déplacer · Maj : courir · Espace : sauter · E : interagir · V : vue Sims · Tab : tableau de bord · Échap : menu"
+const HELP_THIRD := "ZQSD ou flèches (WASD en QWERTY) : se déplacer · Maj : courir · Espace : sauter · E : interagir · V : vue Sims · Tab : tableau de bord · Échap : menu"
 const HINT := "T : tablette · V : changer de vue · Échap : menu · aide complète dans la tablette"
 const TALK_TIMEOUT_S := 90.0  # premier message : le modèle de dialogue peut devoir se charger en VRAM
 const SOURCE_KEYS := {"offers": "component_id", "lines": "id", "products": "id"}
@@ -26,7 +29,13 @@ const GLASS_ALPHA := UiTokens.GLASS_ALPHA  # panneaux du bandeau : lisibles, mai
 const MENU_WIDTH := 320
 const HOVER_WIDTH := 360
 const TABLET_SCENE := preload("res://scenes/tablet/tablet.tscn")
+const CRISIS_CARDS := 3  # notifications de crise affichées à la fois ; les autres restent dans l'historique (tablette)
+const CRISIS_FACT_CHARS := 140
 const BREAK_EVERY := 28  # un mot plus long (chemin, message d'erreur) reçoit des points de coupure invisibles
+
+var _intro: CenterContainer
+var _guide := -1
+var _guide_refresh := false
 
 var _root: Control
 var _week: RichTextLabel
@@ -61,11 +70,15 @@ var _debrief_box: VBoxContainer
 var _menu_debrief: Button
 var _last_event := ""
 var _last_status := ""
+var _crisis_seen := {}  # « id:statut » déjà notifiés : un rafraîchissement ne renotifie pas (REC-06)
+var _crisis_log: Array = []  # historique des notifications, partagé avec la tablette (onglet « Crises »)
+var _crisis_cards: Array[PanelContainer] = []
+var _crises_button: Button
 
 
 func _ready() -> void:
 	_root = Control.new()
-	_root.theme = Ui.make_theme()
+	_root.theme = GmixGameSkin.theme()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
@@ -82,7 +95,12 @@ func _ready() -> void:
 	week_box.add_child(_kpis)
 	_role = Ui.label("", HUD_FONT, Ui.MUTED, true)
 	week_box.add_child(_role)
-	week_box.add_child(Ui.button("Tablette (T)", toggle_tablet))
+	var hud_buttons := Ui.flow(week_box, 8)
+	hud_buttons.add_child(Ui.button("Tablette (T)", toggle_tablet))
+	hud_buttons.add_child(Ui.button("Vue d'ensemble", func() -> void: overview_requested.emit()))
+	hud_buttons.add_child(Ui.button("Suivre le joueur", func() -> void: player_view_requested.emit()))
+	_crises_button = Ui.button("Crises", open_tablet.bind("crises"))  # historique des notifications et dossiers
+	hud_buttons.add_child(_crises_button)
 	_notices = Ui.vbox(top, 6)
 	_notices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_passthrough(_notices)
@@ -91,6 +109,12 @@ func _ready() -> void:
 	column.add_child(_passthrough(filler))
 	var bottom := Ui.vbox(column, 8)  # invite d'interaction au centre, au-dessus de l'aide des touches
 	_passthrough(bottom)
+	var minimap := GmixWorldMap.new()
+	minimap.world = Session.spec().get("world", {})
+	minimap.compact = true
+	minimap.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	minimap.expanded.connect(toggle_map)
+	bottom.add_child(minimap)
 	_prompt_panel = _glass(Ui.panel(bottom))
 	_prompt_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_prompt_panel.visible = false
@@ -102,9 +126,9 @@ func _ready() -> void:
 	_view_label.theme_type_variation = "MonoLabel"
 	help_box.add_child(_view_label)
 	_help = Ui.label("", Ui.MIN_FONT, Ui.MUTED, true)  # aide complète : visible dans l'outil « Aide » de la tablette
-	_help.visible = false
+	_help.visible = true
 	help_box.add_child(_help)
-	_view_label.tooltip_text = HINT
+	_view_label.tooltip_text = HELP_SIMS + "\n" + HINT
 
 	_hover = _glass(Ui.panel(_root))
 	_hover.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -138,13 +162,14 @@ func _ready() -> void:
 	Session.lobby_changed.connect(_render)
 	EventBus.lobby_state_changed.connect(_on_state_event)
 	_render()
+	GmixGameSkin.apply(_root)
 
 
 # --- API utilisée par le monde ---------------------------------------------------------------------------
 
 
 func is_modal() -> bool:
-	return _overlay.visible or _tablet.is_open()
+	return _overlay.visible or _tablet.is_open() or (is_instance_valid(_intro) and _intro.visible)
 
 
 func is_tablet_open() -> bool:
@@ -156,6 +181,7 @@ func is_tablet_open() -> bool:
 func toggle_tablet() -> void:
 	if _overlay.visible:
 		return
+	_dismiss_intro()
 	close_context_menu()
 	_tablet.toggle()
 
@@ -164,8 +190,19 @@ func toggle_tablet() -> void:
 func open_tablet(tab: String) -> void:
 	if _overlay.visible:
 		return
+	_dismiss_intro()
 	close_context_menu()
 	_tablet.open(tab)
+
+
+func toggle_map() -> void:
+	if _overlay.visible:
+		return
+	if _tablet.is_open() and _tablet._tab == "basics" and _tablet._basic_tool == "carte":
+		_tablet.close()
+	else:
+		open_tablet("basics")
+		_tablet.open_basic("carte")
 
 
 func set_prompt(text: String) -> void:
@@ -181,7 +218,7 @@ func set_view(sims: bool, follow: bool) -> void:
 		_view_label.text = "Vue Sims · caméra %s" % ("suivie" if follow else "libre")
 	else:
 		_view_label.text = "Vue à la troisième personne"
-	_help.text = HELP_SIMS if sims else HELP_THIRD
+	_help.text = "ZQSD / Flèches : marcher   ·   E : interagir   ·   T : tablette   ·   M : carte   ·   V : caméra   ·   Molette : zoom   ·   Clic droit : tourner   ·   Échap : menu"
 
 
 ## Info-bulle de survol près du curseur (`at` en pixels de la fenêtre de référence) ; texte vide : la masque.
@@ -237,6 +274,7 @@ func is_context_menu_open() -> bool:
 
 func open_station(station: Dictionary) -> void:
 	_station = station
+	_station_info.visible = (station.get("modules", []) as Array).is_empty()
 	_station_title.text = station["label"]
 	_render_station()
 	_open("station")
@@ -261,11 +299,10 @@ func open_dialogue(agent: Dictionary) -> void:
 
 
 func toggle_dashboard() -> void:
-	if _panels["dashboard"].visible:
-		close_panels()
+	if _tablet.is_open():
+		_tablet.close()
 	else:
-		_render_dashboard()
-		_open("dashboard")
+		open_tablet("mission" if Session.guided() else "cockpit")
 
 
 ## Échap : ferme le panneau ouvert, sinon ouvre le menu.
@@ -278,6 +315,8 @@ func toggle_menu() -> void:
 
 
 func close_panels() -> void:
+	if is_instance_valid(_intro) and _intro.visible:
+		_finish_guide()
 	_tablet.close()
 	for panel: Control in _panels.values():
 		panel.visible = false
@@ -288,7 +327,7 @@ func close_panels() -> void:
 func notice(text: String, color := Color.WHITE) -> void:
 	var panel := _glass(Ui.panel(_notices))
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(Ui.label(_breakable(text), 0, color, true))
+	panel.add_child(Ui.label(_breakable(text), 0, GmixGameSkin.ink(color), true))
 	await get_tree().create_timer(NOTICE_SECONDS).timeout
 	if is_instance_valid(panel):
 		panel.queue_free()
@@ -300,11 +339,14 @@ func notice(text: String, color := Color.WHITE) -> void:
 func _render() -> void:
 	var spec := Session.spec()
 	var state := Session.state()
-	_week.text = GameText.week_bbcode(spec, state)
+	_week.text = GameText.week_bbcode(spec, state).get_slice("\n", 0)
+	_week.tooltip_text = str(state.get("event", {}).get("description", "")) if state.get("event") is Dictionary else ""
 	_kpis.text = GameText.kpis_line(state)
 	var alert_count: int = (state.get("alerts", []) as Array).size()
 	if alert_count > 0:
 		_kpis.text += "  |  Alertes (%d)" % alert_count
+	_check_crises()
+	GmixGameSkin.apply(_root)
 	_role.tooltip_text = ""
 	if Session.is_manager():
 		_role.text = "Formateur · accès complet"
@@ -322,6 +364,65 @@ func _render() -> void:
 		_render_dashboard()
 	if _panels.has("dialogue") and _panels["dialogue"].visible:
 		_render_dialogue()
+
+
+## Notification de crise une fois par changement significatif (identifiant + statut, UX-01..06) : symbole, titre,
+## service, fait court, « Ouvrir » (dossier tablette) et « Fermer ». Elle reste jusqu'à sa fermeture ; l'historique est
+## dans l'onglet « Crises ». Au chargement, une crise déjà close n'est pas annoncée.
+func _check_crises() -> void:
+	var crises: Array = Session.learning().get("crises", [])
+	var open_count := crises.filter(GmixCrisisView.is_open).size()
+	_crises_button.visible = not crises.is_empty() or not _crisis_log.is_empty()
+	_crises_button.text = "Crises ouvertes : %d" % open_count if open_count > 0 else "Crises"
+	for crisis: Dictionary in crises:
+		var key := "%s:%s" % [crisis["id"], crisis["status"]]
+		if _crisis_seen.has(key):
+			continue
+		_crisis_seen[key] = true
+		if not GmixCrisisView.is_open(crisis) and not _crisis_log.any(func(n: Dictionary) -> bool: return n["crisis_id"] == crisis["id"]):
+			continue  # close avant d'avoir été vue : rien à signaler
+		_crisis_notice(crisis)
+
+
+func _crisis_notice(crisis: Dictionary) -> void:
+	var level := GmixCrisisView.severity(crisis.get("severity"))
+	var crisis_id := str(crisis["id"])
+	var fact := str(crisis.get("fact") if crisis.get("fact") != null else crisis.get("description", ""))
+	if fact.length() > CRISIS_FACT_CHARS:
+		fact = fact.left(CRISIS_FACT_CHARS - 1) + "…"
+	_crisis_log.append({"crisis_id": crisis_id, "week": Session.state().get("week"), "text": "%s — %s" % [GmixCrisisView.headline(crisis), fact]})
+	for card in _crisis_cards.duplicate():  # une seule carte par crise : la plus récente
+		if is_instance_valid(card) and card.get_meta("crisis_id") == crisis_id:
+			_close_card(card)
+	var panel := _glass(Ui.panel(_notices))
+	var frame := panel.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+	frame.border_color = level["color"]
+	frame.set_border_width_all(2)
+	frame.border_width_left = 6  # bande de sévérité : la forme et le texte disent aussi le niveau
+	panel.add_theme_stylebox_override("panel", frame)
+	panel.set_meta("crisis_id", crisis_id)
+	var row := Ui.hbox(panel, 10)
+	var symbol := Ui.label(level["symbol"], 28, level["color"])
+	symbol.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(symbol)
+	var text := Ui.vbox(row, 2)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.add_child(Ui.label(_breakable(GmixCrisisView.headline(crisis)), 0, level["color"], true))
+	text.add_child(Ui.label(_breakable(fact), Ui.MIN_FONT, Color.WHITE, true))
+	var buttons := Ui.vbox(row, 4)
+	buttons.add_child(Ui.button("Ouvrir", func() -> void:
+		_close_card(panel)
+		open_tablet("crisis:" + crisis_id), true))
+	buttons.add_child(Ui.button("Fermer", _close_card.bind(panel)))
+	_crisis_cards.append(panel)
+	while _crisis_cards.size() > CRISIS_CARDS:
+		_close_card(_crisis_cards[0])
+
+
+func _close_card(card: PanelContainer) -> void:
+	_crisis_cards.erase(card)
+	if is_instance_valid(card):
+		card.queue_free()
 
 
 func _render_station() -> void:
@@ -352,9 +453,17 @@ func _render_station() -> void:
 
 
 ## Formulaire d'une action à partir de ses champs (spec.modules[].actions[].fields) : liste de choix ou nombre.
-func _action_form(parent: Node, module: Dictionary, action: Dictionary, enabled: bool) -> void:
-	parent.add_child(Ui.label(action["label"], 18))
+func _action_form(parent: Node, module: Dictionary, action: Dictionary, enabled: bool, compact := false) -> void:
+	if not compact:
+		parent.add_child(Ui.label(action["label"], 18))
+	var setting := _current_setting(str(action["id"]))
+	if not setting.is_empty():  # intervention sur un équipement : le réglage en vigueur avant de décider
+		parent.add_child(Ui.label("ACTUEL  /  %s" % setting if compact else "Réglage actuel : %s. Une nouvelle décision est appliquée à la prochaine semaine calculée." % setting, 0, Ui.MUTED, true))
+		var last: Array = (Session.state().get("log", []) as Array).filter(func(e: Dictionary) -> bool: return e.get("kind") == "decision" and e.get("action") == action["id"])
+		if not last.is_empty() and not compact:  # la décision telle que le journal l'a retenue (message du serveur)
+			parent.add_child(Ui.label("Dernière décision (journal) : S%s · %s : %s" % [GameText.number(last[-1].get("week")), last[-1].get("name", "?"), last[-1].get("summary", "")], Ui.MIN_FONT, Ui.OK, true))
 	var getters := {}
+	var selections := {}
 	for field: Dictionary in action["fields"]:
 		var row := Ui.vbox(parent, 2)  # légende au-dessus : une longue liste de choix tient sans élargir la tablette
 		var caption := Ui.label(field["label"], 0, Ui.MUTED)
@@ -365,6 +474,9 @@ func _action_form(parent: Node, module: Dictionary, action: Dictionary, enabled:
 			spin.max_value = field["max"]
 			spin.step = field["step"] if field.get("step") != null else 1
 			spin.value = field["default"] if field.get("default") != null else field["min"]
+			var actual: Variant = _action_setting(str(action["id"]), str(field["id"]), getters["line"].call() if getters.has("line") else null)
+			if actual != null:
+				spin.value = float(actual)
 			spin.editable = enabled
 			row.add_child(spin)
 			getters[field["id"]] = func() -> Variant: return int(spin.value)
@@ -379,7 +491,7 @@ func _action_form(parent: Node, module: Dictionary, action: Dictionary, enabled:
 			select.clip_text = true
 			select.fit_to_longest_item = false
 			select.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			var current: Variant = _current(field["id"])
+			var current: Variant = _action_setting(str(action["id"]), str(field["id"]), getters["line"].call() if getters.has("line") else null)
 			for i in choices.size():
 				select.add_item(choices[i][1])
 				if choices[i][0] == current:
@@ -387,8 +499,23 @@ func _action_form(parent: Node, module: Dictionary, action: Dictionary, enabled:
 			select.disabled = not enabled
 			row.add_child(select)
 			getters[field["id"]] = func() -> Variant: return choices[select.selected][0]
-	var submit := Ui.button("Valider", func() -> void: _act(module["id"], action["id"], getters))
+			selections[field["id"]] = {"node": select, "choices": choices}
+	if selections.has("line"):
+		(selections["line"]["node"] as OptionButton).item_selected.connect(func(_index: int) -> void:
+			for key: String in ["mode", "cible"]:
+				if not selections.has(key):
+					continue
+				var actual: Variant = _action_setting(str(action["id"]), key, getters["line"].call())
+				var options: Array = selections[key]["choices"]
+				for i in options.size():
+					if options[i][0] == actual:
+						(selections[key]["node"] as OptionButton).select(i)
+		)
+	var submit := Ui.button("Appliquer la commande" if compact else "Valider", func() -> void: _act(module["id"], action["id"], getters))
 	submit.disabled = not enabled
+	if compact:
+		submit.theme_type_variation = "PrimaryButton"
+		submit.custom_minimum_size.y = 48
 	parent.add_child(submit)
 
 
@@ -409,6 +536,44 @@ func _choices(field: Dictionary) -> Array:
 	return (local if not local.is_empty() else items).map(
 		func(item: Dictionary) -> Array: return [item["id"], item.get("label", item.get("name", item["id"]))]
 	)
+
+
+## Réglage d'usine en vigueur (`state.settings`) d'une action d'équipement, par ligne : « Ligne 1 : aucune · … » ; vide sinon.
+func _current_setting(action_id: String) -> String:
+	var key: String = {"preventif": "preventive", "proteger_goulot": "protect", "priorite_reparation": "priority", "pieces_rechange": "spares"}.get(action_id, "")
+	var settings: Dictionary = Session.state().get("settings", {})
+	if key.is_empty() or not settings.has(key):
+		return ""
+	var value: Variant = settings[key]
+	if value == null:
+		return "aucun"
+	if not value is Dictionary:
+		return str(value).replace("_", " ")
+	var names := {}
+	for line: Dictionary in Session.state().get("factory", {}).get("lines", []):
+		names[line["id"]] = line["name"]
+	var parts := PackedStringArray()
+	for line_id: String in value:
+		parts.append("%s : %s" % [names.get(line_id, line_id), str(value[line_id]).replace("_", " ")])
+	return " · ".join(parts)
+
+
+func _action_setting(action_id: String, field_id: String, line_id: Variant) -> Variant:
+	var settings: Dictionary = Session.state().get("settings", {})
+	match action_id:
+		"proteger_goulot":
+			if field_id == "mode":
+				return settings.get("protect", {}).get(line_id)
+		"preventif":
+			if field_id == "cible":
+				return settings.get("preventive", {}).get(line_id)
+		"priorite_reparation":
+			if field_id == "ordre":
+				return settings.get("priority")
+		"pieces_rechange":
+			if field_id in ["cible", "pieces"] and settings.get("spares") is Dictionary:
+				return settings["spares"].get(field_id)
+	return _current(field_id)
 
 
 ## Réglage en vigueur pour présélectionner la liste (entretien de la ligne du poste, contrôle, transport, découvert).
@@ -447,6 +612,8 @@ func _render_dialogue() -> void:
 		var week := "[color=%s]S%d[/color] " % [GameText.GREY, int(exchange["week"])] if exchange.get("week") != null else ""
 		lines.append("%s[b]Vous :[/b] %s" % [week, GameText.esc(exchange["message"])])
 		lines.append("[b]%s :[/b] %s" % [who, GameText.esc(exchange["reply"])])
+		if exchange.get("fallback", false):  # IA injoignable : le serveur répond avec les faits mesurés
+			lines.append("[color=%s][i]Réponse sans IA : faits mesurés par le moteur (IA indisponible).[/i][/color]" % GameText.ORANGE)
 		for source: Dictionary in exchange.get("sources", []):
 			lines.append("[font_size=16][color=%s][lb]%s] %s[/color][/font_size]" % [GameText.GREY, source["ref"], GameText.esc(source["title"])])
 	lines.append("[i][b]%s :[/b] %s[/i]" % [who, GameText.esc(opening)])  # ce que l'agent a à dire maintenant
@@ -493,7 +660,7 @@ func _send_message() -> void:
 		notice("Pas de réponse : %s" % res["error"], Ui.ERROR)
 	elif _agent.get("id") == agent_id:
 		var data: Dictionary = res["data"]
-		_exchanges.append({"message": text, "reply": data["reply"], "week": Session.state().get("week"), "sources": data.get("sources", [])})
+		_exchanges.append({"message": text, "reply": data["reply"], "week": Session.state().get("week"), "sources": data.get("sources", []), "fallback": data.get("fallback", false)})
 	if _agent.get("id") == agent_id:
 		_render_dialogue()
 		_dialogue_input.grab_focus()
@@ -543,6 +710,7 @@ func _on_state_event(payload: Dictionary) -> void:
 
 
 func _open(panel_name: String) -> void:
+	GmixGameSkin.apply(_root)
 	_tablet.close()
 	close_context_menu()
 	_hover.visible = false
@@ -576,10 +744,17 @@ func _modal(panel_name: String, title: String, min_size: Vector2) -> VBoxContain
 func _build_tablet() -> void:
 	_tablet = TABLET_SCENE.instantiate() as GmixTablet
 	_tablet.action_builder = _tablet_action
-	_tablet.opened.connect(func() -> void: modal_changed.emit(true))
+	_tablet.opened.connect(func() -> void:
+		modal_changed.emit(true)
+		_guide_page(_tablet._tab))
+	_tablet.page_changed.connect(_guide_page)
+	_tablet.guidance_requested.connect(start_guidance.bind(true))
 	_tablet.closed.connect(func() -> void: modal_changed.emit(false))
 	_tablet.tool_requested.connect(_on_tool)
 	_tablet.failed.connect(func(message: String) -> void: notice(message, Ui.ERROR))
+	_tablet.info.connect(func(message: String) -> void: notice(message, Ui.OK))
+	_tablet.visit_requested.connect(func(id: String) -> void: visit_requested.emit(id))
+	_tablet.notifications = _crisis_log
 	_tablet.alert_action.connect(
 		func(action: Dictionary) -> void:
 			_send_action(str(action.get("module_id", "")), str(action.get("action_id", "")), action.get("values", {}))
@@ -592,7 +767,7 @@ func _tablet_action(parent: Node, module: Dictionary, action: Dictionary) -> voi
 	var blocked := _blocked_reason(module, action)
 	if not blocked.is_empty():
 		parent.add_child(Ui.label(blocked, 0, Ui.WARN, true))
-	_action_form(parent, module, action, blocked.is_empty())
+	_action_form(parent, module, action, blocked.is_empty(), parent.has_meta("command_deck"))
 
 
 ## Outils du formateur et aide, demandés depuis la tablette (mêmes routes que la salle du lobby).
@@ -627,8 +802,14 @@ func _build_station() -> void:
 	box.add_child(_station_title)
 	var list := Ui.scroll_list(box, 200)
 	_station_info = Ui.rich()
-	list.add_child(_station_info)
 	_station_actions = Ui.vbox(list, 12)
+	var diagnostic := Ui.button("Données du poste et diagnostic  ▸", func() -> void: pass)
+	list.add_child(diagnostic)
+	list.add_child(_station_info)
+	_station_info.visible = false
+	diagnostic.pressed.connect(func() -> void:
+		_station_info.visible = not _station_info.visible
+		diagnostic.text = "Données du poste et diagnostic" + ("  ▾" if _station_info.visible else "  ▸"))
 
 
 func _build_dialogue() -> void:
@@ -678,9 +859,9 @@ func _passthrough(control: Control) -> Control:
 ## Panneau du bandeau : fond du thème commun, un peu transparent, marges serrées.
 func _glass(panel: PanelContainer) -> PanelContainer:
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(Ui.PANEL, GLASS_ALPHA)
+	box.bg_color = Color(GmixGameSkin.BACK, 0.94)
 	box.set_corner_radius_all(UiTokens.RADIUS_PANEL)
-	box.border_color = Ui.EDGE
+	box.border_color = GmixGameSkin.EDGE
 	box.set_border_width_all(1)
 	box.content_margin_left = 12
 	box.content_margin_right = 12
@@ -762,3 +943,77 @@ func _settle_menu(panel: PanelContainer, at: Vector2) -> void:
 func _sized(panel: PanelContainer, width: float) -> PanelContainer:
 	panel.custom_minimum_size.x = width
 	return panel
+
+
+## Apprentissage par manipulation : seules les pages réellement visitées avancent le guide.
+func start_guidance(force := false) -> void:
+	var config := ConfigFile.new()
+	config.load("user://tablet-guide.cfg")
+	var key := str(Api.user.get("id", "local"))
+	if not force and (Session.state().get("status") == "finished" or config.get_value("completed", key, false)):
+		return
+	_tablet.close()
+	_guide = 0
+	_tablet.guide_step = 0
+	if is_instance_valid(_intro):
+		_intro.queue_free()
+	_intro = CenterContainer.new()
+	_intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(_intro)
+	var shade := ColorRect.new()
+	shade.custom_minimum_size = get_viewport().get_visible_rect().size
+	shade.color = Color(0.02, 0.06, 0.09, 0.75)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_intro.add_child(shade)
+	var panel := Ui.panel(_intro)
+	panel.custom_minimum_size.x = 540
+	var body := Ui.vbox(panel, 16)
+	body.add_child(Ui.label("TON USINE. TES DÉCISIONS.", 28, GmixGameSkin.TEXT))
+	body.add_child(Ui.label("Tout commence dans ta tablette.", 22, GmixGameSkin.ACCENT))
+	GmixVisualCards.steps(body, ["Observe", "Décide", "Calcule"], 0)
+	var row := Ui.hbox(body, 10)
+	for item: Array in [["◴", "Courbes et KPI"], ["⚙", "Commandes"], ["▦", "Tableur"]]:
+		GmixVisualCards.metric(row, str(item[1]), str(item[0]))
+	body.add_child(Ui.button("[ T ]   OUVRIR MA TABLETTE", open_tablet.bind("mission" if Session.guided() else "cockpit"), true))
+	body.add_child(Ui.button("Je connais déjà · Passer l’aide", _finish_guide))
+	GmixGameSkin.apply(_intro)
+	modal_changed.emit(true)
+
+func _dismiss_intro() -> void:
+	if is_instance_valid(_intro):
+		_intro.visible = false
+
+func _guide_page(tab: String) -> void:
+	if _guide < 0 or _guide_refresh or not _tablet.is_open():
+		return
+	var previous := _guide
+	if _guide == 0:
+		_guide = 1
+	elif _guide == 1 and tab == ("mission" if Session.guided() else "commands"):
+		_guide = 2
+	elif _guide == 2 and tab == "basics" and _tablet._basic_tool == "surexel":
+		_finish_guide()
+		notice("✓ Tablette découverte ! Observe → décide → calcule. [T] pour revenir.", GmixGameSkin.ACCENT)
+		return
+	if previous != _guide:
+		_tablet.guide_step = _guide
+		_refresh_guide.call_deferred()
+
+func _refresh_guide() -> void:
+	if not is_instance_valid(_tablet) or not _tablet.is_open():
+		return
+	_guide_refresh = true
+	_tablet._render()
+	_guide_refresh = false
+
+func _finish_guide() -> void:
+	_dismiss_intro()
+	_guide = -1
+	_tablet.guide_step = -1
+	var config := ConfigFile.new()
+	config.load("user://tablet-guide.cfg")
+	config.set_value("completed", str(Api.user.get("id", "local")), true)
+	config.save("user://tablet-guide.cfg")
+	if _tablet.is_open():
+		_refresh_guide.call_deferred()
+	modal_changed.emit(_tablet.is_open())

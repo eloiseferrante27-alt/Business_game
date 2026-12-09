@@ -3,24 +3,32 @@ extends VBoxContainer
 ## SurExel : tableur de la tablette (outil de base), repris de l'outil du même nom de la contribution Amine
 ## (backend/app/static/tablet/spreadsheet.js) : cellules A1…, formules `=`, fonctions SOMME, MOYENNE, MIN, MAX, SI,
 ## plages `A1:B3`, séparateur `;`, virgule décimale. Les cellules vivent dans `cells` (tableau du parent) : elles
-## survivent à la reconstruction de la tablette.
+## survivent à la reconstruction de la tablette, qui les enregistre sur le serveur (`edited`, TAB-06). La grille affiche
+## ROWS x COLS ; une feuille plus grande (jusqu'à MAX_ROWS x MAX_COLS, limite du serveur) se parcourt par pages.
 
-const ROWS := 12
+signal edited  ## une cellule a changé (la tablette enregistre la feuille après un court délai)
+
+const ROWS := 20  # une étape de scénario (deux documents) tient sur une feuille
 const COLS := 6
+const MAX_ROWS := 200  # feuille du serveur (TAB-07) : refus au-delà, jamais de troncature
+const MAX_COLS := 26
 const FUNCTIONS := ["SOMME", "MOYENNE", "MIN", "MAX", "SI"]
 const ERROR := "#ERREUR"
 
 var cells: Array = []  # [ligne][colonne] -> texte saisi
 var _edits: Array = []  # [ligne][colonne] -> LineEdit
 var _focus := Vector2i(-1, -1)
+var _origin := Vector2i.ZERO  # première ligne et première colonne affichées (pagination)
+var _heads: Array = []  # en-têtes de colonnes puis de lignes, renommés à chaque page
+var _pager: Label
 
 
-## Grille vide ROWS x COLS.
-static func blank() -> Array:
+## Grille vide (ROWS x COLS par défaut).
+static func blank(rows := ROWS, cols := COLS) -> Array:
 	var grid := []
-	for r in ROWS:
+	for r in rows:
 		var row := []
-		row.resize(COLS)
+		row.resize(cols)
 		row.fill("")
 		grid.append(row)
 	return grid
@@ -55,6 +63,16 @@ func _ready() -> void:
 	if cells.is_empty():
 		cells.append_array(blank())
 	add_child(Ui.label("SurExel : saisissez des nombres ou des formules (=SOMME(B2:B6) ; =MOYENNE(B2;C2) ; =SI(B2>90;\"ok\";\"à suivre\")).", 15, Ui.MUTED, true))
+	var dims := Vector2i(cells.size(), (cells[0] as Array).size())
+	if dims.x > ROWS or dims.y > COLS:  # feuille plus grande que la grille : pages, rien n'est caché sans le dire
+		var pages := Ui.flow(self, 8)
+		_pager = Ui.label("", 15, Ui.WARN, true)
+		pages.add_child(_pager)
+		pages.add_child(Ui.button("◀ Lignes", _page.bind(Vector2i(-ROWS, 0))))
+		pages.add_child(Ui.button("Lignes ▶", _page.bind(Vector2i(ROWS, 0))))
+		if dims.y > COLS:
+			pages.add_child(Ui.button("◀ Colonnes", _page.bind(Vector2i(0, -COLS))))
+			pages.add_child(Ui.button("Colonnes ▶", _page.bind(Vector2i(0, COLS))))
 	var grid := GridContainer.new()
 	grid.columns = COLS + 1
 	grid.add_theme_constant_override("h_separation", 2)
@@ -65,12 +83,15 @@ func _ready() -> void:
 		var head := Ui.label(column_name(c), 15, Ui.ACCENT)
 		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		grid.add_child(head)
+		_heads.append(head)
 	for r in ROWS:
-		grid.add_child(Ui.label(str(r + 1), 15, Ui.ACCENT))
+		var number := Ui.label(str(r + 1), 15, Ui.ACCENT)
+		grid.add_child(number)
+		_heads.append(number)
 		var row := []
 		for c in COLS:
 			var edit := LineEdit.new()
-			edit.custom_minimum_size.x = 110
+			edit.custom_minimum_size.x = 200 if c == 0 else 100
 			edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			edit.focus_entered.connect(func() -> void: _enter(r, c))
 			edit.focus_exited.connect(func() -> void: _leave(r, c))
@@ -81,35 +102,81 @@ func _ready() -> void:
 	refresh()
 
 
-## Remplit la grille à partir de la ligne 1 (valeurs brutes) et recalcule.
-func load_rows(rows: Array) -> void:
-	cells.clear()
-	cells.append_array(blank())
-	for r in mini(rows.size(), ROWS):
-		for c in mini((rows[r] as Array).size(), COLS):
-			cells[r][c] = str(rows[r][c])
+## Remplace le contenu de `grid` (cellules gardées par la tablette) par `rows` à partir de la ligne 1. Faux (grille
+## inchangée) si `rows` dépasse MAX_ROWS x MAX_COLS : un import n'est jamais tronqué en silence (TAB-07).
+static func fill(grid: Array, rows: Array) -> bool:
+	var width := COLS
+	for row: Array in rows:
+		width = maxi(width, row.size())
+	if rows.size() > MAX_ROWS or width > MAX_COLS:
+		return false
+	grid.clear()
+	grid.append_array(blank(maxi(ROWS, rows.size()), width))
+	for r in rows.size():
+		for c in (rows[r] as Array).size():
+			grid[r][c] = str(rows[r][c])
+	return true
+
+
+## (lignes, colonnes) réellement occupées : (0, 0) pour une feuille vide.
+static func extent(grid: Array) -> Vector2i:
+	var used := Vector2i.ZERO
+	for r in grid.size():
+		for c in (grid[r] as Array).size():
+			if not str(grid[r][c]).strip_edges().is_empty():
+				used = Vector2i(maxi(used.x, r + 1), maxi(used.y, c + 1))
+	return used
+
+
+## Copie des `used.x` premières lignes et `used.y` premières colonnes (formules telles que saisies).
+static func crop(grid: Array, used: Vector2i) -> Array:
+	var out: Array = []
+	for r in used.x:
+		out.append((grid[r] as Array).slice(0, used.y).map(func(cell: Variant) -> String: return str(cell)))
+	return out
+
+
+func _page(step: Vector2i) -> void:
+	var dims := Vector2i(cells.size(), (cells[0] as Array).size())
+	_origin = Vector2i(clampi(_origin.x + step.x, 0, maxi(0, dims.x - ROWS)), clampi(_origin.y + step.y, 0, maxi(0, dims.y - COLS)))
 	refresh()
 
 
 ## Affiche les valeurs calculées ; la cellule en cours d'édition garde sa formule.
 func refresh() -> void:
+	for c in COLS:
+		(_heads[c] as Label).text = column_name(_origin.y + c)
+	for r in ROWS:
+		(_heads[COLS + r] as Label).text = str(_origin.x + r + 1)
+	if _pager != null:
+		_pager.text = "Feuille de %d lignes × %d colonnes : lignes %d à %d, colonnes %s à %s affichées." % [cells.size(), (cells[0] as Array).size(), _origin.x + 1, _origin.x + ROWS, column_name(_origin.y), column_name(_origin.y + COLS - 1)]
 	for r in _edits.size():
 		for c in COLS:
-			if Vector2i(r, c) == _focus:
+			var edit := _edits[r][c] as LineEdit
+			var at := _origin + Vector2i(r, c)
+			edit.editable = at.x < cells.size() and at.y < (cells[at.x] as Array).size()
+			if Vector2i(r, c) == _focus or not edit.editable:
 				continue
-			var shown: Variant = value_of(cells, r, c)
-			(_edits[r][c] as LineEdit).text = GameText.number(shown) if shown is float else str(shown)
+			var shown: Variant = value_of(cells, at.x, at.y)
+			edit.text = GameText.number(shown) if shown is float else str(shown)
 
 
 func _enter(r: int, c: int) -> void:
 	_focus = Vector2i(r, c)
-	(_edits[r][c] as LineEdit).text = str(cells[r][c])
+	var at := _origin + Vector2i(r, c)
+	if (_edits[r][c] as LineEdit).editable:
+		(_edits[r][c] as LineEdit).text = str(cells[at.x][at.y])
 
 
 func _leave(r: int, c: int) -> void:
-	cells[r][c] = (_edits[r][c] as LineEdit).text
 	_focus = Vector2i(-1, -1)
-	refresh()
+	var at := _origin + Vector2i(r, c)
+	var edit := _edits[r][c] as LineEdit
+	if edit.editable and str(cells[at.x][at.y]) != edit.text:
+		cells[at.x][at.y] = edit.text
+		edited.emit()
+	if is_inside_tree():
+		refresh()
 
 
 ## Analyseur descendant : comparaison > somme > produit > unaire > primaire (nombre, texte, cellule, fonction, parenthèses).
